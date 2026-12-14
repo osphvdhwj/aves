@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- AI: document the current Cactus Flutter FFI route and distinguish it from the archived third-party Flutter plugin
+- AI: document the maintained Cactus engine Flutter FFI source/build path and its separate non-commercial licensing gate
 - Collection: replace the crowded category grid with pinned Favorites/Videos shortcuts and focused Albums, People & Pets, Places, Wardrobe and Documents sections; keep Tags, Countries, States and Folders in their existing navigation locations
 - Collection: add direct Favorites and Create Collection actions, and keep hidden categories and collection search state respected
 - Navigation: make the bottom Search destination search the complete library instead of inheriting the currently open collection's filters; label the Collection destination explicitly
