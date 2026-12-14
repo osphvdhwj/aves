@@ -563,6 +563,18 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
     if (parent != _path) _navigateTo(parent);
   }
 
+  Widget _quickFolderChip(String label, String path) {
+    final selected = _path == path;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8, top: 8, bottom: 8),
+      child: ActionChip(
+        avatar: Icon(selected ? Icons.folder_open : Icons.folder_outlined, size: 18),
+        label: Text(label),
+        onPressed: selected ? null : () => _navigateTo(path),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final roots = _roots;
@@ -602,6 +614,23 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
                         .toList(),
                   ),
               ],
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _quickFolderChip('DCIM', androidFileUtils.dcimPath),
+                    _quickFolderChip('Pictures', androidFileUtils.picturesPath),
+                    _quickFolderChip('Movies', androidFileUtils.moviesPath),
+                    _quickFolderChip(
+                      'Downloads',
+                      Directory(androidFileUtils.primaryStorage).uri.resolve('Download/').toFilePath(),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const Divider(height: 1),
             Expanded(
