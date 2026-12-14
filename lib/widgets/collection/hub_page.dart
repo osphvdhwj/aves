@@ -3,6 +3,7 @@ import 'package:aves/model/filters/favourite.dart';
 import 'package:aves/model/filters/mime.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/model/source/collection_source.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -52,10 +53,20 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
       _CollectionCategory('Wardrobe', 'Clothing, outfits and accessories', Icons.checkroom, null, available: false),
       _CollectionCategory('Documents', 'Receipts, notes, IDs, books and more', Icons.description_outlined, null, available: false),
     ];
-    final visible = categories.where((v) => v.title.toLowerCase().contains(_query) || v.subtitle.toLowerCase().contains(_query)).toList();
+    final savedOrder = settings.collectionCategoryOrder;
+    categories.sort((a, b) {
+      final ai = savedOrder.indexOf(a.id);
+      final bi = savedOrder.indexOf(b.id);
+      if (ai < 0 && bi < 0) return 0;
+      if (ai < 0) return 1;
+      if (bi < 0) return -1;
+      return ai.compareTo(bi);
+    });
+    final hidden = settings.hiddenCollectionCategories;
+    final visible = categories.where((v) => !hidden.contains(v.id) && (v.title.toLowerCase().contains(_query) || v.subtitle.toLowerCase().contains(_query))).toList();
 
     return AvesScaffold(
-      appBar: AppBar(title: Text(context.l10n.albumPageTitle)),
+      appBar: AppBar(title: Text(context.l10n.albumPageTitle), actions: [IconButton(tooltip: 'Customize collections', icon: const Icon(Icons.tune), onPressed: () => _showCategoryManager(categories))]),
       body: CustomScrollView(
         slivers: [
           SliverPadding(
@@ -126,6 +137,11 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     );
   }
 
+  Future<void> _showCategoryManager(List<_CollectionCategory> categories) async {
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (context) => _CollectionCategoryManager(categories: categories));
+    if (mounted) setState(() {});
+  }
+
   void _open(Widget page) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
@@ -148,4 +164,30 @@ class _CollectionCategory {
   final bool available;
 
   const _CollectionCategory(this.title, this.subtitle, this.icon, this.onTap, {this.available = true});
+
+  String get id => title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_|_
+}
+), '');
+}
+
+
+class _CollectionCategoryManager extends StatefulWidget {
+  final List<_CollectionCategory> categories;
+  const _CollectionCategoryManager({required this.categories});
+  @override
+  State<_CollectionCategoryManager> createState() => _CollectionCategoryManagerState();
+}
+
+class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> {
+  late List<_CollectionCategory> _items;
+  late Set<String> _hidden;
+  @override
+  void initState() { super.initState(); _items = List.of(widget.categories); _hidden = settings.hiddenCollectionCategories; }
+  void _save() { settings.collectionCategoryOrder = _items.map((v) => v.id).toList(); settings.hiddenCollectionCategories = _hidden; }
+  @override
+  Widget build(BuildContext context) => SafeArea(child: SizedBox(height: MediaQuery.sizeOf(context).height * .75, child: Column(children: [
+    Padding(padding: const EdgeInsets.all(16), child: Row(children: [Expanded(child: Text('Customize collections', style: Theme.of(context).textTheme.titleLarge)), TextButton(onPressed: () { setState(() { _items = List.of(widget.categories); _hidden.clear(); }); _save(); }, child: const Text('Reset')), TextButton(onPressed: () { _save(); Navigator.pop(context); }, child: const Text('Done'))])),
+    const Divider(height: 1),
+    Expanded(child: ReorderableListView.builder(itemCount: _items.length, onReorder: (oldIndex, newIndex) { setState(() { if (newIndex > oldIndex) newIndex--; final item = _items.removeAt(oldIndex); _items.insert(newIndex, item); }); _save(); }, itemBuilder: (context, index) { final item = _items[index]; return ListTile(key: ValueKey(item.id), leading: const Icon(Icons.drag_handle), title: Text(item.title), subtitle: item.available ? null : const Text('Planned category'), trailing: Switch(value: !_hidden.contains(item.id), onChanged: (show) { setState(() { if (show) { _hidden.remove(item.id); } else { _hidden.add(item.id); } }); _save(); })); })),
+  ])));
 }
