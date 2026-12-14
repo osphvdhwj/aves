@@ -1,5 +1,7 @@
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/favourite.dart';
+import 'package:aves/model/filters/mime.dart';
+import 'package:aves/ref/mime_types.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
@@ -38,6 +40,9 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     final categories = <_CollectionCategory>[
       _CollectionCategory('Albums', 'Your stored and smart albums', AIcons.album, () => _open(const AlbumListPage(initialGroup: null))),
       _CollectionCategory('All media', 'Photos, videos and other supported media', Icons.collections_outlined, _openAllMedia),
+      _CollectionCategory('Images', 'Browse all image formats', AIcons.image, () => _openFiltered({MimeFilter.image})),
+      _CollectionCategory('Videos', 'Browse all video formats', AIcons.video, () => _openFiltered({MimeFilter.video})),
+      _CollectionCategory('GIFs', 'Animated and still GIF files', Icons.gif, () => _openFiltered({MimeFilter(MimeTypes.gif)})),
       _CollectionCategory('Favorites', 'Media you have marked as favorite', Icons.favorite, () => _openFiltered({FavouriteFilter.instance})),
       _CollectionCategory('Places', 'Browse media by places and locations', AIcons.place, () => _open(const PlaceListPage())),
       _CollectionCategory('Countries', 'Explore your library by country', AIcons.country, () => _open(const CountryListPage())),
