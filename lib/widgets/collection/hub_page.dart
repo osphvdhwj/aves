@@ -36,8 +36,8 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
   Widget build(BuildContext context) {
     final categories = <_CollectionCategory>[
       _CollectionCategory('Albums', 'Your stored and smart albums', AIcons.album, () => _open(const AlbumListPage(initialGroup: null))),
-      _CollectionCategory('All media', 'Photos, videos and other supported media', AIcons.collection, _openAllMedia),
-      _CollectionCategory('Favorites', 'Media you have marked as favorite', AIcons.favorite, () => _openFiltered({FavouriteFilter.instance})),
+      _CollectionCategory('All media', 'Photos, videos and other supported media', Icons.collections_outlined, _openAllMedia),
+      _CollectionCategory('Favorites', 'Media you have marked as favorite', Icons.favorite, () => _openFiltered({FavouriteFilter.instance})),
       _CollectionCategory('Places', 'Browse media by places and locations', AIcons.place, () => _open(const PlaceListPage())),
       _CollectionCategory('Countries', 'Explore your library by country', AIcons.country, () => _open(const CountryListPage())),
       _CollectionCategory('Tags', 'Your tags and tag groups', AIcons.tag, () => _open(const TagListPage(initialGroup: null))),
