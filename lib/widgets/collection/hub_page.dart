@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/favourite.dart';
 import 'package:aves/model/filters/mime.dart';
@@ -53,6 +55,16 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
       _CollectionCategory('Wardrobe', 'Clothing, outfits and accessories', Icons.checkroom, null, available: false),
       _CollectionCategory('Documents', 'Receipts, notes, IDs, books and more', Icons.description_outlined, null, available: false),
     ];
+    final customCategories = settings.customCollectionCategories.map(_CustomCollectionCategory.tryParse).whereType<_CustomCollectionCategory>().toList();
+    for (final custom in customCategories) {
+      categories.add(_CollectionCategory(
+        custom.name,
+        'Custom collection · ${custom.kindLabel}',
+        Icons.folder_special_outlined,
+        () => _openFiltered(custom.filters),
+        idOverride: custom.id,
+      ));
+    }
     final savedOrder = settings.collectionCategoryOrder;
     categories.sort((a, b) {
       final ai = savedOrder.indexOf(a.id);
@@ -66,7 +78,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     final visible = categories.where((v) => !hidden.contains(v.id) && (v.title.toLowerCase().contains(_query) || v.subtitle.toLowerCase().contains(_query))).toList();
 
     return AvesScaffold(
-      appBar: AppBar(title: Text(context.l10n.albumPageTitle), actions: [IconButton(tooltip: 'Customize collections', icon: const Icon(Icons.tune), onPressed: () => _showCategoryManager(categories))]),
+      appBar: AppBar(title: Text(context.l10n.albumPageTitle), actions: [IconButton(tooltip: 'Create collection', icon: const Icon(Icons.add), onPressed: _createCustomCategory), IconButton(tooltip: 'Customize collections', icon: const Icon(Icons.tune), onPressed: () => _showCategoryManager(categories))]),
       body: CustomScrollView(
         slivers: [
           SliverPadding(
@@ -137,6 +149,17 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     );
   }
 
+  Future<void> _createCustomCategory() async {
+    final created = await showDialog<_CustomCollectionCategory>(
+      context: context,
+      builder: (context) => const _CreateCollectionDialog(),
+    );
+    if (created == null) return;
+    settings.customCollectionCategories = [...settings.customCollectionCategories, created.toJsonString()];
+    settings.collectionCategoryOrder = [...settings.collectionCategoryOrder, created.id];
+    if (mounted) setState(() {});
+  }
+
   Future<void> _showCategoryManager(List<_CollectionCategory> categories) async {
     await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (context) => _CollectionCategoryManager(categories: categories));
     if (mounted) setState(() {});
@@ -191,4 +214,96 @@ class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> 
     const Divider(height: 1),
     Expanded(child: ReorderableListView.builder(itemCount: _items.length, onReorder: (oldIndex, newIndex) { setState(() { if (newIndex > oldIndex) newIndex--; final item = _items.removeAt(oldIndex); _items.insert(newIndex, item); }); _save(); }, itemBuilder: (context, index) { final item = _items[index]; return ListTile(key: ValueKey(item.id), leading: const Icon(Icons.drag_handle), title: Text(item.title), subtitle: item.available ? null : const Text('Planned category'), trailing: Switch(value: !_hidden.contains(item.id), onChanged: (show) { setState(() { if (show) { _hidden.remove(item.id); } else { _hidden.add(item.id); } }); _save(); })); })),
   ])));
+}
+
+class _CustomCollectionCategory {
+  final String id;
+  final String name;
+  final String kind;
+
+  const _CustomCollectionCategory({required this.id, required this.name, required this.kind});
+
+  String get kindLabel => switch (kind) {
+    'images' => 'Images',
+    'videos' => 'Videos',
+    'gifs' => 'GIFs',
+    'favorites' => 'Favorites',
+    _ => 'All media',
+  };
+
+  Set<CollectionFilter> get filters => switch (kind) {
+    'images' => {MimeFilter.image},
+    'videos' => {MimeFilter.video},
+    'gifs' => {MimeFilter(MimeTypes.gif)},
+    'favorites' => {FavouriteFilter.instance},
+    _ => {},
+  };
+
+  String toJsonString() => jsonEncode({'id': id, 'name': name, 'kind': kind});
+
+  static _CustomCollectionCategory? tryParse(String value) {
+    try {
+      final map = jsonDecode(value) as Map<String, dynamic>;
+      final id = map['id'] as String?;
+      final name = map['name'] as String?;
+      final kind = map['kind'] as String?;
+      if (id == null || name == null || kind == null || name.trim().isEmpty) return null;
+      if (!const {'all', 'images', 'videos', 'gifs', 'favorites'}.contains(kind)) return null;
+      return _CustomCollectionCategory(id: id, name: name, kind: kind);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+class _CreateCollectionDialog extends StatefulWidget {
+  const _CreateCollectionDialog();
+
+  @override
+  State<_CreateCollectionDialog> createState() => _CreateCollectionDialogState();
+}
+
+class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
+  final _nameController = TextEditingController();
+  String _kind = 'all';
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Create collection'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(controller: _nameController, autofocus: true, maxLength: 32, decoration: const InputDecoration(labelText: 'Collection name', hintText: 'e.g. Travel videos')),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          value: _kind,
+          decoration: const InputDecoration(labelText: 'Show media'),
+          items: const [
+            DropdownMenuItem(value: 'all', child: Text('All media')),
+            DropdownMenuItem(value: 'images', child: Text('Images')),
+            DropdownMenuItem(value: 'videos', child: Text('Videos')),
+            DropdownMenuItem(value: 'gifs', child: Text('GIFs')),
+            DropdownMenuItem(value: 'favorites', child: Text('Favorites')),
+          ],
+          onChanged: (value) { if (value != null) setState(() => _kind = value); },
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(
+        onPressed: _nameController.text.trim().isEmpty ? null : () {
+          final id = 'custom_${DateTime.now().microsecondsSinceEpoch}';
+          Navigator.pop(context, _CustomCollectionCategory(id: id, name: _nameController.text.trim(), kind: _kind));
+        },
+        child: const Text('Create'),
+      ),
+    ],
+  );
 }
