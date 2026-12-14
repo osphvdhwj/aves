@@ -499,6 +499,7 @@ class _FolderPickerDialog extends StatefulWidget {
 
 class _FolderPickerDialogState extends State<_FolderPickerDialog> {
   late String _path;
+  late Future<List<Directory>> _directoriesFuture;
 
   List<Directory> get _roots => androidFileUtils.storageVolumes
       .map((volume) => Directory(volume.path))
@@ -512,6 +513,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
     _path = initial.isNotEmpty && Directory(initial).existsSync()
         ? initial
         : roots.firstOrNull?.path ?? Directory('/storage/emulated/0').path;
+    _directoriesFuture = _listDirectories();
   }
 
   Future<List<Directory>> _listDirectories() async {
@@ -523,14 +525,26 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
     return result;
   }
 
+  void _navigateTo(String path) {
+    setState(() {
+      _path = path;
+      _directoriesFuture = _listDirectories();
+    });
+  }
+
+  void _refresh() {
+    setState(() => _directoriesFuture = _listDirectories());
+  }
+
   void _goUp() {
     final parent = Directory(_path).parent.path;
-    if (parent != _path) setState(() => _path = parent);
+    if (parent != _path) _navigateTo(parent);
   }
 
   @override
   Widget build(BuildContext context) {
     final roots = _roots;
+    final parentPath = Directory(_path).parent.path;
     return AlertDialog(
       title: const Text('Choose folder'),
       content: SizedBox(
@@ -542,17 +556,22 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
               children: [
                 IconButton(
                   tooltip: 'Parent folder',
-                  onPressed: Directory(_path).parent.path == _path ? null : _goUp,
+                  onPressed: parentPath == _path ? null : _goUp,
                   icon: const Icon(Icons.arrow_upward),
                 ),
                 Expanded(
                   child: Text(_path, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
+                IconButton(
+                  tooltip: 'Refresh folders',
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh),
+                ),
                 if (roots.length > 1)
                   PopupMenuButton<String>(
                     tooltip: 'Storage locations',
                     icon: const Icon(Icons.storage),
-                    onSelected: (path) => setState(() => _path = path),
+                    onSelected: _navigateTo,
                     itemBuilder: (context) => roots
                         .map((root) => PopupMenuItem<String>(
                               value: root.path,
@@ -565,13 +584,27 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
             const Divider(height: 1),
             Expanded(
               child: FutureBuilder<List<Directory>>(
-                future: _listDirectories(),
+                future: _directoriesFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (snapshot.hasError) {
-                    return const Center(child: Text('Cannot read this folder. Check storage access.'));
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.folder_off_outlined),
+                          const SizedBox(height: 8),
+                          const Text('Cannot read this folder. Check storage access.'),
+                          TextButton.icon(
+                            onPressed: _refresh,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again'),
+                          ),
+                        ],
+                      ),
+                    );
                   }
                   final directories = snapshot.data ?? const <Directory>[];
                   if (directories.isEmpty) {
@@ -585,7 +618,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
                       return ListTile(
                         leading: const Icon(Icons.folder_outlined),
                         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        onTap: () => setState(() => _path = directory.path),
+                        onTap: () => _navigateTo(directory.path),
                       );
                     },
                   );
