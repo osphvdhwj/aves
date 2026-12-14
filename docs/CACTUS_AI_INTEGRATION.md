@@ -4,6 +4,21 @@ AVES Plus intends to use Cactus as its primary **on-device AI runtime**. Ordinar
 gallery operations (browsing, albums, favorites, playback, file operations and
 metadata display) remain independent of AI and continue to work offline.
 
+## Licensing gate
+
+The current `cactus-compute/engine` repository uses a custom source-available
+license, not the Apache-2.0 license stated by the separate Python package
+repository. Its grant is limited to personal, educational, research or
+non-commercial use, qualifying smaller organizations, educational institutions
+and qualifying nonprofits. Other users or organizations must obtain a
+commercial license from Cactus Compute.
+
+Before bundling or distributing the engine, AVES Plus must confirm that its
+actual use and distribution fit the engine license or obtain written commercial
+permission. Do not describe the native engine as unrestricted open source or
+assume that the Python package's license applies to the engine. Preserve the
+engine's license and copyright notices with any redistributed binary/source.
+
 ## Current integration state
 
 - [x] Define a stable app-facing runtime contract in
@@ -30,7 +45,7 @@ binding for Android, iOS and macOS. It documents the current engine build
 command (`cactus build --android`), the `libcactus_engine.so` output, the
 Dart `cactus.dart` binding, and the `ffi` dependency.
 
-The latest Flutter guide exposes the engine API directly, including
+The maintained engine source is in the separate `cactus-compute/engine` repository, which contains `bindings/flutter/cactus.dart`, the Android ARM64 build script and `cactus-engine/cactus_engine.h`. The binding source is available from that repository's current main branch. The latest Flutter guide exposes the engine API directly, including
 `cactusInit`, `cactusComplete`, `cactusDestroy`, multimodal messages,
 embeddings/vector index APIs and speech functions. The current docs also list
 Flutter as a supported binding. Therefore, AVES Plus can proceed with the
