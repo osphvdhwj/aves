@@ -47,57 +47,70 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = <_CollectionCategory>[
-      _CollectionCategory('Albums', 'Your stored and smart albums', AIcons.album, () => _open(const AlbumListPage(initialGroup: null))),
-      _CollectionCategory('All media', 'Photos, videos and other supported media', Icons.collections_outlined, _openAllMedia),
-      _CollectionCategory('Images', 'Browse all image formats', AIcons.image, () => _openFiltered({MimeFilter.image})),
-      _CollectionCategory('Videos', 'Browse all video formats', AIcons.video, () => _openFiltered({MimeFilter.video})),
-      _CollectionCategory('GIFs', 'Animated and still GIF files', Icons.gif, () => _openFiltered({MimeFilter(MimeTypes.gif)})),
-      _CollectionCategory('Favorites', 'Media you have marked as favorite', Icons.favorite, () => _openFiltered({FavouriteFilter.instance})),
-      _CollectionCategory('Places', 'Browse media by places and locations', AIcons.place, () => _open(const PlaceListPage())),
-      _CollectionCategory('Countries', 'Explore your library by country', AIcons.country, () => _open(const CountryListPage())),
-      _CollectionCategory('States / regions', 'Browse media by state, province or region', AIcons.state, () => _open(StateListPage(countryCodes: context.read<CollectionSource>().sortedCountries.toSet()))),
-      _CollectionCategory('Tags', 'Your tags and tag groups', AIcons.tag, () => _open(const TagListPage(initialGroup: null))),
-      _CollectionCategory('Folders', 'Browse files and folders', AIcons.explorer, () => _open(const ExplorerPage(path: null))),
-      _CollectionCategory('Wardrobe', 'Clothing, outfits and accessories', Icons.checkroom, null, available: false),
-      _CollectionCategory('Documents', 'Receipts, notes, IDs, books and more', Icons.description_outlined, null, available: false),
+    // Keep specialist library tools (Tags, Countries, States, Folders, etc.)
+    // in their existing navigation locations instead of duplicating them here.
+    final pinned = <_CollectionCategory>[
+      _CollectionCategory('Favorites', 'Your favorite media', Icons.favorite, () => _openFiltered({FavouriteFilter.instance})),
+      _CollectionCategory('Videos', 'Your video library', AIcons.video, () => _openFiltered({MimeFilter.video})),
     ];
-    final customCategories = settings.customCollectionCategories.map(_CustomCollectionCategory.tryParse).whereType<_CustomCollectionCategory>().toList();
-    for (final custom in customCategories) {
-      categories.add(_CollectionCategory(
-        custom.name,
-        'Custom collection · ${custom.kindLabel}',
-        Icons.folder_special_outlined,
-        () => _openFiltered(custom.filters),
-        idOverride: custom.id,
-      ));
-    }
-    final savedOrder = settings.collectionCategoryOrder;
-    categories.sort((a, b) {
-      final ai = savedOrder.indexOf(a.id);
-      final bi = savedOrder.indexOf(b.id);
-      if (ai < 0 && bi < 0) return 0;
-      if (ai < 0) return 1;
-      if (bi < 0) return -1;
-      return ai.compareTo(bi);
-    });
+    final sectionCategories = <_CollectionCategory>[
+      _CollectionCategory('Albums', 'Your albums and groups', AIcons.album, () => _open(const AlbumListPage(initialGroup: null))),
+      _CollectionCategory('People & Pets', 'People and pets in your photos', Icons.people_alt_outlined, null, available: false),
+      _CollectionCategory('Places', 'Photos grouped by location', AIcons.place, () => _open(const PlaceListPage())),
+      _CollectionCategory('Wardrobe', 'Clothing, outfits and accessories', Icons.checkroom, null, available: false),
+      _CollectionCategory('Documents', 'Receipts, notes and other documents', Icons.description_outlined, null, available: false),
+    ];
+    final customCategories = settings.customCollectionCategories
+        .map(_CustomCollectionCategory.tryParse)
+        .whereType<_CustomCollectionCategory>()
+        .toList();
+    final customCards = customCategories.map((custom) => _CollectionCategory(
+      custom.name,
+      'Custom collection · ${custom.kindLabel}',
+      Icons.folder_special_outlined,
+      () => _openFiltered(custom.filters),
+      idOverride: custom.id,
+    )).toList();
+    final managerCategories = [...pinned, ...sectionCategories, ...customCards];
     final hidden = settings.hiddenCollectionCategories;
-    final visible = categories.where((v) => !hidden.contains(v.id) && (v.title.toLowerCase().contains(_query) || v.subtitle.toLowerCase().contains(_query))).toList();
+    bool matches(_CollectionCategory category) =>
+        !hidden.contains(category.id) &&
+        (category.title.toLowerCase().contains(_query) || category.subtitle.toLowerCase().contains(_query));
 
     return AvesScaffold(
-      appBar: AppBar(title: Text(context.l10n.albumPageTitle), actions: [IconButton(tooltip: 'Create collection', icon: const Icon(Icons.add), onPressed: _createCustomCategory), IconButton(tooltip: 'Customize collections', icon: const Icon(Icons.tune), onPressed: () => _showCategoryManager(categories))]),
+      appBar: AppBar(
+        title: const Text('Collection'),
+        actions: [
+          IconButton(
+            tooltip: 'Favorites',
+            icon: const Icon(Icons.favorite_border),
+            onPressed: () => _openFiltered({FavouriteFilter.instance}),
+          ),
+          IconButton(
+            tooltip: 'Create collection',
+            icon: const Icon(Icons.add),
+            onPressed: _createCustomCategory,
+          ),
+          IconButton(
+            tooltip: 'Customize collections',
+            icon: const Icon(Icons.tune),
+            onPressed: () => _showCategoryManager(managerCategories),
+          ),
+        ],
+      ),
       body: CustomScrollView(
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             sliver: SliverToBoxAdapter(
               child: TextField(
                 controller: _searchController,
                 onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
                 decoration: InputDecoration(
-                  hintText: 'Search collections',
+                  hintText: 'Find a collection',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _query.isEmpty ? null : IconButton(
+                    tooltip: 'Clear search',
                     onPressed: () {
                       _searchController.clear();
                       setState(() => _query = '');
@@ -109,50 +122,150 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
               ),
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 1.35,
+          if (_query.isEmpty) ...[
+            SliverToBoxAdapter(
+              child: _buildSectionHeading(context, 'Pinned', trailing: TextButton.icon(
+                onPressed: _createCustomCategory,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('New'),
+              )),
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 112,
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  children: pinned.map((category) => _buildPinnedCard(context, category)).toList(),
+                ),
               ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final category = visible[index];
-                  return Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: category.onTap,
-                      onLongPress: category.id.startsWith('custom_') ? () => _editCustomCategory(category.id) : null,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(category.icon, size: 28, color: category.available ? null : Theme.of(context).disabledColor),
-                            const SizedBox(height: 12),
-                            Text(category.title, style: Theme.of(context).textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            const SizedBox(height: 4),
-                            Text(
-                              category.available ? category.subtitle : 'Planned for the smart collection system',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          ],
+          ...sectionCategories.map((category) {
+            if (!matches(category)) return const SliverToBoxAdapter(child: SizedBox.shrink());
+            return SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSectionHeading(context, category.title),
+                  SizedBox(
+                    height: 116,
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      scrollDirection: Axis.horizontal,
+                      children: [_buildSectionCard(context, category)],
                     ),
-                  );
-                },
-                childCount: visible.length,
+                  ),
+                ],
+              ),
+            );
+          }),
+          if (customCards.any(matches)) ...[
+            SliverToBoxAdapter(child: _buildSectionHeading(context, 'Other collections', trailing: TextButton(
+              onPressed: _createCustomCategory,
+              child: const Text('Create'),
+            ))),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.7,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final category = customCards.where(matches).toList()[index];
+                    return _buildSectionCard(context, category, compact: true);
+                  },
+                  childCount: customCards.where(matches).length,
+                ),
+              ),
+            ),
+          ],
+          if (_query.isNotEmpty && !managerCategories.any(matches))
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: Text('No matching collections')),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeading(BuildContext context, String title, {Widget? trailing}) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+          if (trailing != null) trailing,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPinnedCard(BuildContext context, _CollectionCategory category) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 10),
+      child: SizedBox(
+        width: 164,
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: category.onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Icon(category.icon, size: 26),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(category.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium)),
+                ],
               ),
             ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionCard(BuildContext context, _CollectionCategory category, {bool compact = false}) {
+    return SizedBox(
+      width: compact ? null : 190,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: category.onTap,
+          onLongPress: category.id.startsWith('custom_') ? () => _editCustomCategory(category.id) : null,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Icon(category.icon, size: 28, color: category.available ? null : Theme.of(context).disabledColor),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(category.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        category.available ? category.subtitle : 'Coming later',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
