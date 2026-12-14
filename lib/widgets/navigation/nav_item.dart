@@ -36,14 +36,11 @@ class const AvesNavItem({
     switch (routeName) {
       case AboutPage.routeName:
       case AppDebugPage.routeName:
-      case CollectionHubPage.routeName:
-        return MaterialPageRoute(
-          settings: RouteSettings(name: CollectionHubPage.routeName),
-          builder: (_) => const CollectionHubPage(),
-        );
       case SearchPage.routeName:
       case SettingsPage.routeName:
         return false;
+      case CollectionHubPage.routeName:
+        return true;
       default:
         return true;
     }
