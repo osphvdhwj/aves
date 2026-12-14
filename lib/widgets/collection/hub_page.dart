@@ -185,14 +185,22 @@ class _CollectionCategory {
   final IconData icon;
   final VoidCallback? onTap;
   final bool available;
+  final String? idOverride;
 
-  const _CollectionCategory(this.title, this.subtitle, this.icon, this.onTap, {this.available = true});
+  const _CollectionCategory(
+    this.title,
+    this.subtitle,
+    this.icon,
+    this.onTap, {
+    this.available = true,
+    this.idOverride,
+  });
 
-  String get id => title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_|_
+  String get id => idOverride ?? title
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_|_$'), '');
 }
-), '');
-}
-
 
 class _CollectionCategoryManager extends StatefulWidget {
   final List<_CollectionCategory> categories;
