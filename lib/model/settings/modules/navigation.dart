@@ -88,6 +88,14 @@ mixin NavigationSettings on SettingsAccess {
 
   bool get enableBottomNavigationBar => bottomNavigationActions.length >= 2;
 
+  List<String> get collectionCategoryOrder => getStringList(SettingKeys.collectionCategoryOrderKey) ?? const [];
+
+  set collectionCategoryOrder(List<String> value) => set(SettingKeys.collectionCategoryOrderKey, value);
+
+  Set<String> get hiddenCollectionCategories => (getStringList(SettingKeys.hiddenCollectionCategoriesKey) ?? const []).toSet();
+
+  set hiddenCollectionCategories(Set<String> value) => set(SettingKeys.hiddenCollectionCategoriesKey, value.toList());
+
   // listening
 
   final _lockForBookmarks = Lock();
