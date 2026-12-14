@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/favourite.dart';
+import 'package:aves/model/filters/date.dart';
+import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/model/filters/mime.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/model/source/collection_source.dart';
@@ -228,26 +230,53 @@ class _CustomCollectionCategory {
   final String id;
   final String name;
   final String kind;
+  final bool favoritesOnly;
+  final DateTime? date;
 
-  const _CustomCollectionCategory({required this.id, required this.name, required this.kind});
+  const _CustomCollectionCategory({
+    required this.id,
+    required this.name,
+    required this.kind,
+    this.favoritesOnly = false,
+    this.date,
+  });
 
-  String get kindLabel => switch (kind) {
-    'images' => 'Images',
-    'videos' => 'Videos',
-    'gifs' => 'GIFs',
-    'favorites' => 'Favorites',
-    _ => 'All media',
-  };
+  String get kindLabel {
+    final parts = <String>[
+      switch (kind) {
+        'images' => 'Images',
+        'videos' => 'Videos',
+        'gifs' => 'GIFs',
+        _ => 'All media',
+      },
+      if (favoritesOnly || kind == 'favorites') 'Favorites',
+      if (date != null) 'Date: ${date!.year}-${date!.month.toString().padLeft(2, '0')}-${date!.day.toString().padLeft(2, '0')}',
+    ];
+    return parts.join(' · ');
+  }
 
-  Set<CollectionFilter> get filters => switch (kind) {
-    'images' => {MimeFilter.image},
-    'videos' => {MimeFilter.video},
-    'gifs' => {MimeFilter(MimeTypes.gif)},
-    'favorites' => {FavouriteFilter.instance},
-    _ => {},
-  };
+  Set<CollectionFilter> get filters {
+    final result = <CollectionFilter>{};
+    switch (kind) {
+      case 'images':
+        result.add(MimeFilter.image);
+      case 'videos':
+        result.add(MimeFilter.video);
+      case 'gifs':
+        result.add(MimeFilter(MimeTypes.gif));
+    }
+    if (favoritesOnly || kind == 'favorites') result.add(FavouriteFilter.instance);
+    if (date != null) result.add(DateFilter(ACalendar.gregorian, DateLevel.ymd, date));
+    return result;
+  }
 
-  String toJsonString() => jsonEncode({'id': id, 'name': name, 'kind': kind});
+  String toJsonString() => jsonEncode({
+    'id': id,
+    'name': name,
+    'kind': kind == 'favorites' ? 'all' : kind,
+    'favoritesOnly': favoritesOnly || kind == 'favorites',
+    if (date != null) 'date': date!.toIso8601String(),
+  });
 
   static _CustomCollectionCategory? tryParse(String value) {
     try {
@@ -255,9 +284,16 @@ class _CustomCollectionCategory {
       final id = map['id'] as String?;
       final name = map['name'] as String?;
       final kind = map['kind'] as String?;
-      if (id == null || name == null || kind == null || name.trim().isEmpty) return null;
+      if (id == null || id.isEmpty || name == null || kind == null || name.trim().isEmpty) return null;
       if (!const {'all', 'images', 'videos', 'gifs', 'favorites'}.contains(kind)) return null;
-      return _CustomCollectionCategory(id: id, name: name, kind: kind);
+      final dateString = map['date'] as String?;
+      return _CustomCollectionCategory(
+        id: id,
+        name: name.trim(),
+        kind: kind,
+        favoritesOnly: map['favoritesOnly'] as bool? ?? kind == 'favorites',
+        date: dateString == null ? null : DateTime.tryParse(dateString),
+      );
     } catch (_) {
       return null;
     }
@@ -274,6 +310,8 @@ class _CreateCollectionDialog extends StatefulWidget {
 class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
   final _nameController = TextEditingController();
   String _kind = 'all';
+  bool _favoritesOnly = false;
+  DateTime? _date;
 
   @override
   void dispose() {
@@ -281,34 +319,71 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
     super.dispose();
   }
 
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date ?? now,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(now.year + 1),
+    );
+    if (picked != null) setState(() => _date = DateTime(picked.year, picked.month, picked.day));
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Create collection'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TextField(controller: _nameController, autofocus: true, maxLength: 32, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Collection name', hintText: 'e.g. Travel videos')),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          value: _kind,
-          decoration: const InputDecoration(labelText: 'Show media'),
-          items: const [
-            DropdownMenuItem(value: 'all', child: Text('All media')),
-            DropdownMenuItem(value: 'images', child: Text('Images')),
-            DropdownMenuItem(value: 'videos', child: Text('Videos')),
-            DropdownMenuItem(value: 'gifs', child: Text('GIFs')),
-            DropdownMenuItem(value: 'favorites', child: Text('Favorites')),
-          ],
-          onChanged: (value) { if (value != null) setState(() => _kind = value); },
-        ),
-      ],
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(controller: _nameController, autofocus: true, maxLength: 32, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Collection name', hintText: 'e.g. Travel videos')),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _kind,
+            decoration: const InputDecoration(labelText: 'Media type'),
+            items: const [
+              DropdownMenuItem(value: 'all', child: Text('All media')),
+              DropdownMenuItem(value: 'images', child: Text('Images')),
+              DropdownMenuItem(value: 'videos', child: Text('Videos')),
+              DropdownMenuItem(value: 'gifs', child: Text('GIFs')),
+            ],
+            onChanged: (value) { if (value != null) setState(() => _kind = value); },
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Favorites only'),
+            value: _favoritesOnly,
+            onChanged: (value) => setState(() => _favoritesOnly = value ?? false),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Date taken'),
+            subtitle: Text(_date == null ? 'Any date' : MaterialLocalizations.of(context).formatMediumDate(_date!)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_date != null) IconButton(tooltip: 'Clear date', onPressed: () => setState(() => _date = null), icon: const Icon(Icons.clear)),
+                IconButton(tooltip: 'Choose date', onPressed: _pickDate, icon: const Icon(Icons.calendar_month)),
+              ],
+            ),
+            onTap: _pickDate,
+          ),
+        ],
+      ),
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
       FilledButton(
         onPressed: _nameController.text.trim().isEmpty ? null : () {
           final id = 'custom_${DateTime.now().microsecondsSinceEpoch}';
-          Navigator.pop(context, _CustomCollectionCategory(id: id, name: _nameController.text.trim(), kind: _kind));
+          Navigator.pop(context, _CustomCollectionCategory(
+            id: id,
+            name: _nameController.text.trim(),
+            kind: _kind,
+            favoritesOnly: _favoritesOnly,
+            date: _date,
+          ));
         },
         child: const Text('Create'),
       ),
