@@ -434,10 +434,21 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
             decoration: InputDecoration(
               labelText: 'Folder',
               hintText: 'Any folder',
-              suffixIcon: IconButton(
-                tooltip: 'Browse folders',
-                onPressed: _pickFolder,
-                icon: const Icon(Icons.folder_open),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_folderController.text.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Clear folder',
+                      onPressed: () => setState(_folderController.clear),
+                      icon: const Icon(Icons.clear),
+                    ),
+                  IconButton(
+                    tooltip: 'Browse folders',
+                    onPressed: _pickFolder,
+                    icon: const Icon(Icons.folder_open),
+                  ),
+                ],
               ),
             ),
             onTap: _pickFolder,
