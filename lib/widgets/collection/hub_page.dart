@@ -575,6 +575,40 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
     );
   }
 
+  Widget _buildBreadcrumbs() {
+    final segments = _path
+        .split(Platform.pathSeparator)
+        .where((segment) => segment.isNotEmpty)
+        .toList();
+    var currentPath = _path.startsWith(Platform.pathSeparator)
+        ? Platform.pathSeparator
+        : '';
+    final crumbs = <Widget>[
+      TextButton(
+        onPressed: currentPath == _path ? null : () => _navigateTo(currentPath),
+        child: const Text('Root'),
+      ),
+    ];
+    for (final segment in segments) {
+      currentPath = currentPath.isEmpty
+          ? segment
+          : currentPath == Platform.pathSeparator
+              ? '$currentPath$segment'
+              : '$currentPath${Platform.pathSeparator}$segment';
+      final targetPath = currentPath;
+      crumbs
+        ..add(const Icon(Icons.chevron_right, size: 18))
+        ..add(TextButton(
+          onPressed: targetPath == _path ? null : () => _navigateTo(targetPath),
+          child: Text(segment, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ));
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(mainAxisSize: MainAxisSize.min, children: crumbs),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final roots = _roots;
@@ -593,9 +627,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
                   onPressed: parentPath == _path ? null : _goUp,
                   icon: const Icon(Icons.arrow_upward),
                 ),
-                Expanded(
-                  child: Text(_path, maxLines: 2, overflow: TextOverflow.ellipsis),
-                ),
+                Expanded(child: _buildBreadcrumbs()),
                 IconButton(
                   tooltip: 'Refresh folders',
                   onPressed: _refresh,
