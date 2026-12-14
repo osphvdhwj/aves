@@ -39,8 +39,9 @@ class NavigationDisplay {
       case HomePage.routeName:
         return l10n.settingsHomeTile;
       case AlbumListPage.routeName:
-      case CollectionHubPage.routeName:
         return l10n.drawerAlbumPage;
+      case CollectionHubPage.routeName:
+        return 'Collection';
       case CountryListPage.routeName:
         return l10n.drawerCountryPage;
       case PlaceListPage.routeName:
