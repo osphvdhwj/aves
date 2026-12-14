@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 - Collection: replace the crowded category grid with pinned Favorites/Videos shortcuts and focused Albums, People & Pets, Places, Wardrobe and Documents sections; keep Tags, Countries, States and Folders in their existing navigation locations
 - Collection: restore direct All media, Pictures and GIFs categories alongside Albums, Places, Favorites and Videos
 - Collection: apply saved category ordering to dashboard sections and restore that order when reopening category customization
+- Collection: make Reset restore the intended built-in category order and keep custom categories after built-in entries
 - Collection: add direct Favorites and Create Collection actions, and keep hidden categories and collection search state respected
 - Navigation: make the bottom Search destination search the complete library instead of inheriting the currently open collection's filters; label the Collection destination explicitly
 
