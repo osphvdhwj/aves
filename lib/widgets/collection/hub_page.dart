@@ -212,7 +212,7 @@ class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> 
   Widget build(BuildContext context) => SafeArea(child: SizedBox(height: MediaQuery.of(context).size.height * .75, child: Column(children: [
     Padding(padding: const EdgeInsets.all(16), child: Row(children: [Expanded(child: Text('Customize collections', style: Theme.of(context).textTheme.titleLarge)), TextButton(onPressed: () { setState(() { _items = List.of(widget.categories)..sort((a, b) => _defaultOrder.indexOf(a.id).compareTo(_defaultOrder.indexOf(b.id))); _hidden.clear(); }); _save(); }, child: const Text('Reset')), TextButton(onPressed: () { _save(); Navigator.pop(context); }, child: const Text('Done'))])),
     const Divider(height: 1),
-    Expanded(child: ReorderableListView.builder(itemCount: _items.length, onReorder: (oldIndex, newIndex) { setState(() { if (newIndex > oldIndex) newIndex--; final item = _items.removeAt(oldIndex); _items.insert(newIndex, item); }); _save(); }, itemBuilder: (context, index) { final item = _items[index]; return ListTile(key: ValueKey(item.id), leading: const Icon(Icons.drag_handle), title: Text(item.title), subtitle: item.available ? null : const Text('Planned category'), trailing: Switch(value: !_hidden.contains(item.id), onChanged: (show) { setState(() { if (show) { _hidden.remove(item.id); } else { _hidden.add(item.id); } }); _save(); })); })),
+    Expanded(child: ReorderableListView.builder(itemCount: _items.length, onReorder: (oldIndex, newIndex) { setState(() { if (newIndex > oldIndex) newIndex--; final item = _items.removeAt(oldIndex); _items.insert(newIndex, item); }); _save(); }, itemBuilder: (context, index) { final item = _items[index]; return ListTile(key: ValueKey(item.id), leading: const Icon(Icons.drag_handle), title: Text(item.title), subtitle: item.available ? null : const Text('Planned category'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [if (item.id.startsWith('custom_')) IconButton(tooltip: 'Delete collection', icon: const Icon(Icons.delete_outline), onPressed: () { setState(() { _items.removeAt(index); _hidden.remove(item.id); }); settings.customCollectionCategories = settings.customCollectionCategories.where((raw) => _CustomCollectionCategory.tryParse(raw)?.id != item.id).toList(); settings.collectionCategoryOrder = _items.map((v) => v.id).toList(); settings.hiddenCollectionCategories = _hidden; }), Switch(value: !_hidden.contains(item.id), onChanged: (show) { setState(() { if (show) { _hidden.remove(item.id); } else { _hidden.add(item.id); } }); _save(); })])); })),
   ])));
 }
 
@@ -279,7 +279,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(controller: _nameController, autofocus: true, maxLength: 32, decoration: const InputDecoration(labelText: 'Collection name', hintText: 'e.g. Travel videos')),
+        TextField(controller: _nameController, autofocus: true, maxLength: 32, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Collection name', hintText: 'e.g. Travel videos')),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           value: _kind,
