@@ -34,7 +34,7 @@ class SettingsDefaults {
   static const forceTvLayout = false;
 
   // navigation
-  static const mustBackTwiceToExit = true;
+  static const mustBackTwiceToExit = false;
   static const keepScreenOn = KeepScreenOn.viewerOnly;
   static const homePage = HomePageSetting.collection;
   static const confirm = true;
