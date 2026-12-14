@@ -576,25 +576,28 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
   }
 
   Widget _buildBreadcrumbs() {
-    final segments = _path
+    final storageRoot = _roots.firstWhereOrNull(
+      (root) => _path == root.path || _path.startsWith('${root.path}${Platform.pathSeparator}'),
+    );
+    final rootPath = storageRoot?.path ?? Directory(_path).absolute.path;
+    final relativePath = _path.startsWith(rootPath)
+        ? _path.substring(rootPath.length)
+        : _path;
+    final segments = relativePath
         .split(Platform.pathSeparator)
         .where((segment) => segment.isNotEmpty)
         .toList();
-    var currentPath = _path.startsWith(Platform.pathSeparator)
-        ? Platform.pathSeparator
-        : '';
+    var currentPath = rootPath;
     final crumbs = <Widget>[
       TextButton(
-        onPressed: currentPath == _path ? null : () => _navigateTo(currentPath),
-        child: const Text('Root'),
+        onPressed: currentPath == _path ? null : () => _navigateTo(rootPath),
+        child: const Text('Storage'),
       ),
     ];
     for (final segment in segments) {
-      currentPath = currentPath.isEmpty
-          ? segment
-          : currentPath == Platform.pathSeparator
-              ? '$currentPath$segment'
-              : '$currentPath${Platform.pathSeparator}$segment';
+      currentPath = currentPath.endsWith(Platform.pathSeparator)
+          ? '$currentPath$segment'
+          : '$currentPath${Platform.pathSeparator}$segment';
       final targetPath = currentPath;
       crumbs
         ..add(const Icon(Icons.chevron_right, size: 18))
