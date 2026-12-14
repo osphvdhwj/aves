@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- AI: add a reproducible Android arm64 build script for the pinned Cactus engine; preserve and verify its upstream license notice
 - AI: vendor the Cactus Flutter FFI binding from pinned engine revision `11df05f10796132dc700c30fc41d874ea987db5f` and declare `ffi` as a direct dependency; native `.so` packaging remains pending
 
 ### Changed
