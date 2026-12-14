@@ -511,6 +511,7 @@ class _FolderPickerDialog extends StatefulWidget {
 class _FolderPickerDialogState extends State<_FolderPickerDialog> {
   late String _path;
   late Future<List<Directory>> _directoriesFuture;
+  final Map<String, Future<List<Directory>>> _directoryCache = {};
 
   List<Directory> get _roots => androidFileUtils.storageVolumes
       .map((volume) => Directory(volume.path))
@@ -524,27 +525,37 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
     _path = initial.isNotEmpty && Directory(initial).existsSync()
         ? initial
         : roots.firstOrNull?.path ?? Directory('/storage/emulated/0').path;
-    _directoriesFuture = _listDirectories();
+    _directoriesFuture = _directoriesFor(_path);
   }
 
-  Future<List<Directory>> _listDirectories() async {
-    final result = <Directory>[];
-    await for (final entity in Directory(_path).list(followLinks: false)) {
-      if (entity is Directory) result.add(entity);
-    }
-    result.sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
-    return result;
+  Future<List<Directory>> _directoriesFor(String path, {bool forceRefresh = false}) {
+    if (forceRefresh) _directoryCache.remove(path);
+    return _directoryCache.putIfAbsent(path, () async {
+      try {
+        final result = <Directory>[];
+        await for (final entity in Directory(path).list(followLinks: false)) {
+          if (entity is Directory) result.add(entity);
+        }
+        result.sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
+        return result;
+      } catch (_) {
+        // Do not cache failures: a later retry may succeed after permissions or
+        // storage availability change.
+        _directoryCache.remove(path);
+        rethrow;
+      }
+    });
   }
 
   void _navigateTo(String path) {
     setState(() {
       _path = path;
-      _directoriesFuture = _listDirectories();
+      _directoriesFuture = _directoriesFor(path);
     });
   }
 
   void _refresh() {
-    setState(() => _directoriesFuture = _listDirectories());
+    setState(() => _directoriesFuture = _directoriesFor(_path, forceRefresh: true));
   }
 
   void _goUp() {
