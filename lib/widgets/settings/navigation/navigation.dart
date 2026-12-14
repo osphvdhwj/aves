@@ -12,7 +12,6 @@ import 'package:aves/widgets/settings/common/tile_leading.dart';
 import 'package:aves/widgets/settings/common/tiles/single_selection.dart';
 import 'package:aves/widgets/settings/common/tiles/sub_page.dart';
 import 'package:aves/widgets/settings/common/tiles/switch_list.dart';
-import 'package:aves/widgets/settings/navigation/bottom_nav_actions_editor_page.dart';
 import 'package:aves/widgets/settings/navigation/confirmation_dialog_page.dart';
 import 'package:aves/widgets/settings/navigation/drawer_editor_page.dart';
 import 'package:aves/widgets/settings/settings_definition.dart';
@@ -40,7 +39,6 @@ class NavigationSection extends SettingsSection {
     if (!settings.useTvLayout) SettingsTileNavigationKeepScreenOn(),
     if (!settings.useTvLayout) SettingsTileNavigationDoubleBackExit(),
     SettingsTileNavigationDrawer(),
-    if (!settings.useTvLayout) SettingsTileNavigationBottomActions(),
     if (!settings.useTvLayout) SettingsTileNavigationConfirmationDialog(),
   ]);
 }
@@ -137,21 +135,6 @@ class SettingsTileNavigationDrawer extends SettingsTile {
     title: title,
     routeName: NavigationDrawerEditorPage.routeName,
     builder: (context) => const NavigationDrawerEditorPage(),
-  );
-}
-
-class SettingsTileNavigationBottomActions extends SettingsTile {
-  @override
-  List<String> get settingKeys => BottomNavigationActionEditorPage.settingKeys;
-
-  @override
-  String title(BuildContext context) => context.l10n.settingsNavigationBottomActionsTile;
-
-  @override
-  Widget build(BuildContext context) => SettingsSubPageTile(
-    title: title,
-    routeName: BottomNavigationActionEditorPage.routeName,
-    builder: (context) => const BottomNavigationActionEditorPage(),
   );
 }
 
