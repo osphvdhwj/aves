@@ -6,136 +6,110 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
 
 @immutable
-class LockViewNotification extends Notification {
-  final bool locked;
-
-  const LockViewNotification({required this.locked});
+abstract class const EquatableNotification() extends Notification with Equatable {
+  @override
+  List<Object?> get props => [];
 }
 
 @immutable
-class PopVisualNotification extends Notification {}
-
-@immutable
-class ShowImageNotification extends Notification {}
-
-@immutable
-class ShowInfoPageNotification extends Notification {}
-
-@immutable
-class ShowPreviousEntryNotification extends Notification {
-  final bool animate;
-
-  const ShowPreviousEntryNotification({required this.animate});
+class const LockViewNotification({required final bool locked}) extends EquatableNotification {
+  @override
+  List<Object?> get props => [locked];
 }
 
 @immutable
-class ShowNextEntryNotification extends Notification {
-  final bool animate;
+class PopVisualNotification extends EquatableNotification;
 
-  const ShowNextEntryNotification({required this.animate});
+@immutable
+class ShowImageNotification extends EquatableNotification;
+
+@immutable
+class ShowInfoPageNotification extends EquatableNotification;
+
+@immutable
+class const ShowPreviousEntryNotification({required final bool animate}) extends EquatableNotification {
+  @override
+  List<Object?> get props => [animate];
 }
 
 @immutable
-class ShowEntryNotification extends Notification {
-  final bool animate;
-  final int index;
-
-  const ShowEntryNotification({
-    required this.animate,
-    required this.index,
-  });
+class const ShowNextEntryNotification({required final bool animate}) extends EquatableNotification {
+  @override
+  List<Object?> get props => [animate];
 }
 
 @immutable
-class ShowPreviousVideoNotification extends Notification {}
-
-@immutable
-class ShowNextVideoNotification extends Notification {}
-
-@immutable
-class ToggleOverlayNotification extends Notification {
-  final bool? visible;
-
-  const ToggleOverlayNotification({this.visible});
+class const ShowEntryNotification({
+  required final bool animate,
+  required final int index,
+}) extends EquatableNotification {
+  @override
+  List<Object?> get props => [animate, index];
 }
 
 @immutable
-class TvShowLessInfoNotification extends Notification {}
+class ShowPreviousVideoNotification extends EquatableNotification;
 
 @immutable
-class TvShowMoreInfoNotification extends Notification {}
+class ShowNextVideoNotification extends EquatableNotification;
 
 @immutable
-class VideoActionNotification extends Notification {
-  final AvesVideoController controller;
-  final AvesEntry entry;
-  final EntryAction action;
-
-  const VideoActionNotification({
-    required this.controller,
-    required this.entry,
-    required this.action,
-  });
+class const ToggleOverlayNotification({final bool? visible}) extends EquatableNotification {
+  @override
+  List<Object?> get props => [visible];
 }
 
 @immutable
-class CastNotification extends Notification with EquatableMixin {
-  final bool enabled;
+class TvShowLessInfoNotification extends EquatableNotification;
 
+@immutable
+class TvShowMoreInfoNotification extends EquatableNotification;
+
+@immutable
+class const VideoActionNotification({
+  required final AvesVideoController controller,
+  required final AvesEntry entry,
+  required final EntryAction action,
+}) extends EquatableNotification {
+  @override
+  List<Object?> get props => [controller, entry, action];
+}
+
+@immutable
+class const CastNotification(final bool enabled) extends EquatableNotification {
   @override
   List<Object?> get props => [enabled];
-
-  const CastNotification(this.enabled);
 }
 
 @immutable
-class SelectFilterNotification extends Notification with EquatableMixin {
-  final CollectionFilter filter;
-
+class const SelectFilterNotification(final CollectionFilter filter) extends EquatableNotification {
   @override
   List<Object?> get props => [filter];
-
-  const SelectFilterNotification(this.filter);
 }
 
 @immutable
-class DecomposeFilterNotification extends Notification with EquatableMixin {
-  final CollectionFilter filter;
-
+class const DecomposeFilterNotification(final CollectionFilter filter) extends EquatableNotification {
   @override
   List<Object?> get props => [filter];
-
-  const DecomposeFilterNotification(this.filter);
 }
 
 @immutable
-class EntryDeletedNotification extends Notification with EquatableMixin {
-  final Set<AvesEntry> entries;
-
+class const EntryDeletedNotification(final Set<AvesEntry> entries) extends EquatableNotification {
   @override
   List<Object?> get props => [entries];
-
-  const EntryDeletedNotification(this.entries);
 }
 
 @immutable
-class EntryMovedNotification extends Notification with EquatableMixin {
-  final MoveType moveType;
-  final Set<AvesEntry> entries;
-
+class const EntryMovedNotification(final MoveType moveType, final Set<AvesEntry> entries) extends EquatableNotification {
   @override
   List<Object?> get props => [moveType, entries];
-
-  const EntryMovedNotification(this.moveType, this.entries);
 }
 
 @immutable
-class FullImageLoadedNotification extends Notification {
-  final AvesEntry entry;
-  final ImageProvider image;
-
-  const FullImageLoadedNotification(this.entry, this.image);
+class const FullImageLoadedNotification(final AvesEntry entry, final ImageProvider image) extends EquatableNotification {
+  @override
+  List<Object?> get props => [entry, image];
 }
 
 @immutable
-class PopupMenuOpenedNotification extends Notification {}
+class PopupMenuOpenedNotification extends EquatableNotification;

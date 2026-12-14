@@ -17,26 +17,26 @@ class DynamicAlbumFilter extends CollectionFilter with ContainerFilter, CoveredF
   @override
   List<Object?> get props => [name, filter, reversed];
 
-  DynamicAlbumFilter(this.name, this.filter, {super.reversed = false});
+  new(this.name, this.filter, {super.reversed = false});
 
-  static DynamicAlbumFilter? fromMap(Map<String, dynamic> json) {
+  static DynamicAlbumFilter? fromMap(Map<String, Object?> json) {
     final filter = CollectionFilter.fromJson(json['filter']);
     if (filter == null) return null;
 
     return DynamicAlbumFilter(
-      json['name'],
+      json['name'] as String,
       filter,
-      reversed: json['reversed'] ?? false,
+      reversed: json['reversed'] as bool? ?? false,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'name': name,
-        'filter': filter.toJson(),
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'name': name,
+    'filter': filter.toJsonMap(),
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
   EntryPredicate get positiveTest => filter.test;

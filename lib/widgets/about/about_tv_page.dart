@@ -11,11 +11,11 @@ import 'package:aves/widgets/common/behaviour/pop/tv_navigation.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
 import 'package:aves/widgets/navigation/tv_rail.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class AboutTvPage extends StatelessWidget {
-  const AboutTvPage({super.key});
+  const new({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +62,7 @@ class AboutTvPage extends StatelessWidget {
 }
 
 class _Content extends StatefulWidget {
-  const _Content();
+  const new();
 
   @override
   State<_Content> createState() => _ContentState();
@@ -122,7 +122,7 @@ class _ContentState extends State<_Content> {
         );
 
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: .start,
           children: [
             rail,
             Expanded(
@@ -141,44 +141,46 @@ class _ContentState extends State<_Content> {
 
   Widget _getTitle(_Section key) {
     switch (key) {
-      case _Section.links:
+      case .links:
         return Text('${context.l10n.appName} ${device.packageVersion}');
-      case _Section.credits:
+      case .credits:
         return Text(context.l10n.aboutCreditsSectionTitle);
-      case _Section.translators:
+      case .translators:
         return Text(context.l10n.aboutTranslatorsSectionTitle);
-      case _Section.licenses:
+      case .licenses:
         return Text(context.l10n.aboutLicensesSectionTitle);
     }
   }
 
   Widget _getBody(_Section key) {
     switch (key) {
-      case _Section.links:
+      case .links:
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: .start,
           children: AppReference.buildLinks(context)
-              .map((v) => Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: v,
-                  ))
+              .map(
+                (v) => Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: v,
+                ),
+              )
               .toList(),
         );
-      case _Section.credits:
+      case .credits:
         return Padding(
           padding: const EdgeInsets.all(16),
           child: AboutCredits.buildBody(context),
         );
-      case _Section.translators:
+      case .translators:
         return Padding(
           padding: const EdgeInsets.all(16),
           child: AboutTranslators.buildBody(context),
         );
-      case _Section.licenses:
+      case .licenses:
         return Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: .start,
             children: [
               Text(context.l10n.aboutLicensesBanner),
               const SizedBox(height: 16),

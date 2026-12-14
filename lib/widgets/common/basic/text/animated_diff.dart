@@ -4,22 +4,15 @@ import 'package:aves/utils/diff_match.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-class AnimatedDiffText extends StatefulWidget {
-  final String text;
-  final TextStyle? textStyle;
-  final StrutStyle? strutStyle;
-  final Curve curve;
-  final Duration duration;
-
-  const AnimatedDiffText(
-    this.text, {
-    super.key,
-    this.textStyle,
-    this.strutStyle,
-    this.curve = Curves.easeInOutCubic,
-    required this.duration,
-  });
-
+// TODO TLAD fix character segmentation for scripts like Arabic, Kannada, Tamil
+class const AnimatedDiffText(
+  final String text, {
+  super.key,
+  final TextStyle? textStyle,
+  final StrutStyle? strutStyle,
+  final Curve curve = Curves.easeInOutCubic,
+  required final Duration duration,
+}) extends StatefulWidget {
   @override
   State<AnimatedDiffText> createState() => _AnimatedDiffTextState();
 }
@@ -92,18 +85,20 @@ class _AnimatedDiffTextState extends State<AnimatedDiffText> with SingleTickerPr
                     switchOutCurve: widget.curve,
                     layoutBuilder: (currentChild, previousChildren) {
                       return Stack(
-                        alignment: Alignment.center,
+                        alignment: .center,
                         children: [
                           ...previousChildren.map(
                             (child) => ConstrainedBox(
-                              constraints: BoxConstraints.tight(Size(
-                                min(oldSize.width, newSize.width),
-                                min(oldSize.height, newSize.height),
-                              )),
+                              constraints: BoxConstraints.tight(
+                                Size(
+                                  min(oldSize.width, newSize.width),
+                                  min(oldSize.height, newSize.height),
+                                ),
+                              ),
                               child: child,
                             ),
                           ),
-                          if (currentChild != null) currentChild,
+                          ?currentChild,
                         ],
                       );
                     },
@@ -133,6 +128,7 @@ class _AnimatedDiffTextState extends State<AnimatedDiffText> with SingleTickerPr
     final width = paragraph.getMaxIntrinsicWidth(double.infinity);
     final height = paragraph.getMaxIntrinsicHeight(double.infinity);
     paragraph.dispose();
+
     return Size(width, height);
   }
 
@@ -148,31 +144,35 @@ class _AnimatedDiffTextState extends State<AnimatedDiffText> with SingleTickerPr
 
     _diffs
       ..clear()
-      ..addAll(d.map((diff) {
-        final text = diff.text;
-        final size = _textSize(text);
-        return switch (diff.operation) {
-          Operation.delete => (text, null, size, Size.zero),
-          Operation.insert => (null, text, Size.zero, size),
-          Operation.equal || _ => (text, text, size, size),
-        };
-      }).fold<List<_TextDiff>>([], (prev, v) {
-        if (prev.isNotEmpty) {
-          final last = prev.last;
-          final prevNewText = last.$2;
-          if (prevNewText == null) {
-            // previous diff is a deletion
-            final thisOldText = v.$1;
-            if (thisOldText == null) {
-              // this diff is an insertion
-              // merge deletion and insertion as a change operation
-              final change = (last.$1, v.$2, last.$3, v.$4);
-              return [...prev.take(prev.length - 1), change];
-            }
-          }
-        }
-        return [...prev, v];
-      }));
+      ..addAll(
+        d
+            .map((diff) {
+              final text = diff.text;
+              final size = _textSize(text);
+              return switch (diff.operation) {
+                Operation.delete => (text, null, size, Size.zero),
+                Operation.insert => (null, text, Size.zero, size),
+                Operation.equal || _ => (text, text, size, size),
+              };
+            })
+            .fold<List<_TextDiff>>([], (prev, v) {
+              if (prev.isNotEmpty) {
+                final last = prev.last;
+                final prevNewText = last.$2;
+                if (prevNewText == null) {
+                  // previous diff is a deletion
+                  final thisOldText = v.$1;
+                  if (thisOldText == null) {
+                    // this diff is an insertion
+                    // merge deletion and insertion as a change operation
+                    final change = (last.$1, v.$2, last.$3, v.$4);
+                    return [...prev.take(prev.length - 1), change];
+                  }
+                }
+              }
+              return [...prev, v];
+            }),
+      );
   }
 }
 

@@ -3,54 +3,33 @@ import 'dart:typed_data';
 
 import 'package:aves_map/aves_map.dart';
 import 'package:aves_utils/aves_utils.dart';
-import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:latlong2/latlong.dart' as ll;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class EntryGoogleMap<T> extends StatefulWidget {
-  final AvesMapController controller;
-  final Listenable clusterListenable;
-  final ValueNotifier<ZoomedBounds> boundsNotifier;
-  final double? minZoom, maxZoom;
-  final EntryMapStyle style;
-  final TransitionBuilder decoratorBuilder;
-  final WidgetBuilder buttonPanelBuilder;
-  final MarkerClusterBuilder<T> markerClusterBuilder;
-  final MarkerWidgetBuilder<T> markerWidgetBuilder;
-  final MarkerImageReadyChecker<T> markerImageReadyChecker;
-  final ValueNotifier<ll.LatLng?>? dotLocationNotifier;
-  final ValueNotifier<double>? overlayOpacityNotifier;
-  final MapOverlay? overlayEntry;
-  final Set<List<ll.LatLng>>? tracks;
-  final UserZoomChangeCallback? onUserZoomChange;
-  final MapTapCallback? onMapTap;
-  final MarkerTapCallback<T>? onMarkerTap;
-  final MarkerLongPressCallback<T>? onMarkerLongPress;
-
-  const EntryGoogleMap({
-    super.key,
-    required this.controller,
-    required this.clusterListenable,
-    required this.boundsNotifier,
-    this.minZoom,
-    this.maxZoom,
-    required this.style,
-    required this.decoratorBuilder,
-    required this.buttonPanelBuilder,
-    required this.markerClusterBuilder,
-    required this.markerWidgetBuilder,
-    required this.markerImageReadyChecker,
-    required this.dotLocationNotifier,
-    this.overlayOpacityNotifier,
-    this.overlayEntry,
-    this.tracks,
-    this.onUserZoomChange,
-    this.onMapTap,
-    this.onMarkerTap,
-    this.onMarkerLongPress,
-  });
-
+class const EntryGoogleMap<T>({
+  super.key,
+  required final AvesMapController controller,
+  required final Listenable clusterListenable,
+  required final ValueNotifier<ZoomedBounds> boundsNotifier,
+  final double? minZoom,
+  final double? maxZoom,
+  required final EntryMapStyle style,
+  required final TransitionBuilder decoratorBuilder,
+  required final WidgetBuilder buttonPanelBuilder,
+  required final MarkerClusterBuilder<T> markerClusterBuilder,
+  required final MarkerWidgetBuilder<T> markerWidgetBuilder,
+  required final MarkerImageReadyChecker<T> markerImageReadyChecker,
+  required final ValueNotifier<ll.LatLng?>? dotLocationNotifier,
+  required final ValueNotifier<List<GeoTrack>> tracksNotifier,
+  final ValueNotifier<double>? overlayOpacityNotifier,
+  final MapOverlay? overlayEntry,
+  final UserZoomChangeCallback? onUserZoomChange,
+  final MapTapCallback? onMapTap,
+  final MarkerTapCallback<T>? onMarkerTap,
+  final MarkerLongPressCallback<T>? onMarkerLongPress,
+}) extends StatefulWidget {
   @override
   State<StatefulWidget> createState() => _EntryGoogleMapState<T>();
 }
@@ -132,7 +111,7 @@ class _EntryGoogleMapState<T> extends State<EntryGoogleMap<T>> {
   }
 
   Widget _buildMap() {
-    return StreamBuilder(
+    return StreamBuilder<MarkerKey<T>>(
       stream: _markerBitmapReadyStreamController.stream,
       builder: (context, _) {
         final mediaMarkers = <Marker>{};
@@ -140,100 +119,125 @@ class _EntryGoogleMapState<T> extends State<EntryGoogleMap<T>> {
           final bytes = _markerBitmaps[markerKey];
           if (bytes != null) {
             final point = LatLng(geoEntry.latitude!, geoEntry.longitude!);
-            mediaMarkers.add(Marker(
-              markerId: MarkerId(geoEntry.markerId!),
-              consumeTapEvents: true,
-              icon: BytesMapBitmap(
-                bytes,
-                bitmapScaling: MapBitmapScaling.none,
+            mediaMarkers.add(
+              Marker(
+                markerId: MarkerId(geoEntry.markerId!),
+                consumeTapEvents: true,
+                icon: BytesMapBitmap(
+                  bytes,
+                  bitmapScaling: MapBitmapScaling.none,
+                ),
+                position: point,
+                onTap: () => widget.onMarkerTap?.call(geoEntry),
+                // TODO TLAD [map] GoogleMap.onLongPress is not appropriate for mediaMarkers, so the call should be here when this is fixed: https://github.com/flutter/flutter/issues/107148
+                // onLongPress: widget.onMarkerLongPress != null
+                //     ? (v) {
+                //         final pressLocation = _fromServiceLatLng(v);
+                //         final mediaMarkers = _geoEntryByMarkerKey.values.toSet();
+                //         final geoEntry = ImageMarker.markerMatch(pressLocation, bounds.zoom, mediaMarkers);
+                //         if (geoEntry != null) {
+                //           widget.onMarkerLongPress?.call(geoEntry, pressLocation);
+                //         }
+                //       }
+                //     : null,
               ),
-              position: point,
-              onTap: () => widget.onMarkerTap?.call(geoEntry),
-              // TODO TLAD [map] GoogleMap.onLongPress is not appropriate for mediaMarkers, so the call should be here when this is fixed: https://github.com/flutter/flutter/issues/107148
-              // onLongPress: widget.onMarkerLongPress != null
-              //     ? (v) {
-              //         final pressLocation = _fromServiceLatLng(v);
-              //         final mediaMarkers = _geoEntryByMarkerKey.values.toSet();
-              //         final geoEntry = ImageMarker.markerMatch(pressLocation, bounds.zoom, mediaMarkers);
-              //         if (geoEntry != null) {
-              //           widget.onMarkerLongPress?.call(geoEntry, pressLocation);
-              //         }
-              //       }
-              //     : null,
-            ));
+            );
           }
         });
 
         final interactive = context.select<MapThemeData, bool>((v) => v.interactive);
         final overlayEntry = widget.overlayEntry;
-        final tracks = widget.tracks;
-        final trackColor = Theme.of(context).colorScheme.primary;
-        return NullableValueListenableBuilder<ll.LatLng?>(
-          valueListenable: widget.dotLocationNotifier,
-          builder: (context, dotLocation, child) {
-            return NullableValueListenableBuilder<double>(
-              valueListenable: widget.overlayOpacityNotifier,
-              builder: (context, value, child) {
-                final double overlayOpacity = value ?? 1.0;
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    _sizeNotifier.value = constraints.biggest;
-                    return _GoogleMap(
-                      dotLocationNotifier: widget.dotLocationNotifier ?? ValueNotifier(null),
-                      initialCameraPosition: CameraPosition(
-                        bearing: -bounds.rotation,
-                        target: _toServiceLatLng(bounds.projectedCenter),
-                        zoom: bounds.zoom,
-                      ),
-                      onMapCreated: (controller) async {
-                        _serviceMapController = controller;
-                        final zoom = await controller.getZoomLevel();
-                        // the visible region is sometimes incorrect when queried right after creation,
-                        await Future.delayed(boundInitDelay);
-                        await _updateVisibleRegion(zoom: zoom, rotation: bounds.rotation);
-                        // `onCameraIdle` is not always automatically triggered following map creation
-                        _onIdle();
-                      },
-                      mapType: _toMapType(widget.style),
-                      minMaxZoomPreference: MinMaxZoomPreference(widget.minZoom, widget.maxZoom),
-                      interactive: interactive,
-                      markers: {
-                        ...mediaMarkers,
-                        if (dotLocation != null && _dotMarkerBitmap != null)
-                          Marker(
-                            markerId: const MarkerId('dot'),
-                            anchor: const Offset(.5, .5),
-                            consumeTapEvents: true,
-                            icon: BytesMapBitmap(
-                              _dotMarkerBitmap!,
-                              bitmapScaling: MapBitmapScaling.none,
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            _sizeNotifier.value = constraints.biggest;
+            return NullableValueListenableBuilder<ll.LatLng?>(
+              valueListenable: widget.dotLocationNotifier,
+              builder: (context, dotLocation, child) {
+                return NullableValueListenableBuilder<List<GeoTrack>>(
+                  valueListenable: widget.tracksNotifier,
+                  builder: (context, tracks, child) {
+                    return NullableValueListenableBuilder<double>(
+                      valueListenable: widget.overlayOpacityNotifier,
+                      builder: (context, value, child) {
+                        final double overlayOpacity = value ?? 1.0;
+                        final initialCameraPosition = CameraPosition(
+                          bearing: -bounds.rotation,
+                          target: _toServiceLatLng(bounds.projectedCenter),
+                          zoom: bounds.zoom,
+                        );
+                        final markers = {
+                          ...mediaMarkers,
+                          if (dotLocation != null && _dotMarkerBitmap != null)
+                            Marker(
+                              markerId: const MarkerId('dot'),
+                              anchor: const Offset(.5, .5),
+                              consumeTapEvents: true,
+                              icon: BytesMapBitmap(
+                                _dotMarkerBitmap!,
+                                bitmapScaling: MapBitmapScaling.none,
+                              ),
+                              position: _toServiceLatLng(dotLocation),
+                              zIndexInt: 1,
                             ),
-                            position: _toServiceLatLng(dotLocation),
-                            zIndexInt: 1,
-                          )
-                      },
-                      polylines: {
-                        if (tracks != null)
-                          for (final track in tracks)
-                            Polyline(
+                        };
+                        final polylines = {
+                          ...?tracks?.map(
+                            (track) => Polyline(
                               polylineId: PolylineId(track.hashCode.toString()),
-                              points: track.map(_toServiceLatLng).toList(),
+                              color: track.color,
+                              endCap: .roundCap,
+                              geodesic: true,
+                              jointType: .round,
+                              points: track.points.map(_toServiceLatLng).toList(),
+                              startCap: .roundCap,
                               width: MapThemeData.trackWidth,
-                              color: trackColor,
                             ),
-                      },
-                      // TODO TLAD [geotiff] may use ground overlay instead when this is fixed: https://github.com/flutter/flutter/issues/26479
-                      tileOverlays: {
-                        if (overlayEntry != null && overlayEntry.canOverlay)
-                          TileOverlay(
-                            tileOverlayId: TileOverlayId(overlayEntry.id),
-                            tileProvider: GmsGeoTiffTileProvider(overlayEntry),
-                            transparency: 1 - overlayOpacity,
                           ),
+                        };
+                        final tileOverlays = {
+                          // TODO TLAD [geotiff] may use ground overlay instead
+                          if (overlayEntry != null && overlayEntry.canOverlay)
+                            TileOverlay(
+                              tileOverlayId: TileOverlayId(overlayEntry.id),
+                              tileProvider: GmsGeoTiffTileProvider(overlayEntry),
+                              transparency: 1 - overlayOpacity,
+                            ),
+                        };
+                        return GoogleMap(
+                          initialCameraPosition: initialCameraPosition,
+                          onMapCreated: (controller) async {
+                            _serviceMapController = controller;
+                            final zoom = await controller.getZoomLevel();
+                            // the visible region is sometimes incorrect when queried right after creation,
+                            await Future.pause(boundInitDelay);
+                            await _updateVisibleRegion(zoom: zoom, rotation: bounds.rotation);
+                            // `onCameraIdle` is not always automatically triggered following map creation
+                            _onIdle();
+                          },
+                          // compass disabled to use provider agnostic controls
+                          compassEnabled: false,
+                          mapToolbarEnabled: false,
+                          mapType: _toMapType(widget.style),
+                          minMaxZoomPreference: MinMaxZoomPreference(widget.minZoom, widget.maxZoom),
+                          rotateGesturesEnabled: true,
+                          scrollGesturesEnabled: interactive,
+                          // zoom controls disabled to use provider agnostic controls
+                          zoomControlsEnabled: false,
+                          zoomGesturesEnabled: interactive,
+                          // lite mode disabled because it lacks camera animation
+                          liteModeEnabled: false,
+                          // tilt disabled to match leaflet
+                          tiltGesturesEnabled: false,
+                          myLocationEnabled: false,
+                          myLocationButtonEnabled: false,
+                          markers: markers,
+                          polylines: polylines,
+                          tileOverlays: tileOverlays,
+                          onCameraMove: (position) => _updateVisibleRegion(zoom: position.zoom, rotation: -position.bearing),
+                          onCameraIdle: _onIdle,
+                          onTap: (v) => widget.onMapTap?.call(_fromServiceLatLng(v)),
+                        );
                       },
-                      onCameraMove: (position) => _updateVisibleRegion(zoom: position.zoom, rotation: -position.bearing),
-                      onCameraIdle: _onIdle,
-                      onTap: (v) => widget.onMapTap?.call(_fromServiceLatLng(v)),
                     );
                   },
                 );
@@ -248,7 +252,7 @@ class _EntryGoogleMapState<T> extends State<EntryGoogleMap<T>> {
   // sometimes the map does not properly update after changing the widget size,
   // so we monitor the size and force refreshing after an arbitrary small delay
   Future<void> _onSizeChanged() async {
-    await Future.delayed(boundInitDelay);
+    await Future.pause(boundInitDelay);
     _onIdle();
   }
 
@@ -282,10 +286,14 @@ class _EntryGoogleMapState<T> extends State<EntryGoogleMap<T>> {
     final controller = _serviceMapController;
     if (controller == null) return;
 
-    await controller.animateCamera(CameraUpdate.newCameraPosition(CameraPosition(
-      target: _toServiceLatLng(bounds.projectedCenter),
-      zoom: bounds.zoom,
-    )));
+    await controller.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: _toServiceLatLng(bounds.projectedCenter),
+          zoom: bounds.zoom,
+        ),
+      ),
+    );
   }
 
   Future<void> _zoomBy(double amount) async {
@@ -319,7 +327,7 @@ class _EntryGoogleMapState<T> extends State<EntryGoogleMap<T>> {
 class GmsGeoTiffTileProvider extends TileProvider {
   MapOverlay overlayEntry;
 
-  GmsGeoTiffTileProvider(this.overlayEntry);
+  new(this.overlayEntry);
 
   @override
   Future<Tile> getTile(int x, int y, int? zoom) async {
@@ -328,107 +336,5 @@ class GmsGeoTiffTileProvider extends TileProvider {
       return Tile(tile.width, tile.height, tile.data);
     }
     return TileProvider.noTile;
-  }
-}
-
-class _GoogleMap extends StatefulWidget {
-  final ValueNotifier<ll.LatLng?>? dotLocationNotifier;
-  final CameraPosition initialCameraPosition;
-  final MapCreatedCallback? onMapCreated;
-  final MapType mapType;
-  final MinMaxZoomPreference minMaxZoomPreference;
-  final bool interactive;
-  final Set<Marker> markers;
-  final Set<Polyline> polylines;
-  final Set<TileOverlay> tileOverlays;
-  final CameraPositionCallback? onCameraMove;
-  final VoidCallback? onCameraIdle;
-  final ArgumentCallback<LatLng>? onTap;
-
-  const _GoogleMap({
-    required this.dotLocationNotifier,
-    required this.initialCameraPosition,
-    required this.onMapCreated,
-    required this.mapType,
-    required this.minMaxZoomPreference,
-    required this.interactive,
-    required this.markers,
-    required this.polylines,
-    required this.tileOverlays,
-    required this.onCameraMove,
-    required this.onCameraIdle,
-    required this.onTap,
-  });
-
-  @override
-  State<_GoogleMap> createState() => _GoogleMapState();
-}
-
-class _GoogleMapState extends State<_GoogleMap> {
-  @override
-  void initState() {
-    super.initState();
-    _registerWidget(widget);
-  }
-
-  @override
-  void didUpdateWidget(covariant _GoogleMap oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _unregisterWidget(oldWidget);
-    _registerWidget(widget);
-  }
-
-  @override
-  void dispose() {
-    _unregisterWidget(widget);
-    super.dispose();
-  }
-
-  void _registerWidget(_GoogleMap widget) {
-    widget.dotLocationNotifier?.addListener(_onDotLocationChanged);
-  }
-
-  void _unregisterWidget(_GoogleMap widget) {
-    widget.dotLocationNotifier?.removeListener(_onDotLocationChanged);
-  }
-
-  // TODO TLAD [map] remove when this is fixed: https://github.com/flutter/flutter/issues/103686
-  Future<void> _onDotLocationChanged() async {
-    // workaround for dot location marker not always reflecting the current location,
-    // despite `ValueListenableBuilder` on `widget.dotLocationNotifier`
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GoogleMap(
-      initialCameraPosition: widget.initialCameraPosition,
-      onMapCreated: widget.onMapCreated,
-      // compass disabled to use provider agnostic controls
-      compassEnabled: false,
-      mapToolbarEnabled: false,
-      mapType: widget.mapType,
-      minMaxZoomPreference: widget.minMaxZoomPreference,
-      rotateGesturesEnabled: true,
-      scrollGesturesEnabled: widget.interactive,
-      // zoom controls disabled to use provider agnostic controls
-      zoomControlsEnabled: false,
-      zoomGesturesEnabled: widget.interactive,
-      // lite mode disabled because it lacks camera animation
-      liteModeEnabled: false,
-      // tilt disabled to match leaflet
-      tiltGesturesEnabled: false,
-      myLocationEnabled: false,
-      myLocationButtonEnabled: false,
-      markers: widget.markers,
-      polylines: widget.polylines,
-      tileOverlays: widget.tileOverlays,
-      onCameraMove: widget.onCameraMove,
-      onCameraIdle: widget.onCameraIdle,
-      onTap: widget.onTap,
-    );
   }
 }

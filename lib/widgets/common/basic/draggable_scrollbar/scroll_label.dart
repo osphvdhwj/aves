@@ -1,29 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class ScrollLabel extends StatelessWidget {
-  final Animation<double> animation;
-  final Color backgroundColor;
-  final Widget child;
-
-  const ScrollLabel({
-    super.key,
-    required this.child,
-    required this.animation,
-    required this.backgroundColor,
-  });
-
+class const ScrollLabel({
+  super.key,
+  required final Widget child,
+  required final Animation<double> animation,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FadeTransition(
       opacity: animation,
-      child: Container(
-        margin: const EdgeInsetsDirectional.only(end: 12.0),
-        child: Material(
-          elevation: 4.0,
-          color: backgroundColor,
-          borderRadius: const BorderRadius.all(Radius.circular(16)),
-          child: child,
-        ),
+      child: Material(
+        elevation: 4.0,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        child: child,
       ),
     );
   }

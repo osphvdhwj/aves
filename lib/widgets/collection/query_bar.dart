@@ -3,19 +3,14 @@ import 'package:aves/model/selection.dart';
 import 'package:aves/model/source/collection_lens.dart';
 import 'package:aves/widgets/common/basic/query_bar.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class EntryQueryBar extends StatefulWidget {
-  final ValueNotifier<String> queryNotifier;
-  final FocusNode focusNode;
-
-  const EntryQueryBar({
-    super.key,
-    required this.queryNotifier,
-    required this.focusNode,
-  });
-
+class const EntryQueryBar({
+  super.key,
+  required final ValueNotifier<String> queryNotifier,
+  required final FocusNode focusNode,
+}) extends StatefulWidget {
   @override
   State<EntryQueryBar> createState() => _EntryQueryBarState();
 
@@ -55,7 +50,7 @@ class _EntryQueryBarState extends State<EntryQueryBar> {
     final textScaler = MediaQuery.textScalerOf(context);
     return Container(
       height: EntryQueryBar.getPreferredHeight(textScaler),
-      alignment: Alignment.topCenter,
+      alignment: .topCenter,
       child: Selector<Selection<AvesEntry>, bool>(
         selector: (context, selection) => !selection.isSelecting,
         builder: (context, editable, child) => QueryBar(

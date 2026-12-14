@@ -10,6 +10,7 @@ import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/basic/color_indicator.dart';
 import 'package:aves/widgets/common/basic/list_tiles/color.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/fx/borders.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
@@ -17,25 +18,18 @@ import 'package:aves/widgets/dialogs/item_picker.dart';
 import 'package:aves/widgets/dialogs/pick_dialogs/app_pick_page.dart';
 import 'package:aves/widgets/dialogs/pick_dialogs/item_pick_page.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class CoverSelectionDialog extends StatefulWidget {
+class const CoverSelectionDialog({
+  super.key,
+  required final CollectionFilter filter,
+  required final AvesEntry? customEntry,
+  required final String? customPackage,
+  required final Color? customColor,
+}) extends StatefulWidget {
   static const routeName = '/dialog/select_cover';
-
-  final CollectionFilter filter;
-  final AvesEntry? customEntry;
-  final String? customPackage;
-  final Color? customColor;
-
-  const CoverSelectionDialog({
-    super.key,
-    required this.filter,
-    required this.customEntry,
-    required this.customPackage,
-    required this.customColor,
-  });
 
   @override
   State<CoverSelectionDialog> createState() => _CoverSelectionDialogState();
@@ -87,7 +81,19 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
           AIcons.image,
           l10n.coverDialogTabCover,
         ),
-        Column(children: _buildEntryOptions()),
+        RadioGroup(
+          groupValue: _isCustomEntry,
+          onChanged: (v) {
+            if (v == null) return;
+            if (v && _customEntry == null) {
+              _pickEntry();
+              return;
+            }
+            _isCustomEntry = v;
+            setState(() {});
+          },
+          child: Column(children: _buildEntryOptions()),
+        ),
       ),
       if (showAppTab)
         (
@@ -97,7 +103,19 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
             AIcons.app,
             l10n.coverDialogTabApp,
           ),
-          Column(children: _buildAppOptions()),
+          RadioGroup(
+            groupValue: _isCustomPackage,
+            onChanged: (v) {
+              if (v == null) return;
+              if (v && _customPackage == null) {
+                _pickPackage();
+                return;
+              }
+              _isCustomPackage = v;
+              setState(() {});
+            },
+            child: Column(children: _buildAppOptions()),
+          ),
         ),
       if (showColorTab)
         (
@@ -107,7 +125,19 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
             AIcons.palette,
             l10n.coverDialogTabColor,
           ),
-          Column(children: _buildColorOptions()),
+          RadioGroup(
+            groupValue: _isCustomColor,
+            onChanged: (v) {
+              if (v == null) return;
+              if (v && _customColor == null) {
+                _pickColor();
+                return;
+              }
+              _isCustomColor = v;
+              setState(() {});
+            },
+            child: Column(children: _buildColorOptions()),
+          ),
         ),
     ];
 
@@ -120,7 +150,7 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
           return DefaultTabController(
             length: 1 + (showAppTab ? 1 : 0) + (showColorTab ? 1 : 0),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: .min,
               children: [
                 Material(
                   borderRadius: const BorderRadius.vertical(
@@ -137,9 +167,11 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
                   child: TabBarView(
                     physics: const NeverScrollableScrollPhysics(),
                     children: tabs
-                        .map((t) => SingleChildScrollView(
-                              child: t.$2,
-                            ))
+                        .map(
+                          (t) => SingleChildScrollView(
+                            child: t.$2,
+                          ),
+                        )
                         .toList(),
                   ),
                 ),
@@ -153,7 +185,7 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
     final actionsWidget = Padding(
       padding: AvesDialog.actionsPadding,
       child: OverflowBar(
-        alignment: MainAxisAlignment.end,
+        alignment: .end,
         spacing: AvesDialog.buttonPadding.horizontal / 2,
         overflowAlignment: OverflowBarAlignment.end,
         children: [
@@ -166,7 +198,7 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
               return Navigator.maybeOf(context)?.pop<(AvesEntry?, String?, Color?)>((entry, package, color));
             },
             child: Text(l10n.applyButtonLabel),
-          )
+          ),
         ],
       ),
     );
@@ -178,8 +210,8 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
         return ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: .min,
+            crossAxisAlignment: .stretch,
             children: [
               Flexible(child: contentWidget),
               actionsWidget,
@@ -199,26 +231,11 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
     final l10n = context.l10n;
     return [false, true].map(
       (isCustom) {
-        final title = Text(
-          isCustom ? l10n.setCoverDialogCustom : l10n.setCoverDialogLatest,
-          softWrap: false,
-          overflow: TextOverflow.fade,
-          maxLines: 1,
-        );
+        final title = FadingLine(isCustom ? l10n.setCoverDialogCustom : l10n.setCoverDialogLatest);
         return ListTileTheme.merge(
           minVerticalPadding: isCustom && _customEntry != null ? 0 : null,
           child: RadioListTile<bool>(
             value: isCustom,
-            groupValue: _isCustomEntry,
-            onChanged: (v) {
-              if (v == null) return;
-              if (v && _customEntry == null) {
-                _pickEntry();
-                return;
-              }
-              _isCustomEntry = v;
-              setState(() {});
-            },
             title: isCustom
                 ? Row(
                     children: [
@@ -243,24 +260,9 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
     final l10n = context.l10n;
     return [false, true].map(
       (isCustom) {
-        final title = Text(
-          isCustom ? l10n.setCoverDialogCustom : l10n.setCoverDialogAuto,
-          softWrap: false,
-          overflow: TextOverflow.fade,
-          maxLines: 1,
-        );
+        final title = FadingLine(isCustom ? l10n.setCoverDialogCustom : l10n.setCoverDialogAuto);
         return RadioListTile<bool>(
           value: isCustom,
-          groupValue: _isCustomPackage,
-          onChanged: (v) {
-            if (v == null) return;
-            if (v && _customPackage == null) {
-              _pickPackage();
-              return;
-            }
-            _isCustomPackage = v;
-            setState(() {});
-          },
           title: isCustom
               ? Row(
                   children: [
@@ -300,24 +302,9 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
     final l10n = context.l10n;
     return [false, true].map(
       (isCustom) {
-        final title = Text(
-          isCustom ? l10n.setCoverDialogCustom : l10n.setCoverDialogAuto,
-          softWrap: false,
-          overflow: TextOverflow.fade,
-          maxLines: 1,
-        );
+        final title = FadingLine(isCustom ? l10n.setCoverDialogCustom : l10n.setCoverDialogAuto);
         return RadioListTile<bool>(
           value: isCustom,
-          groupValue: _isCustomColor,
-          onChanged: (v) {
-            if (v == null) return;
-            if (v && _customColor == null) {
-              _pickColor();
-              return;
-            }
-            _isCustomColor = v;
-            setState(() {});
-          },
           title: isCustom
               ? Row(
                   children: [
@@ -377,7 +364,7 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
   }
 
   Future<void> _pickColor() async {
-    final color = await showDialog<Color>(
+    final color = await showAvesDialog<Color>(
       context: context,
       builder: (context) => ColorPickerDialog(
         // avoid a pure material color as the default, so that
@@ -410,7 +397,7 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
       key: key,
       height: tabBarHeight(context),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: .min,
         children: [
           Icon(
             icon,
@@ -418,11 +405,9 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
             color: color,
           ),
           const SizedBox(height: 4),
-          Text(
+          FadingLine(
             text,
             style: TextStyle(color: color),
-            softWrap: false,
-            overflow: TextOverflow.fade,
           ),
         ],
       ),
@@ -442,7 +427,7 @@ class _CoverSelectionDialogState extends State<CoverSelectionDialog> {
 
     final paragraph = RenderParagraph(
       TextSpan(text: _optionLines, style: Theme.of(context).textTheme.titleMedium!),
-      textDirection: TextDirection.ltr,
+      textDirection: .ltr,
       textScaler: MediaQuery.textScalerOf(context),
     )..layout(const BoxConstraints(), parentUsesSize: true);
     final textWidth = paragraph.getMaxIntrinsicWidth(double.infinity);

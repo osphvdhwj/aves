@@ -8,21 +8,20 @@ import 'package:aves/widgets/filter_grids/common/action_delegates/chip_set.dart'
 import 'package:aves/widgets/filter_grids/countries_page.dart';
 import 'package:aves/widgets/filter_grids/states_page.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class CountryChipSetActionDelegate extends ChipSetActionDelegate<LocationFilter> {
-  final Iterable<FilterGridItem<LocationFilter>> _items;
-
-  CountryChipSetActionDelegate(Iterable<FilterGridItem<LocationFilter>> items) : _items = items;
-
+class CountryChipSetActionDelegate(final Iterable<FilterGridItem<LocationFilter>> _items) extends ChipSetActionDelegate<LocationFilter> {
   @override
   Iterable<FilterGridItem<LocationFilter>> get allItems => _items;
 
   @override
-  ChipSortFactor get sortFactor => settings.countrySortFactor;
+  String get settingsRouteKey => CountryListPage.routeName;
 
   @override
-  set sortFactor(ChipSortFactor factor) => settings.countrySortFactor = factor;
+  SortFactor get sortFactor => settings.countrySortFactor;
+
+  @override
+  set sortFactor(SortFactor factor) => settings.countrySortFactor = factor;
 
   @override
   bool get sortReverse => settings.countrySortReverse;
@@ -31,28 +30,20 @@ class CountryChipSetActionDelegate extends ChipSetActionDelegate<LocationFilter>
   set sortReverse(bool value) => settings.countrySortReverse = value;
 
   @override
-  TileLayout get tileLayout => settings.getTileLayout(CountryListPage.routeName);
-
-  @override
-  set tileLayout(TileLayout tileLayout) => settings.setTileLayout(CountryListPage.routeName, tileLayout);
-
-  @override
   bool isVisible(
     ChipSetAction action, {
     required AppMode appMode,
     required bool isSelecting,
-    required int itemCount,
     required Set<LocationFilter> selectedFilters,
   }) {
     switch (action) {
-      case ChipSetAction.showCountryStates:
+      case .showCountryStates:
         return isSelecting;
       default:
         return super.isVisible(
           action,
           appMode: appMode,
           isSelecting: isSelecting,
-          itemCount: itemCount,
           selectedFilters: selectedFilters,
         );
     }
@@ -62,17 +53,17 @@ class CountryChipSetActionDelegate extends ChipSetActionDelegate<LocationFilter>
   bool canApply(
     ChipSetAction action, {
     required bool isSelecting,
-    required int itemCount,
+    required int selectableItemCount,
     required Set<LocationFilter> selectedFilters,
   }) {
     switch (action) {
-      case ChipSetAction.showCountryStates:
-        return selectedFilters.any((v) => GeoStates.stateCountryCodes.contains(v.code));
+      case .showCountryStates:
+        return selectedFilters.any((v) => GeoStates.stateCodesByCountryCode.containsKey(v.code));
       default:
         return super.canApply(
           action,
           isSelecting: isSelecting,
-          itemCount: itemCount,
+          selectableItemCount: selectableItemCount,
           selectedFilters: selectedFilters,
         );
     }
@@ -83,7 +74,7 @@ class CountryChipSetActionDelegate extends ChipSetActionDelegate<LocationFilter>
     reportService.log('$runtimeType handles $action');
     switch (action) {
       // single/multiple filters
-      case ChipSetAction.showCountryStates:
+      case .showCountryStates:
         _showStates(context);
         browse(context);
       default:
@@ -94,7 +85,7 @@ class CountryChipSetActionDelegate extends ChipSetActionDelegate<LocationFilter>
 
   void _showStates(BuildContext context) {
     final filters = getSelectedFilters(context);
-    final countryCodes = filters.map((v) => v.code).where(GeoStates.stateCountryCodes.contains).nonNulls.toSet();
+    final countryCodes = filters.map((v) => v.code).where(GeoStates.stateCodesByCountryCode.containsKey).nonNulls.toSet();
     Navigator.maybeOf(context)?.push(
       MaterialPageRoute(
         settings: const RouteSettings(name: StateListPage.routeName),

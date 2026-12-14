@@ -7,23 +7,20 @@ import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/theme/themes.dart';
+import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/expandable_filter_row.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
-import 'package:aves/widgets/dialogs/aves_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:aves/widgets/dialogs/aves_confirmation_dialog.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class TagEditorPage extends StatefulWidget {
+class const TagEditorPage({
+  super.key,
+  required final Map<AvesEntry, Set<TagFilter>> tagsByEntry,
+}) extends StatefulWidget {
   static const routeName = '/info/tag_editor';
-
-  final Map<AvesEntry, Set<TagFilter>> tagsByEntry;
-
-  const TagEditorPage({
-    super.key,
-    required this.tagsByEntry,
-  });
 
   @override
   State<TagEditorPage> createState() => _TagEditorPageState();
@@ -51,6 +48,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
     _expandedSectionNotifier.addListener(() => settings.tagEditorExpandedSection = _expandedSectionNotifier.value);
     _initTopTags();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final source = context.read<CollectionSource?>();
       settings.removeObsoleteRecentTags(source);
     });
@@ -82,22 +80,10 @@ class _TagEditorPageState extends State<TagEditorPage> {
         if (didPop) return;
 
         final NavigatorState navigator = Navigator.of(context);
-        final confirmed = await showDialog<bool>(
-              context: context,
-              builder: (context) => AvesDialog(
-                content: Text(context.l10n.tagEditorDiscardDialogMessage),
-                actions: [
-                  const CancelButton(),
-                  TextButton(
-                    onPressed: () => Navigator.maybeOf(context)?.pop(true),
-                    child: Text(Themes.asButtonLabel(MaterialLocalizations.of(context).okButtonLabel)),
-                  ),
-                ],
-              ),
-              routeSettings: const RouteSettings(name: AvesDialog.warningRouteName),
-            ) ??
-            false;
-        if (confirmed) {
+        if (await showConfirmationDialog(
+          context: context,
+          message: context.l10n.tagEditorDiscardDialogMessage,
+        )) {
           navigator.pop();
         }
       },
@@ -112,7 +98,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
             ),
             IconButton(
               icon: const Icon(AIcons.apply),
-              onPressed: () => Navigator.maybeOf(context)?.pop(filtersByEntry),
+              onPressed: () => Navigator.maybeOf(context)?.pop<Map<AvesEntry, Set<CollectionFilter>>>(filtersByEntry),
               tooltip: l10n.saveTooltip,
             ),
             const SizedBox(width: 16),
@@ -135,7 +121,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
                       Padding(
                         padding: const EdgeInsetsDirectional.only(start: 8, end: 16),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                          crossAxisAlignment: .end,
                           children: [
                             Expanded(
                               child: TextField(
@@ -181,7 +167,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
                             constraints: const BoxConstraints(minHeight: AvesFilterChip.minChipHeight),
                             child: Center(
                               child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                                mainAxisSize: .min,
                                 children: [
                                   Icon(AIcons.tagUntagged, color: untaggedColor),
                                   const SizedBox(width: 8),
@@ -199,8 +185,8 @@ class _TagEditorPageState extends State<TagEditorPage> {
                             showGenericIcon: false,
                             leadingBuilder: showCount
                                 ? (filter) => _TagCount(
-                                      count: sortedTags.firstWhere((kv) => kv.key == filter).value,
-                                    )
+                                    count: sortedTags.firstWhere((kv) => kv.key == filter).value,
+                                  )
                                 : null,
                             onTap: (filter) {
                               if (filtersByEntry.keys.length > 1) {
@@ -219,7 +205,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
                           duration: ADurations.tagEditorTransition,
                         ),
                       ),
-                      const Divider(height: 0),
+                      const ThinDivider(),
                       _FilterRow(
                         title: l10n.statsTopTagsSectionTitle,
                         filters: topTagFilters,
@@ -260,23 +246,22 @@ class _TagEditorPageState extends State<TagEditorPage> {
   }
 
   List<MapEntry<CollectionFilter, int>> _sortCurrentTags(Map<CollectionFilter, int> entryCountByTag) {
-    return entryCountByTag.entries.toList()
-      ..sort((kv1, kv2) {
-        final filter1 = kv1.key;
-        final filter2 = kv2.key;
+    return entryCountByTag.entries.toList()..sort((kv1, kv2) {
+      final filter1 = kv1.key;
+      final filter2 = kv2.key;
 
-        final recent1 = _userAddedFilters.indexOf(filter1);
-        final recent2 = _userAddedFilters.indexOf(filter2);
-        var c = recent2.compareTo(recent1);
-        if (c != 0) return c;
+      final recent1 = _userAddedFilters.indexOf(filter1);
+      final recent2 = _userAddedFilters.indexOf(filter2);
+      var c = recent2.compareTo(recent1);
+      if (c != 0) return c;
 
-        final count1 = kv1.value;
-        final count2 = kv2.value;
-        c = count2.compareTo(count1);
-        if (c != 0) return c;
+      final count1 = kv1.value;
+      final count2 = kv2.value;
+      c = count2.compareTo(count1);
+      if (c != 0) return c;
 
-        return filter1.compareTo(filter2);
-      });
+      return filter1.compareTo(filter2);
+    });
   }
 
   bool get _isModified {
@@ -325,19 +310,12 @@ class _TagEditorPageState extends State<TagEditorPage> {
   }
 }
 
-class _FilterRow extends StatelessWidget {
-  final String title;
-  final List<CollectionFilter> filters;
-  final ValueNotifier<String?> expandedNotifier;
-  final void Function(CollectionFilter filter) onTap;
-
-  const _FilterRow({
-    required this.title,
-    required this.filters,
-    required this.expandedNotifier,
-    required this.onTap,
-  });
-
+class const _FilterRow({
+  required final String title,
+  required final List<CollectionFilter> filters,
+  required final ValueNotifier<String?> expandedNotifier,
+  required final void Function(CollectionFilter filter) onTap,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return filters.isEmpty
@@ -353,21 +331,19 @@ class _FilterRow extends StatelessWidget {
   }
 }
 
-class _TagCount extends StatelessWidget {
-  final int count;
-
-  const _TagCount({
-    required this.count,
-  });
-
+class const _TagCount({
+  required final int count,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 6),
       decoration: BoxDecoration(
-        border: Border.fromBorderSide(BorderSide(
-          color: DefaultTextStyle.of(context).style.color!,
-        )),
+        border: Border.fromBorderSide(
+          BorderSide(
+            color: DefaultTextStyle.of(context).style.color!,
+          ),
+        ),
         borderRadius: const BorderRadius.all(Radius.circular(123)),
       ),
       child: Text(

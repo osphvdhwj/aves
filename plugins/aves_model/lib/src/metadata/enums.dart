@@ -2,7 +2,7 @@ enum DateEditAction {
   setCustom,
   copyField,
   copyItem,
-  extractFromTitle,
+  extractFromFileName,
   shift,
   remove,
 }
@@ -17,6 +17,8 @@ enum DateFieldSource {
 
 enum EntryConvertAction { convert, convertMotionPhotoToStillImage }
 
+enum ConvertDimension { width, height, both }
+
 enum LengthUnit { px, percent }
 
 enum LocationEditAction {
@@ -28,6 +30,8 @@ enum LocationEditAction {
 }
 
 enum MetadataType {
+  // JPEG APP11 / JUMBF
+  c2pa,
   // JPEG COM marker or GIF comment
   comment,
   // Exif: https://en.wikipedia.org/wiki/Exif
@@ -53,23 +57,40 @@ enum MetadataType {
 }
 
 class MetadataTypes {
-  static const main = {
-    MetadataType.exif,
-    MetadataType.xmp,
+  static const main = <MetadataType>{
+    .c2pa,
+    .exif,
+    .xmp,
   };
 
-  static const common = {
-    MetadataType.exif,
-    MetadataType.xmp,
-    MetadataType.comment,
-    MetadataType.iccProfile,
-    MetadataType.iptc,
-    MetadataType.photoshopIrb,
+  static const common = <MetadataType>{
+    .exif,
+    .xmp,
+    .comment,
+    .iccProfile,
+    .iptc,
+    .photoshopIrb,
   };
 
-  static const jpeg = {
-    MetadataType.jfif,
-    MetadataType.jpegAdobe,
-    MetadataType.jpegDucky,
+  static const jpeg = <MetadataType>{
+    .c2pa,
+    .jfif,
+    .jpegAdobe,
+    .jpegDucky,
   };
+}
+
+enum ExportableEntryField {
+  uri,
+  path,
+  title,
+  date,
+  size,
+  resolution,
+  width,
+  height,
+  duration,
+  coordinates,
+  address,
+  tags,
 }

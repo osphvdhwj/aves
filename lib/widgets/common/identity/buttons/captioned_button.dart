@@ -1,6 +1,6 @@
 import 'package:aves/widgets/common/identity/buttons/overlay_button.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef CaptionedIconButtonBuilder = Widget Function(BuildContext context, FocusNode focusNode);
 
@@ -14,7 +14,7 @@ class CaptionedButton extends StatefulWidget {
   static const EdgeInsets padding = EdgeInsets.symmetric(horizontal: 8);
   static const double iconTextPadding = 8;
 
-  CaptionedButton({
+  new({
     super.key,
     this.scale = kAlwaysCompleteAnimation,
     Widget? icon,
@@ -24,10 +24,10 @@ class CaptionedButton extends StatefulWidget {
     this.autofocus = false,
     this.showCaption = true,
     required this.onPressed,
-  })  : assert(icon != null || iconButtonBuilder != null),
-        assert(caption != null || captionText != null),
-        iconButtonBuilder = iconButtonBuilder ?? ((_, focusNode) => IconButton(icon: icon!, onPressed: onPressed, focusNode: focusNode)),
-        captionText = captionText ?? CaptionedButtonText(text: caption!, enabled: onPressed != null);
+  }) : assert(icon != null || iconButtonBuilder != null),
+       assert(caption != null || captionText != null),
+       iconButtonBuilder = iconButtonBuilder ?? ((_, focusNode) => IconButton(icon: icon!, onPressed: onPressed, focusNode: focusNode)),
+       captionText = captionText ?? CaptionedButtonText(text: caption!, enabled: onPressed != null);
 
   @override
   State<CaptionedButton> createState() => _CaptionedButtonState();
@@ -40,7 +40,7 @@ class CaptionedButton extends StatefulWidget {
     if (showCaption) {
       final paragraph = RenderParagraph(
         TextSpan(text: text, style: CaptionedButtonText._textStyle(context)),
-        textDirection: TextDirection.ltr,
+        textDirection: .ltr,
         textScaler: MediaQuery.textScalerOf(context),
         maxLines: CaptionedButtonText.maxLines,
       )..layout(const BoxConstraints(), parentUsesSize: true);
@@ -97,7 +97,7 @@ class _CaptionedButtonState extends State<CaptionedButton> {
     return SizedBox(
       width: CaptionedButton.getWidth(context),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: .min,
         children: [
           SizedBox(height: CaptionedButton.padding.top),
           OverlayButton(
@@ -148,17 +148,12 @@ class _CaptionedButtonState extends State<CaptionedButton> {
   }
 }
 
-class CaptionedButtonText extends StatelessWidget {
-  final String text;
-  final bool enabled;
-
+class const CaptionedButtonText({
+  super.key,
+  required final String text,
+  required final bool enabled,
+}) extends StatelessWidget {
   static const int maxLines = 2;
-
-  const CaptionedButtonText({
-    super.key,
-    required this.text,
-    required this.enabled,
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -170,8 +165,8 @@ class CaptionedButtonText extends StatelessWidget {
     return Text(
       text,
       style: style,
-      textAlign: TextAlign.center,
-      overflow: TextOverflow.ellipsis,
+      textAlign: .center,
+      overflow: .ellipsis,
       maxLines: maxLines,
     );
   }

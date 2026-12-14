@@ -1,27 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:aves/theme/text.dart';
+import 'package:aves/widgets/common/basic/list_tiles/common.dart';
+import 'package:material_ui/material_ui.dart';
 
-class SliderListTile extends StatelessWidget {
-  final String title;
-  final double value;
-  final ValueChanged<double>? onChanged;
-  final double min;
-  final double max;
-  final int? divisions;
-  final EdgeInsetsGeometry titlePadding;
-  final Widget Function(BuildContext context, double value)? titleTrailing;
-
-  const SliderListTile({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.onChanged,
-    this.min = 0.0,
-    this.max = 1.0,
-    this.divisions,
-    this.titlePadding = const EdgeInsetsDirectional.only(start: 16),
-    this.titleTrailing,
-  });
-
+class const SliderListTile({
+  super.key,
+  required final TitleBuilder title,
+  required final double value,
+  required final ValueChanged<double>? onChanged,
+  final double min = 0.0,
+  final double max = 1.0,
+  final int? divisions,
+  final EdgeInsetsGeometry titlePadding = const EdgeInsetsDirectional.only(start: 16),
+  final Widget Function(BuildContext context, double value)? titleTrailing,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -37,14 +28,14 @@ class SliderListTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(top: 16, bottom: 8),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: .start,
           children: [
             Padding(
               padding: titlePadding,
               child: Row(
                 children: [
                   Text(
-                    title,
+                    title(context) ?? AText.valueNotAvailable,
                     style: listTileTitleTextStyle,
                   ),
                   const Spacer(),

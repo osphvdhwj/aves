@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/model/app/support.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -11,7 +12,6 @@ import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/text.dart';
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves/utils/time_utils.dart';
-import 'package:intl/intl.dart';
 
 extension ExtraAvesEntryProps on AvesEntry {
   bool get isValid => !isMissingAtPath && sizeBytes != 0 && width > 0 && height > 0;
@@ -52,8 +52,8 @@ extension ExtraAvesEntryProps on AvesEntry {
 
   // text
 
-  String getResolutionText(String locale) {
-    final dimensionFormatter = NumberFormat('0', locale);
+  String getResolutionText(AvesLocale locale) {
+    final dimensionFormatter = locale.numberFormat('0');
     final ws = dimensionFormatter.format(width);
     final hs = dimensionFormatter.format(height);
     return isRotated ? '$hs${AText.resolutionSeparator}$ws' : '$ws${AText.resolutionSeparator}$hs';
@@ -67,11 +67,13 @@ extension ExtraAvesEntryProps on AvesEntry {
       final h = height ~/ gcd;
       return isRotated ? '$h$separator$w' : '$w$separator$h';
     } else {
-      return '?$separator?';
+      return '${AText.valueNotAvailable}$separator${AText.valueNotAvailable}';
     }
   }
 
   // catalog
+
+  bool get isDated => (catalogDateMillis ?? 0) != 0;
 
   bool get isGeotiff => catalogMetadata?.isGeotiff ?? false;
 
@@ -79,24 +81,58 @@ extension ExtraAvesEntryProps on AvesEntry {
 
   // trash
 
+  DateTime? get _trashDateLocal {
+    final millis = trashDetails?.dateMillis;
+    return millis != null ? DateTime.fromMillisecondsSinceEpoch(millis, isUtc: false) : null;
+  }
+
   bool get isExpiredTrash {
-    final dateMillis = trashDetails?.dateMillis;
-    if (dateMillis == null) return false;
-    return DateTime.fromMillisecondsSinceEpoch(dateMillis).add(TrashMixin.binKeepDuration).isBefore(DateTime.now());
+    final date = _trashDateLocal;
+    if (date == null) {
+      // for trashed items which are for some reason missing trash details,
+      // consider them expired so they are cleaned automatically on launch
+      return true;
+    }
+    return date.add(TrashMixin.binKeepDuration).isBefore(DateTime.now());
   }
 
   int? get trashDaysLeft {
-    final dateMillis = trashDetails?.dateMillis;
-    if (dateMillis == null) return null;
-    return DateTime.fromMillisecondsSinceEpoch(dateMillis).add(TrashMixin.binKeepDuration).difference(DateTime.now()).inHumanDays;
+    final date = _trashDateLocal;
+    if (date == null) return null;
+    return date.add(TrashMixin.binKeepDuration).difference(DateTime.now()).inHumanDays;
   }
 
   // storage
 
-  String? get storageDirectory => trashed ? pContext.dirname(trashDetails!.path) : directory;
+  String? get storagePath {
+    if (trashed) {
+      final _storagePath = trashDetails?.path;
+      if (_storagePath != null) {
+        return _storagePath;
+      } else {
+        // for trashed items which are for some reason missing trash details,
+        // do not fall back to original item path,
+        // but derive storage path from `file` URI
+        final _uri = Uri.parse(uri);
+        return _uri.scheme == 'file' ? _uri.path : null;
+      }
+    } else {
+      return path;
+    }
+  }
+
+  // storage directory path, without the trailing separator
+  String? get storageDirectory {
+    if (!trashed) {
+      // prefer normalized paths
+      return directory;
+    }
+    final _storagePath = storagePath;
+    return _storagePath != null ? pContext.dirname(_storagePath) : null;
+  }
 
   bool get isMissingAtPath {
-    final _storagePath = trashed ? trashDetails?.path : path;
+    final _storagePath = storagePath;
     return _storagePath != null && !File(_storagePath).existsSync();
   }
 

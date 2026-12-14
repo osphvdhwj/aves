@@ -1,37 +1,36 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:aves/app_flavor.dart';
-import 'package:aves/flutter_version.dart';
+import 'package:aves/locale/aves_locale.dart';
+import 'package:aves/locale/intl.dart';
 import 'package:aves/model/device.dart';
 import 'package:aves/model/settings/settings.dart';
-import 'package:aves/ref/locales.dart';
+import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves/services/device_service.dart';
 import 'package:aves/theme/colors.dart';
 import 'package:aves/theme/durations.dart';
+import 'package:aves/theme/format.dart';
 import 'package:aves/theme/styles.dart';
-import 'package:aves/theme/themes.dart';
+import 'package:aves/utils/file_utils.dart';
 import 'package:aves/widgets/about/app_ref.dart';
 import 'package:aves/widgets/aves_app.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:aves/widgets/common/fx/borders.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
+import 'package:aves/widgets/settings/app_export/items.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:device_info_plus/device_info_plus.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:intl/intl.dart';
-import 'package:package_info_plus/package_info_plus.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class BugReport extends StatefulWidget {
-  const BugReport({super.key});
-
+class const BugReport({super.key}) extends StatefulWidget {
   @override
   State<BugReport> createState() => _BugReportState();
 }
@@ -55,8 +54,11 @@ class _BugReportState extends State<BugReport> {
             constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(context.l10n.aboutBugSectionTitle, style: AStyles.knownTitleText),
+              alignment: .centerStart,
+              child: Text(
+                context.l10n.aboutBugSectionTitle,
+                style: AStyles.sectionTitleStyle(context.knownLocale),
+              ),
             ),
           ),
           body: const BugReportContent(),
@@ -69,21 +71,19 @@ class _BugReportState extends State<BugReport> {
   }
 }
 
-class BugReportContent extends StatefulWidget {
-  const BugReportContent({super.key});
-
+class const BugReportContent({super.key}) extends StatefulWidget {
   @override
   State<BugReportContent> createState() => _BugReportContentState();
 }
 
 class _BugReportContentState extends State<BugReportContent> with FeedbackMixin {
   late Future<String> _infoLoader;
-  static const bugReportUrl = '${AppReference.avesGithub}/issues/new?labels=type%3Abug&template=bug_report.md';
+  static const bugReportUrl = '${AppReference.avesGithub}/issues/new?labels=type%3Abug&template=bug_report.yml';
 
   @override
   void initState() {
     super.initState();
-    _infoLoader = _getInfo(context);
+    _infoLoader = _getEnvironmentInfo(context);
   }
 
   @override
@@ -92,43 +92,10 @@ class _BugReportContentState extends State<BugReportContent> with FeedbackMixin 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: .start,
         children: [
           _buildStep(1, l10n.aboutBugSaveLogInstruction, l10n.saveTooltip, _saveLogs),
-          _buildStep(2, l10n.aboutBugCopyInfoInstruction, l10n.aboutBugCopyInfoButton, _copySystemInfo),
-          FutureBuilder<String>(
-            future: _infoLoader,
-            builder: (context, snapshot) {
-              final info = snapshot.data;
-              if (info == null) return const SizedBox();
-
-              return Container(
-                decoration: BoxDecoration(
-                  color: Themes.secondLayerColor(context),
-                  border: Border.all(
-                    color: Theme.of(context).dividerColor,
-                    width: AvesBorder.curvedBorderWidth(context),
-                  ),
-                  borderRadius: const BorderRadius.all(Radius.circular(16)),
-                ),
-                constraints: const BoxConstraints(maxHeight: 100),
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                clipBehavior: Clip.antiAlias,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(8),
-                  // to show a scroll bar, we would need to provide a scroll controller
-                  // to both the `Scrollable` and the `Scrollbar`, but
-                  // as of Flutter v3.0.0, `SelectableText` does not allow passing the `scrollController`
-                  child: SelectableText(
-                    info,
-                    textDirection: ui.TextDirection.ltr,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              );
-            },
-          ),
-          _buildStep(3, l10n.aboutBugReportInstruction, l10n.aboutBugReportButton, _goToGithub),
+          _buildStep(2, l10n.aboutBugReportInstruction, l10n.aboutBugReportButton, _goToGithub),
           const SizedBox(height: 8),
         ],
       ),
@@ -137,6 +104,7 @@ class _BugReportContentState extends State<BugReportContent> with FeedbackMixin 
 
   Widget _buildStep(int step, String text, String buttonText, VoidCallback onPressed) {
     final isMonochrome = settings.themeColorMode == AvesThemeColorMode.monochrome;
+    final stepCountFormatter = settings.avesLocale.decimalNumberFormat();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -144,13 +112,15 @@ class _BugReportContentState extends State<BugReportContent> with FeedbackMixin 
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.fromBorderSide(BorderSide(
-                color: isMonochrome ? context.select<AvesColorsData, Color>((v) => v.neutral) : Theme.of(context).colorScheme.primary,
-                width: AvesFilterChip.outlineWidth,
-              )),
+              border: Border.fromBorderSide(
+                BorderSide(
+                  color: isMonochrome ? context.select<AvesColorsData, Color>((v) => v.neutral) : Theme.of(context).colorScheme.primary,
+                  width: AvesFilterChip.outlineWidth,
+                ),
+              ),
               shape: BoxShape.circle,
             ),
-            child: Text(NumberFormat('0', context.locale).format(step)),
+            child: Text(stepCountFormatter.format(step)),
           ),
           const SizedBox(width: 8),
           Expanded(child: Text(text)),
@@ -164,43 +134,74 @@ class _BugReportContentState extends State<BugReportContent> with FeedbackMixin 
     );
   }
 
-  Future<String> _getInfo(BuildContext context) async {
+  static Future<String> _getEnvironmentInfo(BuildContext context) async {
     final flavor = context.read<AppFlavor>().toString().split('.')[1];
-    final packageInfo = await PackageInfo.fromPlatform();
-    final androidInfo = await DeviceInfoPlugin().androidInfo;
-    final mediaQuery = MediaQuery.of(context);
-    final view = View.of(context);
+    final packageInfo = await deviceService.getPackageInfo();
+    final androidInfo = await deviceService.getAndroidInfo();
+    final mpc = await deviceService.getMediaPerformanceClass();
+    final viewPhysicalSize = View.of(context).physicalSize;
+    final activeDisplayMode = await FlutterDisplayMode.active;
+    final supportedDisplayModes = await FlutterDisplayMode.supported;
+
+    final ram = await deviceService.getRamSizes(<MemorySizeType>{.total});
+    final heap = await deviceService.getHeapSizes(<MemorySizeType>{.max});
+    final ramTotal = formatFileSize(AvesLocale.ascii, ram[MemorySizeType.total] ?? 0);
+    final heapMax = formatFileSize(AvesLocale.ascii, heap[MemorySizeType.max] ?? 0);
+    final memoryClasses = await deviceService.getMemoryClasses();
+    final normalMemoryClass = memoryClasses['normal'];
+    final largeMemoryClass = memoryClasses['large'];
+
     final supportsHdr = await windowService.supportsHdr();
     final supportsWideGamut = await windowService.supportsWideGamut();
+    final crossWindowBlurEnabled = await windowService.isCrossWindowBlurEnabled();
+
     final connections = await Connectivity().checkConnectivity();
     final storageVolumes = await storageService.getStorageVolumes();
-    final storageGrants = await storageService.getGrantedDirectories();
+    final safGrants = await storagePermissionService.getSafGrantedDirectories();
+
+    final source = context.read<CollectionSource>();
+    final entryCount = source.allEntries.length;
+    final albumCount = source.rawAlbums.length;
+    final tagCount = source.sortedTags.length;
+
+    final nowLocal = DateTime.now();
     return [
-      'Package: ${device.packageName}',
-      'Installer: ${packageInfo.installerStore}',
-      'Aves version: ${device.packageVersion}-$flavor, build ${packageInfo.buildNumber}',
-      'Flutter: ${version['channel']} ${version['frameworkVersion']}',
-      'Android version: ${androidInfo.version.release}, API ${androidInfo.version.sdkInt}',
-      'Android build: ${androidInfo.display}',
+      'Aves: ${device.packageVersion}-$flavor, build ${packageInfo.buildNumber}, package=${device.packageName}, installer=${packageInfo.installerStore}',
+      'Flutter: ${FlutterVersion.channel} ${FlutterVersion.version}',
+      'Android: ${androidInfo.version.release}, API ${androidInfo.version.sdkInt}, MPC $mpc, build: ${androidInfo.display}',
       'Device: ${androidInfo.manufacturer} ${androidInfo.model}',
-      'Display: pixel ratio=${view.devicePixelRatio}, logical=${mediaQuery.size.width}x${mediaQuery.size.height}, physical=${view.physicalSize.width}x${view.physicalSize.height}',
-      'Support: dynamic colors=${device.isDynamicColorAvailable}, geocoder=${device.hasGeocoder}, HDR=$supportsHdr, wide gamut=$supportsWideGamut',
-      'Mobile services: ${mobileServices.isServiceAvailable ? 'ready' : 'not available'}',
+      'CPU: processors=${device.availableProcessors}',
+      'Memory: ram.total=$ramTotal, heap.max=$heapMax, class.normal=$normalMemoryClass, class.large=$largeMemoryClass',
+      'Screen: size.physical=${viewPhysicalSize.width.round()}x${viewPhysicalSize.height.round()}, HDR=$supportsHdr, wide gamut=$supportsWideGamut',
+      'Graphics: size.logical=${MediaQuery.widthOf(context)}x${MediaQuery.heightOf(context)}, pixel ratio=${MediaQuery.devicePixelRatioOf(context)}, cross window blur=$crossWindowBlurEnabled',
+      'Display modes: active=$activeDisplayMode, supported=$supportedDisplayModes',
+      'Mobile services: ${mobileServices.isServiceAvailable ? 'ready' : 'not available'}, geocoder=${device.hasGeocoder}',
       'Connectivity: ${connections.map((v) => v.name).join(', ')}',
       'System locales: ${WidgetsBinding.instance.platformDispatcher.locales.join(', ')}',
+      'Time zone: ${formatTimeZoneOffset(nowLocal.timeZoneOffset)} (${nowLocal.timeZoneName})',
       'Storage volumes: ${storageVolumes.map((v) => v.path).join(', ')}',
-      'Storage grants: ${storageGrants.join(', ')}',
+      'SAF grants: ${safGrants.join(', ')}',
       'Error reporting: ${settings.isErrorReportingAllowed}',
+      'Collection: $entryCount items, $albumCount albums, $tagCount tags',
     ].join('\n');
   }
 
   Future<void> _saveLogs() async {
-    final result = await Process.run('logcat', ['-d']);
-    final logs = result.stdout;
+    final contentInfo = await _infoLoader;
+    final contentSettings = const JsonEncoder.withIndent('  ').convert(AppExportItem.settings.export(context.read<CollectionSource>()));
+    final contentLog = (await Process.run('logcat', ['-d'])).stdout as String;
+
+    final mixedContent = [
+      contentInfo,
+      contentSettings,
+      contentLog,
+    ].join('\n--------------------------------------------------------------------------------\n');
+
+    final date = DateFormat('yyyyMMdd_HHmmss', IntlUtils.rootLocaleName).format(DateTime.now());
     final success = await storageService.createFile(
-      'aves-logs-${DateFormat('yyyyMMdd_HHmmss', asciiLocale).format(DateTime.now())}.txt',
-      MimeTypes.plainText,
-      Uint8List.fromList(utf8.encode(logs)),
+      basename: 'aves-logs-$date',
+      mimeType: MimeTypes.plainText,
+      bytes: utf8.encode(mixedContent),
     );
     if (success != null) {
       if (success) {
@@ -209,11 +210,6 @@ class _BugReportContentState extends State<BugReportContent> with FeedbackMixin 
         showFeedback(context, FeedbackType.warn, context.l10n.genericFailureFeedback);
       }
     }
-  }
-
-  Future<void> _copySystemInfo() async {
-    await Clipboard.setData(ClipboardData(text: await _infoLoader));
-    showFeedback(context, FeedbackType.info, context.l10n.genericSuccessFeedback);
   }
 
   Future<void> _goToGithub() => AvesApp.launchUrl(bugReportUrl);

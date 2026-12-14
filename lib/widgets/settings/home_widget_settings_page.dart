@@ -9,15 +9,16 @@ import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/view/view.dart';
 import 'package:aves/widgets/common/basic/color_indicator.dart';
+import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
 import 'package:aves/widgets/home_widget.dart';
 import 'package:aves/widgets/settings/common/collection_tile.dart';
-import 'package:aves/widgets/settings/common/tiles.dart';
+import 'package:aves/widgets/settings/common/tiles/single_selection.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class HomeWidgetSettingsPage extends StatefulWidget {
@@ -25,7 +26,7 @@ class HomeWidgetSettingsPage extends StatefulWidget {
 
   final int widgetId;
 
-  const HomeWidgetSettingsPage({
+  const new({
     super.key,
     required this.widgetId,
   });
@@ -130,14 +131,14 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
                         getName: (context, v) => v.getName(context),
                         selector: (context, s) => _openPage,
                         onSelection: (v) => setState(() => _openPage = v),
-                        tileTitle: l10n.settingsWidgetOpenPage,
+                        tileTitle: (_) => l10n.settingsWidgetOpenPage,
                       ),
                       SettingsSelectionListTile<WidgetDisplayedItem>(
                         values: WidgetDisplayedItem.values,
                         getName: (context, v) => v.getName(context),
                         selector: (context, s) => _displayedItem,
                         onSelection: (v) => setState(() => _displayedItem = v),
-                        tileTitle: l10n.settingsWidgetDisplayedItem,
+                        tileTitle: (_) => l10n.settingsWidgetDisplayedItem,
                       ),
                       SettingsCollectionTile(
                         filters: _collectionFilters,
@@ -146,7 +147,7 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
                     ],
                   ),
                 ),
-                const Divider(height: 0),
+                const ThinDivider(),
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: AvesOutlinedButton(
@@ -175,7 +176,7 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         itemBuilder: (context, index) {
-          final shape = WidgetShape.values[index];
+          final shape = shapes[index];
           final selected = shape == _shape;
           final duration = context.read<DurationsData>().formTransition;
           return Padding(
@@ -227,7 +228,7 @@ class _WidgetShapeBorder extends ShapeBorder {
 
   static const _devicePixelRatio = 1.0;
 
-  const _WidgetShapeBorder(this.outline, this.shape, this.outlineColors, this.cornerRadius);
+  const new(this.outline, this.shape, this.outlineColors, this.cornerRadius);
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
@@ -261,7 +262,7 @@ class HomeWidgetOutlineSelector extends StatefulWidget {
   final ValueSetter<WidgetOutline> setter;
   final Map<Brightness, Map<WidgetOutline, Color?>> outlineColorsByBrightness;
 
-  const HomeWidgetOutlineSelector({
+  const new({
     super.key,
     required this.getter,
     required this.setter,
@@ -303,14 +304,14 @@ class _HomeWidgetOutlineSelectorState extends State<HomeWidgetOutlineSelector> {
   }
 
   List<WidgetOutline> get supportedWidgetOutlines => [
-        WidgetOutline.none,
-        WidgetOutline.black,
-        WidgetOutline.white,
-        WidgetOutline.systemBlackAndWhite,
-        WidgetOutline.systemBlackAndWhiteHighContrast,
-        if (device.isDynamicColorAvailable) ...[
-          WidgetOutline.systemDynamicLowContrast,
-          WidgetOutline.systemDynamic,
-        ],
-      ];
+    WidgetOutline.none,
+    WidgetOutline.black,
+    WidgetOutline.white,
+    WidgetOutline.systemBlackAndWhite,
+    WidgetOutline.systemBlackAndWhiteHighContrast,
+    if (device.isDynamicColorAvailable) ...[
+      WidgetOutline.systemDynamicLowContrast,
+      WidgetOutline.systemDynamic,
+    ],
+  ];
 }

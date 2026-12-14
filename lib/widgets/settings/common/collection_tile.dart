@@ -3,19 +3,14 @@ import 'package:aves/services/intent_service.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/collection/filter_bar.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:aves/widgets/common/identity/aves_caption.dart';
-import 'package:flutter/material.dart';
+import 'package:aves/widgets/common/identity/aves_list_subtitle.dart';
+import 'package:material_ui/material_ui.dart';
 
-class SettingsCollectionTile extends StatelessWidget {
-  final Set<CollectionFilter> filters;
-  final void Function(Set<CollectionFilter>) onSelection;
-
-  const SettingsCollectionTile({
-    super.key,
-    required this.filters,
-    required this.onSelection,
-  });
-
+class const SettingsCollectionTile({
+  super.key,
+  required final Set<CollectionFilter> filters,
+  required final void Function(Set<CollectionFilter>) onSelection,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -35,14 +30,14 @@ class SettingsCollectionTile extends StatelessWidget {
               child: Row(
                 children: [
                   Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: .start,
                     children: [
                       Text(
                         l10n.settingsCollectionTile,
                         // fallback to `ListTile` M3 default style
                         style: theme.listTileTheme.titleTextStyle ?? theme.textTheme.bodyLarge!.copyWith(color: theme.colorScheme.onSurface),
                       ),
-                      if (hasSubtitle) AvesCaption(l10n.drawerCollectionAll),
+                      if (hasSubtitle) AvesListSubtitle(l10n.drawerCollectionAll),
                     ],
                   ),
                   const Spacer(),

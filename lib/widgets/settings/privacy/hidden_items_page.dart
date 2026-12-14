@@ -1,18 +1,23 @@
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/icons.dart';
+import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/common/basic/font_size_icon_theme.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves/widgets/common/identity/empty.dart';
-import 'package:flutter/material.dart';
+import 'package:aves_model/aves_model.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class HiddenItemsPage extends StatelessWidget {
+class const HiddenItemsPage({super.key}) extends StatelessWidget {
   static const routeName = '/settings/hidden_items';
 
-  const HiddenItemsPage({super.key});
+  static const List<String> settingKeys = [
+    SettingKeys.hiddenFiltersKey,
+    SettingKeys.deactivatedHiddenFiltersKey,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -35,10 +40,10 @@ class HiddenItemsPage extends StatelessWidget {
                 };
                 if (allHiddenFilters.isEmpty) {
                   return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: .start,
                     children: [
                       _Banner(bannerText: context.l10n.settingsHiddenFiltersBanner),
-                      const Divider(height: 0),
+                      const ThinDivider(),
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.all(8),
@@ -56,7 +61,7 @@ class HiddenItemsPage extends StatelessWidget {
                 return ListView(
                   children: [
                     _Banner(bannerText: context.l10n.settingsHiddenFiltersBanner),
-                    const Divider(height: 0),
+                    const ThinDivider(),
                     const SizedBox(height: 8),
                     ...filterList.map((filter) {
                       void onRemove(CollectionFilter filter) => settings.changeFilterVisibility({filter}, true);
@@ -74,7 +79,9 @@ class HiddenItemsPage extends StatelessWidget {
                                         maxWidth: constraints.maxWidth,
                                         onTap: onRemove,
                                         onRemove: onRemove,
-                                        onLongPress: null,
+                                        onLongPress: (context, filter, tapPosition) {
+                                          AvesFilterChip.showDefaultLongPressMenu(context, filter, tapPosition, canNavigate: false);
+                                        },
                                       ),
                                       const Spacer(),
                                     ],
@@ -102,11 +109,7 @@ class HiddenItemsPage extends StatelessWidget {
   }
 }
 
-class _Banner extends StatelessWidget {
-  final String bannerText;
-
-  const _Banner({required this.bannerText});
-
+class const _Banner({required final String bannerText}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(

@@ -5,36 +5,26 @@ import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves/widgets/stats/percent_text.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:provider/provider.dart';
 
-class FilterTable<T extends Comparable> extends StatelessWidget {
-  final int totalEntryCount;
-  final Map<T, int> entryCountMap;
-  final CollectionFilter Function(T key) filterBuilder;
-  final bool sortByCount;
-  final int? maxRowCount;
-  final AFilterCallback onFilterSelection;
-
-  const FilterTable({
-    super.key,
-    required this.totalEntryCount,
-    required this.entryCountMap,
-    required this.filterBuilder,
-    required this.sortByCount,
-    required this.maxRowCount,
-    required this.onFilterSelection,
-  });
-
+class const FilterTable<T extends Comparable>({
+  super.key,
+  required final int totalEntryCount,
+  required final Map<T, int> entryCountMap,
+  required final CollectionFilter Function(T key) filterBuilder,
+  required final bool sortByCount,
+  required final int? maxRowCount,
+  required final AFilterCallback onFilterSelection,
+}) extends StatelessWidget {
   static const chipWidth = 160.0;
   static const countWidth = 32.0;
   static const percentIndicatorMinWidth = 80.0;
 
   @override
   Widget build(BuildContext context) {
-    final countFormatter = NumberFormat.decimalPattern(context.locale);
+    final itemCountFormatter = settings.avesLocale.decimalNumberFormat();
     final animate = context.select<Settings, bool>((v) => v.animate);
 
     final sortedEntries = entryCountMap.entries.toList();
@@ -70,7 +60,7 @@ class FilterTable<T extends Comparable> extends StatelessWidget {
                     // so we define margins here instead, but they should be symmetric
                     // to keep all cells vertically aligned on the center/middle
                     margin: const EdgeInsets.symmetric(vertical: 4),
-                    alignment: AlignmentDirectional.centerStart,
+                    alignment: .centerStart,
                     child: AvesFilterChip(
                       filter: filter,
                       onTap: onFilterSelection,
@@ -84,7 +74,7 @@ class FilterTable<T extends Comparable> extends StatelessWidget {
                         return Stack(
                           // use a stack instead of `center` field, so that the widgets
                           // are centered even when the center child has larger height
-                          alignment: Alignment.center,
+                          alignment: .center,
                           children: [
                             LinearPercentIndicator(
                               percent: percent,
@@ -102,11 +92,11 @@ class FilterTable<T extends Comparable> extends StatelessWidget {
                       },
                     ),
                   Text(
-                    countFormatter.format(count),
+                    itemCountFormatter.format(count),
                     style: TextStyle(
                       color: colorScheme.onSurfaceVariant,
                     ),
-                    textAlign: TextAlign.end,
+                    textAlign: .end,
                   ),
                 ],
               );

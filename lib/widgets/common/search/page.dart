@@ -1,29 +1,26 @@
+import 'dart:ui';
+
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/themes.dart';
 import 'package:aves/utils/debouncer.dart';
+import 'package:aves/widgets/common/bars/app_bar/app_bar.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/behaviour/pop/double_back.dart';
 import 'package:aves/widgets/common/behaviour/pop/scope.dart';
 import 'package:aves/widgets/common/behaviour/pop/tv_navigation.dart';
-import 'package:aves/widgets/common/identity/aves_app_bar.dart';
 import 'package:aves/widgets/common/search/delegate.dart';
 import 'package:aves/widgets/common/search/route.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class SearchPage extends StatefulWidget {
+class const SearchPage({
+  super.key,
+  required final AvesSearchDelegate delegate,
+  required final Animation<double> animation,
+}) extends StatefulWidget {
   static const routeName = '/search';
-
-  final AvesSearchDelegate delegate;
-  final Animation<double> animation;
-
-  const SearchPage({
-    super.key,
-    required this.delegate,
-    required this.animation,
-  });
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -75,7 +72,7 @@ class _SearchPageState extends State<SearchPage> {
       return;
     }
     widget.animation.removeStatusListener(_onAnimationStatusChanged);
-    Future.delayed(ADurations.pageTransitionLoose * timeDilation).then((_) {
+    Future.delayed(ADurations.pageTransitionLoose * timeDilation, () {
       if (!mounted) return;
       _searchFieldFocusNode.requestFocus();
     });
@@ -108,27 +105,32 @@ class _SearchPageState extends State<SearchPage> {
     Widget leading = Center(child: widget.delegate.buildLeading(context));
     Widget title = DefaultTextStyle.merge(
       style: const TextStyle(fontFeatures: [FontFeature.disable('smcp')]),
-      child: TextField(
-        controller: widget.delegate.queryTextController,
-        focusNode: _searchFieldFocusNode,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: widget.delegate.searchFieldLabel,
-          hintStyle: theme.inputDecorationTheme.hintStyle,
+      child: Semantics(
+        inputType: SemanticsInputType.search,
+        child: TextField(
+          controller: widget.delegate.queryTextController,
+          focusNode: _searchFieldFocusNode,
+          decoration: InputDecoration(
+            border: InputBorder.none,
+            hintText: widget.delegate.searchFieldLabel,
+            hintStyle: theme.inputDecorationTheme.hintStyle,
+          ),
+          textInputAction: widget.delegate.textInputAction,
+          style: widget.delegate.searchFieldStyle ?? Themes.searchFieldStyle(context),
+          autocorrect: widget.delegate.autocorrect,
+          enableSuggestions: widget.delegate.enableSuggestions,
+          onSubmitted: (_) => widget.delegate.showResults(context),
         ),
-        textInputAction: TextInputAction.search,
-        style: Themes.searchFieldStyle(context),
-        onSubmitted: (_) => widget.delegate.showResults(context),
       ),
     );
     Widget body;
     switch (widget.delegate.currentBody) {
-      case SearchBody.suggestions:
+      case .suggestions:
         body = KeyedSubtree(
           key: const ValueKey<SearchBody>(SearchBody.suggestions),
           child: widget.delegate.buildSuggestions(context),
         );
-      case SearchBody.results:
+      case .results:
         body = KeyedSubtree(
           key: const ValueKey<SearchBody>(SearchBody.results),
           child: widget.delegate.buildResults(context),

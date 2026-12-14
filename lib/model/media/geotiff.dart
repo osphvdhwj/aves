@@ -5,30 +5,25 @@ import 'dart:ui' as ui;
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/images.dart';
 import 'package:aves/ref/metadata/geotiff.dart';
-import 'package:aves/utils/math_utils.dart';
 import 'package:aves_map/aves_map.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:proj4dart/proj4dart.dart' as proj4;
 
 @immutable
-class GeoTiffInfo extends Equatable {
-  final List<double>? modelPixelScale, modelTiePoints, modelTransformation;
-  final int? projCSType, projLinearUnits;
-
+class const GeoTiffInfo({
+  final List<double>? modelPixelScale,
+  final List<double>? modelTiePoints,
+  final List<double>? modelTransformation,
+  final int? projCSType,
+  final int? projLinearUnits,
+}) extends Equatable {
   @override
   List<Object?> get props => [modelPixelScale, modelTiePoints, modelTransformation, projCSType, projLinearUnits];
 
-  const GeoTiffInfo({
-    this.modelPixelScale,
-    this.modelTiePoints,
-    this.modelTransformation,
-    this.projCSType,
-    this.projLinearUnits,
-  });
-
-  factory GeoTiffInfo.fromMap(Map map) {
+  factory fromMap(Map map) {
     return GeoTiffInfo(
       modelPixelScale: (map[GeoTiffExifTags.modelPixelScale] as List?)?.cast<double>(),
       modelTiePoints: (map[GeoTiffExifTags.modelTiePoints] as List?)?.cast<double>(),
@@ -39,9 +34,11 @@ class GeoTiffInfo extends Equatable {
   }
 }
 
-class MappedGeoTiff with MapOverlay {
-  final AvesEntry entry;
-
+class MappedGeoTiff({
+  required GeoTiffInfo info,
+  required final AvesEntry entry,
+  required double devicePixelRatio,
+}) with MapOverlay {
   late final GeoTiffCoordinateConverter _converter;
   late final int _mapServiceTileSize;
   late final MapServiceHelper _mapServiceHelper;
@@ -51,11 +48,7 @@ class MappedGeoTiff with MapOverlay {
     ..style = PaintingStyle.fill
     ..color = const Color(0xFF000000);
 
-  MappedGeoTiff({
-    required GeoTiffInfo info,
-    required this.entry,
-    required double devicePixelRatio,
-  }) {
+  this {
     _converter = GeoTiffCoordinateConverter(info: info, entry: entry);
     _mapServiceTileSize = (256 * devicePixelRatio).round();
     _mapServiceHelper = MapServiceHelper(_mapServiceTileSize);
@@ -143,13 +136,16 @@ class MappedGeoTiff with MapOverlay {
 
     final picture = recorder.endRecording();
     final tileImage = await picture.toImage(_mapServiceTileSize, _mapServiceTileSize);
-    final byteData = await tileImage.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) return null;
+    picture.dispose();
+
+    final imageData = await tileImage.toByteData(format: ui.ImageByteFormat.png);
+    tileImage.dispose();
+    if (imageData == null) return null;
 
     return MapTile(
       width: tileImage.width,
       height: tileImage.height,
-      data: byteData.buffer.asUint8List(),
+      data: imageData.buffer.asUint8List(),
     );
   }
 
@@ -157,7 +153,7 @@ class MappedGeoTiff with MapOverlay {
   String get id => entry.uri;
 
   @override
-  ImageProvider get imageProvider => entry.fullImage;
+  ImageProvider get imageProvider => entry.getFullImage();
 
   @override
   bool get canOverlay => center != null;
@@ -171,16 +167,14 @@ class MappedGeoTiff with MapOverlay {
   LatLng? get bottomRight => _converter.bottomRight;
 }
 
-class GeoTiffCoordinateConverter {
-  final AvesEntry entry;
-
+class GeoTiffCoordinateConverter({
+  required GeoTiffInfo info,
+  required final AvesEntry entry,
+}) {
   late LatLng? Function(Point<int> pixel) pointToLatLng;
   late Point<int>? Function(Point<double> smPoint) epsg3857ToPoint;
 
-  GeoTiffCoordinateConverter({
-    required GeoTiffInfo info,
-    required this.entry,
-  }) {
+  this {
     pointToLatLng = (_) => null;
     epsg3857ToPoint = (_) => null;
 

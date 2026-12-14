@@ -37,12 +37,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.nio.ByteBuffer
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 class HomeWidgetProvider : AppWidgetProvider() {
     private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -77,7 +78,7 @@ class HomeWidgetProvider : AppWidgetProvider() {
             imageByteFetchJob?.cancel()
         }
         imageByteFetchJob = defaultScope.launch {
-            delay(500)
+            delay(500.milliseconds)
             val imageProps = getProps(context, widgetId, widgetInfo, drawEntryImage = true, reuseEntry = true)
             updateWidgetImage(context, appWidgetManager, widgetId, imageProps)
         }
@@ -87,7 +88,7 @@ class HomeWidgetProvider : AppWidgetProvider() {
         var sizes: List<SizeF>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             widgetInfo.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            @Suppress("deprecation")
+            @Suppress("DEPRECATION")
             widgetInfo.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES)
         } else {
             null
@@ -136,7 +137,7 @@ class HomeWidgetProvider : AppWidgetProvider() {
 
         initFlutterEngine(context)
         try {
-            val props = suspendCoroutine { cont ->
+            val props = suspendCancellableCoroutine { cont ->
                 defaultScope.launch {
                     FlutterUtils.runOnUiThread {
                         tryDrawWidget(params, cont, 0)
@@ -240,14 +241,14 @@ class HomeWidgetProvider : AppWidgetProvider() {
                 // multiple rendering for all possible sizes
                 val views = RemoteViews(
                     bytesBySizeDip.associateBy(
-                        { (sizeDip, _) -> sizeDip },
-                        { (sizeDip, bytes) -> createRemoteViewsForSize(context, widgetId, sizeDip, bytes, updateOnTap) },
-                    ).filterValues { it != null }.mapValues { (_, view) -> view!! }
+                        { [sizeDip, _] -> sizeDip },
+                        { [sizeDip, bytes] -> createRemoteViewsForSize(context, widgetId, sizeDip, bytes, updateOnTap) },
+                    ).filterValues { it != null }.mapValues { [_, view] -> view!! }
                 )
                 appWidgetManager.updateAppWidget(widgetId, views)
             } else {
                 // single rendering
-                val (sizeDip, bytes) = bytesBySizeDip.first()
+                val [sizeDip, bytes] = bytesBySizeDip.first()
                 val views = createRemoteViewsForSize(context, widgetId, sizeDip, bytes, updateOnTap)
                 appWidgetManager.updateAppWidget(widgetId, views)
             }
@@ -263,16 +264,7 @@ class HomeWidgetProvider : AppWidgetProvider() {
         val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE, "widget://$widgetId".toUri(), context, HomeWidgetProvider::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(widgetId))
 
-        return PendingIntent.getBroadcast(
-            context,
-            0,
-            intent,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-        )
+        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     private fun buildOpenAppIntent(context: Context, widgetId: Int): PendingIntent {
@@ -280,16 +272,7 @@ class HomeWidgetProvider : AppWidgetProvider() {
         val intent = Intent(MainActivity.INTENT_ACTION_WIDGET_OPEN, "widget://$widgetId".toUri(), context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_KEY_WIDGET_ID, widgetId)
 
-        return PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-        )
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     companion object {

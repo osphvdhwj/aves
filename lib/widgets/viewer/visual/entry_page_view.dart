@@ -29,26 +29,19 @@ import 'package:aves/widgets/viewer/visual/video/swipe_action.dart';
 import 'package:aves/widgets/viewer/visual/video/video_view.dart';
 import 'package:aves_magnifier/aves_magnifier.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:decorated_icon/decorated_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class EntryPageView extends StatefulWidget {
-  final AvesEntry mainEntry, pageEntry;
-  final ViewerController viewerController;
-  final VoidCallback? onDisposed;
-
+class const EntryPageView({
+  super.key,
+  required final AvesEntry mainEntry,
+  required final AvesEntry pageEntry,
+  required final ViewerController viewerController,
+  final VoidCallback? onDisposed,
+}) extends StatefulWidget {
   static const decorationCheckSize = 20.0;
   static const rasterMaxScale = ScaleLevel(factor: 5);
   static const vectorMaxScale = ScaleLevel(factor: 25);
-
-  const EntryPageView({
-    super.key,
-    required this.mainEntry,
-    required this.pageEntry,
-    required this.viewerController,
-    this.onDisposed,
-  });
 
   @override
   State<EntryPageView> createState() => _EntryPageViewState();
@@ -101,14 +94,15 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
       _subscriptions.add(mediaSessionService.mediaCommands.listen(_onMediaCommand));
     }
     viewerController.startAutopilotAnimation(
-        vsync: this,
-        onUpdate: ({required scaleLevel}) {
-          final boundaries = _magnifierController.scaleBoundaries;
-          if (boundaries != null) {
-            final scale = boundaries.scaleForLevel(scaleLevel);
-            _magnifierController.update(scale: scale, source: ChangeSource.animation);
-          }
-        });
+      vsync: this,
+      onUpdate: ({required scaleLevel}) {
+        final boundaries = _magnifierController.scaleBoundaries;
+        if (boundaries != null) {
+          final scale = boundaries.scaleForLevel(scaleLevel);
+          _magnifierController.update(scale: scale, source: ChangeSource.animation);
+        }
+      },
+    );
   }
 
   void _unregisterWidget(EntryPageView oldWidget) {
@@ -121,8 +115,8 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    Widget child = AnimatedBuilder(
-      animation: entry.visualChangeNotifier,
+    Widget child = ListenableBuilder(
+      listenable: entry.visualChangeNotifier,
       builder: (context, child) {
         Widget? child;
         if (entry.isSvg) {
@@ -172,6 +166,7 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
       child: RasterImageView(
         entry: entry,
         viewStateNotifier: _viewStateNotifier,
+        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
         errorBuilder: (context, error, stackTrace) => ErrorView(
           entry: entry,
           onTap: _onTap,
@@ -223,7 +218,7 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
 
             if (useTapGesture) {
               void _applyAction(EntryAction action, {IconData? Function()? icon}) {
-                _actionFeedbackChildNotifier.value = DecoratedIcon(
+                _actionFeedbackChildNotifier.value = Icon(
                   icon?.call() ?? action.getIconData(),
                   size: 48,
                   color: Colors.white,
@@ -231,7 +226,7 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
                     Shadow(
                       color: Colors.black,
                       blurRadius: 4,
-                    )
+                    ),
                   ],
                 );
                 VideoActionNotification(
@@ -396,7 +391,7 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
     MagnifierDoubleTapCallback? onDoubleTap,
     required Widget child,
   }) {
-    final isWallpaperMode = context.read<ValueNotifier<AppMode>>().value == AppMode.setWallpaper;
+    final isWallpaperMode = context.read<ValueNotifier<AppMode>>().value == .setWallpaper;
     final minScale = isWallpaperMode ? const ScaleLevel(ref: ScaleReference.covered) : const ScaleLevel(ref: ScaleReference.contained);
 
     return ValueListenableBuilder<bool>(
@@ -418,10 +413,9 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
           onScaleUpdate: onScaleUpdate,
           onScaleEnd: onScaleEnd,
           onFling: _onFling,
-          onTap: (context, _, alignment, __) {
-            if (context.mounted) {
-              _onTap(alignment: alignment);
-            }
+          onTap: (context, _, alignment, _) {
+            if (!context.mounted) return;
+            _onTap(alignment: alignment);
           },
           onLongPress: canGestureToOtherApps ? _startGlobalDrag : null,
           onDoubleTap: onDoubleTap,
@@ -440,15 +434,16 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
     final brightness = Theme.of(context).brightness;
     final outline = await WidgetOutline.systemBlackAndWhite.color(brightness);
 
-    final dragShadowBytes = await HomeWidgetPainter(
-      entry: entry,
-      devicePixelRatio: devicePixelRatio,
-    ).drawWidget(
-      sizeDip: dragShadowSize,
-      cornerRadiusPx: cornerRadiusPx,
-      outline: outline,
-      shape: WidgetShape.rrect,
-    );
+    final dragShadowBytes =
+        await HomeWidgetPainter(
+          entry: entry,
+          devicePixelRatio: devicePixelRatio,
+        ).drawWidget(
+          sizeDip: dragShadowSize,
+          cornerRadiusPx: cornerRadiusPx,
+          outline: outline,
+          shape: WidgetShape.rrect,
+        );
 
     await windowService.startGlobalDrag(entry.uri, entry.bestTitle, dragShadowSize, dragShadowBytes);
   }
@@ -456,13 +451,13 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
   void _onFling(AxisDirection direction) {
     const animate = true;
     switch (direction) {
-      case AxisDirection.left:
+      case .left:
         (context.isRtl ? const ShowNextEntryNotification(animate: animate) : const ShowPreviousEntryNotification(animate: animate)).dispatch(context);
-      case AxisDirection.right:
+      case .right:
         (context.isRtl ? const ShowPreviousEntryNotification(animate: animate) : const ShowNextEntryNotification(animate: animate)).dispatch(context);
-      case AxisDirection.up:
+      case .up:
         PopVisualNotification().dispatch(context);
-      case AxisDirection.down:
+      case .down:
         ShowInfoPageNotification().dispatch(context);
     }
   }
@@ -483,7 +478,10 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
     return null;
   }
 
-  void _onTap({Alignment? alignment}) => (_handleSideSingleTap(alignment) ?? const ToggleOverlayNotification()).dispatch(context);
+  void _onTap({Alignment? alignment}) {
+    final notification = _handleSideSingleTap(alignment) ?? const ToggleOverlayNotification();
+    return notification.dispatch(context);
+  }
 
   // side gesture handling by precedence:
   // - seek in video by side double tap (if enabled)
@@ -502,47 +500,47 @@ class _EntryPageViewState extends State<EntryPageView> with TickerProviderStateM
     if (videoController == null) return;
 
     switch (event.command) {
-      case MediaCommand.play:
+      case .play:
         videoController.play();
-      case MediaCommand.pause:
+      case .pause:
         videoController.pause();
-      case MediaCommand.skipToNext:
+      case .skipToNext:
         ShowNextVideoNotification().dispatch(context);
-      case MediaCommand.skipToPrevious:
+      case .skipToPrevious:
         ShowPreviousVideoNotification().dispatch(context);
-      case MediaCommand.stop:
+      case .stop:
         videoController.pause();
-      case MediaCommand.seek:
+      case .seek:
         if (event is MediaSeekCommandEvent) {
           videoController.seekTo(event.position);
         }
     }
   }
 
-  void _onViewStateChanged(MagnifierState v) {
+  void _onViewStateChanged(MagnifierState magnifierState) {
     if (!mounted) return;
     _viewStateNotifier.value = _viewStateNotifier.value.copyWith(
-      position: v.position,
-      scale: v.scale,
+      position: magnifierState.position,
+      scale: magnifierState.scale,
     );
   }
 
-  void _onViewScaleBoundariesChanged(ScaleBoundaries v) {
+  void _onViewScaleBoundariesChanged(ScaleBoundaries boundaries) {
+    if (!mounted) return;
     _viewStateNotifier.value = _viewStateNotifier.value.copyWith(
-      viewportSize: v.viewportSize,
-      contentSize: v.contentSize,
+      viewportSize: boundaries.viewportSize,
+      contentSize: boundaries.contentSize,
     );
   }
 
   double? _getSideRatio() {
     if (!mounted) return null;
-    final isPortrait = MediaQuery.orientationOf(context) == Orientation.portrait;
-    return isPortrait ? 1 / 6 : 1 / 8;
+    return context.isPortrait ? 1 / 6 : 1 / 8;
   }
 
   static ScaleState _vectorScaleStateCycle(ScaleState actual) {
     switch (actual) {
-      case ScaleState.initial:
+      case .initial:
         return ScaleState.covering;
       default:
         return ScaleState.initial;

@@ -1,13 +1,13 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CropperPainter extends CustomPainter {
   final Rect rect;
   final double gridOpacity;
   final int gridDivision;
 
-  const CropperPainter({
+  const new({
     required this.rect,
     required this.gridOpacity,
     required this.gridDivision,
@@ -60,41 +60,29 @@ class CropperPainter extends CustomPainter {
       );
     }
 
-    canvas.drawPoints(
-        PointMode.polygon,
-        [
-          rect.topLeft.translate(0, handleLength),
-          rect.topLeft,
-          rect.topLeft.translate(handleLength, 0),
-        ],
-        cornerPaint);
+    canvas.drawPoints(PointMode.polygon, [
+      rect.topLeft.translate(0, handleLength),
+      rect.topLeft,
+      rect.topLeft.translate(handleLength, 0),
+    ], cornerPaint);
 
-    canvas.drawPoints(
-        PointMode.polygon,
-        [
-          rect.topRight.translate(-handleLength, 0),
-          rect.topRight,
-          rect.topRight.translate(0, handleLength),
-        ],
-        cornerPaint);
+    canvas.drawPoints(PointMode.polygon, [
+      rect.topRight.translate(-handleLength, 0),
+      rect.topRight,
+      rect.topRight.translate(0, handleLength),
+    ], cornerPaint);
 
-    canvas.drawPoints(
-        PointMode.polygon,
-        [
-          rect.bottomRight.translate(0, -handleLength),
-          rect.bottomRight,
-          rect.bottomRight.translate(-handleLength, 0),
-        ],
-        cornerPaint);
+    canvas.drawPoints(PointMode.polygon, [
+      rect.bottomRight.translate(0, -handleLength),
+      rect.bottomRight,
+      rect.bottomRight.translate(-handleLength, 0),
+    ], cornerPaint);
 
-    canvas.drawPoints(
-        PointMode.polygon,
-        [
-          rect.bottomLeft.translate(handleLength, 0),
-          rect.bottomLeft,
-          rect.bottomLeft.translate(0, -handleLength),
-        ],
-        cornerPaint);
+    canvas.drawPoints(PointMode.polygon, [
+      rect.bottomLeft.translate(handleLength, 0),
+      rect.bottomLeft,
+      rect.bottomLeft.translate(0, -handleLength),
+    ], cornerPaint);
   }
 
   @override
@@ -105,7 +93,7 @@ class ScrimPainter extends CustomPainter {
   final Path excludePath;
   final double opacity;
 
-  const ScrimPainter({
+  const new({
     required this.excludePath,
     required this.opacity,
   });

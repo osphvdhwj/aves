@@ -9,7 +9,7 @@ import 'package:aves/widgets/filter_grids/common/covered_filter_chip.dart';
 import 'package:aves/widgets/filter_grids/common/filter_chip_grid_decorator.dart';
 import 'package:aves/widgets/filter_grids/common/list_details.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef FilterTileTapCallback<T extends CollectionFilter> = void Function(FilterGridItem<T> gridItem, void Function(Route route) navigate);
 
@@ -21,7 +21,7 @@ class InteractiveFilterTile<T extends CollectionFilter> extends StatefulWidget {
   final HeroType heroType;
   final FilterTileTapCallback<T> onTap;
 
-  const InteractiveFilterTile({
+  const new({
     super.key,
     required this.gridItem,
     required this.chipExtent,
@@ -62,14 +62,17 @@ class _InteractiveFilterTileState<T extends CollectionFilter> extends State<Inte
   }
 
   void _navigate(Route route) {
+    void _doNavigate() => Navigator.maybeOf(context)?.push(route);
     if (effectiveHeroType == HeroType.onTap) {
       // make sure the chip hero triggers, even when tapping on the list view details
       setState(() => _heroTypeOverride = HeroType.always);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _doNavigate();
+      });
+    } else {
+      _doNavigate();
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      Navigator.maybeOf(context)?.push(route);
-    });
   }
 }
 
@@ -82,7 +85,7 @@ class FilterTile<T extends CollectionFilter> extends StatelessWidget {
   final AFilterCallback? onTap;
   final HeroType heroType;
 
-  const FilterTile({
+  const new({
     super.key,
     required this.gridItem,
     required this.chipExtent,
@@ -103,8 +106,9 @@ class FilterTile<T extends CollectionFilter> extends StatelessWidget {
     final _onTap = onTap;
 
     switch (tileLayout) {
-      case TileLayout.mosaic:
-      case TileLayout.grid:
+      case .mosaic:
+      case .grid:
+      case .calendar:
         return FilterChipGridDecorator<T, FilterGridItem<T>>(
           gridItem: gridItem,
           extent: chipExtent,
@@ -122,9 +126,9 @@ class FilterTile<T extends CollectionFilter> extends StatelessWidget {
             heroType: heroType,
           ),
         );
-      case TileLayout.list:
+      case .list:
         Widget child = Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: .stretch,
           children: [
             FilterChipGridDecorator<T, FilterGridItem<T>>(
               gridItem: gridItem,

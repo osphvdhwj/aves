@@ -22,7 +22,7 @@ class Transformation extends Equatable {
     region: CropRegion.zero,
   );
 
-  const Transformation({
+  const new({
     required this.orientation,
     required this.straightenDegrees,
     required this.region,
@@ -45,24 +45,24 @@ class Transformation extends Equatable {
   Matrix4 get _orientationMatrix {
     final matrix = Matrix4.identity();
     switch (orientation) {
-      case TransformOrientation.normal:
+      case .normal:
         break;
-      case TransformOrientation.rotate90:
+      case .rotate90:
         matrix.rotateZ(math.pi / 2);
-      case TransformOrientation.rotate180:
+      case .rotate180:
         matrix.rotateZ(math.pi);
-      case TransformOrientation.rotate270:
+      case .rotate270:
         matrix.rotateZ(3 * math.pi / 2);
-      case TransformOrientation.transverse:
-        matrix.scale(-1.0, 1.0, 1.0);
+      case .transverse:
+        matrix.scaleByDouble(-1.0, 1.0, 1.0, 1.0);
         matrix.rotateZ(-3 * math.pi / 2);
-      case TransformOrientation.flipVertical:
-        matrix.scale(1.0, -1.0, 1.0);
-      case TransformOrientation.transpose:
-        matrix.scale(-1.0, 1.0, 1.0);
+      case .flipVertical:
+        matrix.scaleByDouble(1.0, -1.0, 1.0, 1.0);
+      case .transpose:
+        matrix.scaleByDouble(-1.0, 1.0, 1.0, 1.0);
         matrix.rotateZ(-1 * math.pi / 2);
-      case TransformOrientation.flipHorizontal:
-        matrix.scale(-1.0, 1.0, 1.0);
+      case .flipHorizontal:
+        matrix.scaleByDouble(-1.0, 1.0, 1.0, 1.0);
     }
     return matrix;
   }

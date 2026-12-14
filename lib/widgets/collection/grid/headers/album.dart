@@ -1,26 +1,18 @@
-import 'package:aves/model/covers.dart';
 import 'package:aves/model/entry/entry.dart';
-import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/source/section_keys.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/grid/header.dart';
-import 'package:aves/widgets/common/identity/aves_icons.dart';
-import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:aves/widgets/common/identity/icons/album.dart';
+import 'package:material_ui/material_ui.dart';
 
-class AlbumSectionHeader extends StatelessWidget {
-  final String? directory, albumName;
-  final bool selectable;
-
-  const AlbumSectionHeader({
-    super.key,
-    required this.directory,
-    required this.albumName,
-    required this.selectable,
-  });
-
+class const AlbumSectionHeader({
+  super.key,
+  required final String? directory,
+  required final String? albumName,
+  required final bool selectable,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget? albumIcon;
@@ -45,17 +37,6 @@ class AlbumSectionHeader extends StatelessWidget {
             )
           : null,
       selectable: selectable,
-    );
-  }
-
-  static double getPreferredHeight(BuildContext context, double maxWidth, CollectionSource source, EntryAlbumSectionKey sectionKey) {
-    final directory = sectionKey.directory ?? context.l10n.sectionUnknown;
-    return SectionHeader.getPreferredHeight(
-      context: context,
-      maxWidth: maxWidth,
-      title: source.getStoredAlbumDisplayName(context, directory),
-      hasLeading: covers.effectiveAlbumType(directory) != AlbumType.regular,
-      hasTrailing: androidFileUtils.isOnRemovableStorage(directory),
     );
   }
 }

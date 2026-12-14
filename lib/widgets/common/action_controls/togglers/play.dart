@@ -6,23 +6,16 @@ import 'package:aves/widgets/common/basic/popup/menu_row.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/buttons/captioned_button.dart';
 import 'package:aves_video/aves_video.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class PlayToggler extends StatefulWidget {
-  final AvesVideoController? controller;
-  final bool isMenuItem;
-  final FocusNode? focusNode;
-  final VoidCallback? onPressed;
-
-  const PlayToggler({
-    super.key,
-    required this.controller,
-    this.isMenuItem = false,
-    this.focusNode,
-    this.onPressed,
-  });
-
+class const PlayToggler({
+  super.key,
+  required final AvesVideoController? controller,
+  final bool isMenuItem = false,
+  final FocusNode? focusNode,
+  final VoidCallback? onPressed,
+}) extends StatefulWidget {
   @override
   State<PlayToggler> createState() => _PlayTogglerState();
 }
@@ -93,7 +86,7 @@ class _PlayTogglerState extends State<PlayToggler> with SingleTickerProviderStat
           );
   }
 
-  void _onStatusChanged(VideoStatus status) {
+  void _onStatusChanged(PlaybackStatus status) {
     final status = _playPauseAnimation.status;
     if (isPlaying && !status.isForwardOrCompleted) {
       _playPauseAnimation.forward();
@@ -103,23 +96,18 @@ class _PlayTogglerState extends State<PlayToggler> with SingleTickerProviderStat
   }
 }
 
-class PlayTogglerCaption extends StatelessWidget {
-  final AvesVideoController? controller;
-  final bool enabled;
-
-  const PlayTogglerCaption({
-    super.key,
-    required this.controller,
-    required this.enabled,
-  });
-
+class const PlayTogglerCaption({
+  super.key,
+  required final AvesVideoController? controller,
+  required final bool enabled,
+}) extends StatelessWidget {
   bool get isPlaying => controller?.isPlaying ?? false;
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<VideoStatus>(
-      stream: controller?.statusStream ?? Stream.value(VideoStatus.idle),
-      builder: (context, snapshot) {
+    return StreamBuilder<PlaybackStatus>(
+      stream: controller?.statusStream ?? Stream.value(.idle),
+      builder: (context, _) {
         return CaptionedButtonText(
           text: isPlaying ? context.l10n.videoActionPause : context.l10n.videoActionPlay,
           enabled: enabled,

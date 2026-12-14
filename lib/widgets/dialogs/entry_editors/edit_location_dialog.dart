@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:aves/app_mode.dart';
+import 'package:aves/locale/number.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/location.dart';
 import 'package:aves/model/entry/extensions/metadata_edition.dart';
@@ -23,7 +25,7 @@ import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/basic/text_dropdown_button.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/fx/transitions.dart';
-import 'package:aves/widgets/common/identity/aves_caption.dart';
+import 'package:aves/widgets/common/identity/aves_list_subtitle.dart';
 import 'package:aves/widgets/common/providers/media_query_data_provider.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/dialogs/item_picker.dart';
@@ -31,25 +33,21 @@ import 'package:aves/widgets/dialogs/pick_dialogs/item_pick_page.dart';
 import 'package:aves/widgets/dialogs/pick_dialogs/location_pick_page.dart';
 import 'package:aves/widgets/dialogs/time_shift_dialog.dart';
 import 'package:aves/widgets/map/map_page.dart';
+import 'package:aves_map/aves_map.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:gpx/gpx.dart';
-import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class EditEntryLocationDialog extends StatefulWidget {
+class const EditEntryLocationDialog({
+  super.key,
+  required final Set<AvesEntry> entries,
+  final CollectionLens? collection,
+}) extends StatefulWidget {
   static const routeName = '/dialog/edit_entry_location';
-
-  final Set<AvesEntry> entries;
-  final CollectionLens? collection;
-
-  const EditEntryLocationDialog({
-    super.key,
-    required this.entries,
-    this.collection,
-  });
 
   @override
   State<EditEntryLocationDialog> createState() => _EditEntryLocationDialogState();
@@ -67,8 +65,12 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
   final TextEditingController _latitudeController = TextEditingController(), _longitudeController = TextEditingController();
   final ValueNotifier<bool> _isValidNotifier = ValueNotifier(false);
 
-  late NumberFormat coordinateFormatter;
-  static const _minTimeToGpxPoint = Duration(hours: 1);
+  late ANumberFormat coordinateFormatter;
+  late ANumberParser coordinateParser;
+
+  static const _coordinatePattern = '0.000000';
+  static const _gpxProjection = SphericalMercator();
+  static const _minDurationToGpxPoint = Duration(hours: 1);
 
   @override
   void initState() {
@@ -77,18 +79,19 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
     mainEntry = entries.firstWhereOrNull((entry) => entry.hasGps) ?? entries.first;
     _mapCoordinates = mainEntry.latLng;
     _copyItemSource = mainEntry;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      coordinateFormatter = NumberFormat('0.000000', context.locale);
-      final latLng = mainEntry.latLng;
-      if (latLng != null) {
-        _latitudeController.text = coordinateFormatter.format(latLng.latitude);
-        _longitudeController.text = coordinateFormatter.format(latLng.longitude);
-      } else {
-        _latitudeController.text = '';
-        _longitudeController.text = '';
-      }
-      setState(_validate);
-    });
+
+    final locale = settings.avesLocale;
+    coordinateFormatter = locale.numberFormat(_coordinatePattern);
+    coordinateParser = locale.numberParser(_coordinatePattern);
+    final latLng = mainEntry.latLng;
+    if (latLng != null) {
+      _latitudeController.text = coordinateFormatter.format(latLng.latitude);
+      _longitudeController.text = coordinateFormatter.format(latLng.longitude);
+    } else {
+      _latitudeController.text = '';
+      _longitudeController.text = '';
+    }
+    setState(_validate);
     _subscriptions.add(AvesApp.intentEventBus.on<LocationReceivedEvent>().listen((event) => _setCustomLocation(event.location)));
   }
 
@@ -110,67 +113,69 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
         data: TooltipTheme.of(context).copyWith(
           preferBelow: false,
         ),
-        child: Builder(builder: (context) {
-          final l10n = context.l10n;
+        child: Builder(
+          builder: (context) {
+            final l10n = context.l10n;
 
-          return AvesDialog(
-            title: l10n.editEntryLocationDialogTitle,
-            scrollableContent: [
-              Padding(
-                padding: const EdgeInsets.only(left: 16, top: 8, right: 16),
-                child: TextDropdownButton<LocationEditAction>(
-                  values: LocationEditAction.values,
-                  valueText: (v) => v.getText(context),
-                  value: _action,
-                  onChanged: (v) => setState(() {
-                    _action = v!;
-                    _validate();
-                  }),
-                  isExpanded: true,
-                  dropdownColor: Themes.thirdLayerColor(context),
+            return AvesDialog(
+              title: l10n.editEntryLocationDialogTitle,
+              scrollableContent: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 16, top: 8, right: 16),
+                  child: TextDropdownButton<LocationEditAction>(
+                    values: LocationEditAction.values,
+                    valueText: (v) => v.getText(context),
+                    value: _action,
+                    onChanged: (v) => setState(() {
+                      _action = v!;
+                      _validate();
+                    }),
+                    isExpanded: true,
+                    dropdownColor: Themes.thirdLayerColor(context),
+                  ),
                 ),
-              ),
-              AnimatedSwitcher(
-                duration: context.read<DurationsData>().formTransition,
-                switchInCurve: Curves.easeInOutCubic,
-                switchOutCurve: Curves.easeInOutCubic,
-                transitionBuilder: AvesTransitions.formTransitionBuilder,
-                child: KeyedSubtree(
-                  key: ValueKey(_action),
-                  child: _buildContent(),
+                AnimatedSwitcher(
+                  duration: context.read<DurationsData>().formTransition,
+                  switchInCurve: Curves.easeInOutCubic,
+                  switchOutCurve: Curves.easeInOutCubic,
+                  transitionBuilder: AvesTransitions.formTransitionBuilder,
+                  child: KeyedSubtree(
+                    key: ValueKey(_action),
+                    child: _buildContent(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-            ],
-            actions: [
-              const CancelButton(),
-              ValueListenableBuilder<bool>(
-                valueListenable: _isValidNotifier,
-                builder: (context, isValid, child) {
-                  return TextButton(
-                    onPressed: isValid ? () => _submit(context) : null,
-                    child: Text(l10n.applyButtonLabel),
-                  );
-                },
-              ),
-            ],
-          );
-        }),
+                const SizedBox(height: 8),
+              ],
+              actions: [
+                const CancelButton(),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _isValidNotifier,
+                  builder: (context, isValid, child) {
+                    return TextButton(
+                      onPressed: isValid ? () => _submit(context) : null,
+                      child: Text(l10n.applyButtonLabel),
+                    );
+                  },
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
   Widget _buildContent() {
     switch (_action) {
-      case LocationEditAction.chooseOnMap:
+      case .chooseOnMap:
         return _buildChooseOnMapContent(context);
-      case LocationEditAction.copyItem:
+      case .copyItem:
         return _buildCopyItemContent(context);
-      case LocationEditAction.setCustom:
+      case .setCustom:
         return _buildSetCustomContent(context);
-      case LocationEditAction.importGpx:
+      case .importGpx:
         return _buildImportGpxContent(context);
-      case LocationEditAction.remove:
+      case .remove:
         return const SizedBox();
     }
   }
@@ -214,7 +219,7 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
 
   Future<void> _pickLocation() async {
     final pickCollection = _createPickCollection();
-    final latLng = await Navigator.maybeOf(context)?.push(
+    final latLng = await Navigator.maybeOf(context)?.push<LatLng>(
       MaterialPageRoute(
         settings: const RouteSettings(name: LocationPickPage.routeName),
         builder: (context) => LocationPickPage(
@@ -278,7 +283,7 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: .start,
         children: [
           Expanded(
             child: Column(
@@ -312,14 +317,14 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: .min,
         children: [
           Row(
             children: [
               Expanded(child: _gpxDateRangeText(context, _gpx)),
               const SizedBox(width: 8),
               IconButton(
-                icon: Icon(AIcons.fileImport),
+                icon: const Icon(AIcons.fileImport),
                 onPressed: _pickGpx,
                 tooltip: l10n.pickTooltip,
               ),
@@ -330,11 +335,11 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
               children: [
                 Expanded(
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: .min,
+                    crossAxisAlignment: .start,
                     children: [
                       Text(l10n.editEntryLocationDialogTimeShift),
-                      AvesCaption(_formatShiftDuration(_gpxShift)),
+                      AvesListSubtitle(_formatShiftDuration(_gpxShift)),
                     ],
                   ),
                 ),
@@ -383,7 +388,7 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
   }
 
   Future<void> _pickGpxShift() async {
-    final newShift = await showDialog<Duration>(
+    final newShift = await showAvesDialog<Duration>(
       context: context,
       builder: (context) => TimeShiftDialog(
         initialValue: _gpxShift,
@@ -413,46 +418,66 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
     final gpx = _gpx;
     if (gpx == null) return;
 
-    final Map<AvesEntry, Wpt> wptByEntry = {};
-
     // dated items and points, oldest first
     final sortedEntries = widget.entries.where((v) => v.bestDate != null).sorted(AvesEntrySort.compareByDate).reversed.toList();
-    final sortedPoints = gpx.trks.expand((trk) => trk.trksegs).expand((trkSeg) => trkSeg.trkpts).where((v) => v.time != null).sortedBy((v) => v.time!);
+    final sortedPoints = gpx.trks.expand((trk) => trk.trksegs).expand((trkSeg) => trkSeg.trkpts).where((v) => v.time != null && v.lat != null && v.lon != null).sortedBy((v) => v.time!);
     if (sortedEntries.isNotEmpty && sortedPoints.isNotEmpty) {
       int entryIndex = 0;
       int pointIndex = 0;
-      final int maxDurationSecs = const Duration(days: 365).inSeconds;
-      int smallestDifferenceSecs = maxDurationSecs;
+
+      DateTime getEntryDate(AvesEntry entry) => entry.bestDate!;
+      DateTime getCorrectedPointDate(Wpt wpt) => wpt.time!.add(_gpxShift);
+      Duration getDurationToPoint(AvesEntry entry, Wpt wpt) => getEntryDate(entry).difference(getCorrectedPointDate(wpt)).abs();
+
       while (entryIndex < sortedEntries.length && pointIndex < sortedPoints.length) {
         final entry = sortedEntries[entryIndex];
-        final point = sortedPoints[pointIndex];
-        final entryDate = entry.bestDate!;
-        final pointTime = point.time!.add(_gpxShift);
-        final differenceSecs = entryDate.difference(pointTime).inSeconds.abs();
-        if (differenceSecs < smallestDifferenceSecs) {
-          smallestDifferenceSecs = differenceSecs;
-          wptByEntry[entry] = point;
-          pointIndex++;
+        final wpt = sortedPoints[pointIndex];
+
+        final entryDate = getEntryDate(entry);
+        final wptDate = getCorrectedPointDate(wpt);
+        final durationToPoint = getDurationToPoint(entry, wpt);
+
+        if (entryDate.isAfter(wptDate)) {
+          if (wpt == sortedPoints.last) {
+            if (durationToPoint < _minDurationToGpxPoint) {
+              // assign late entry to last point
+              _gpxMap[entry] = LatLng(wpt.lat!, wpt.lon!);
+            }
+            entryIndex++;
+          } else {
+            pointIndex++;
+          }
+        } else if (entryDate.isAtSameMomentAs(wptDate)) {
+          // assign entry to current point
+          _gpxMap[entry] = LatLng(wpt.lat!, wpt.lon!);
+          entryIndex++;
         } else {
-          smallestDifferenceSecs = maxDurationSecs;
+          if (wpt == sortedPoints.first) {
+            if (durationToPoint < _minDurationToGpxPoint) {
+              // assign early entry to first point
+              _gpxMap[entry] = LatLng(wpt.lat!, wpt.lon!);
+            }
+          } else {
+            // interpolate entry between previous and current point
+            final from = sortedPoints[pointIndex - 1];
+            final to = wpt;
+
+            final secondsFromStart = getDurationToPoint(entry, from).inSeconds;
+            final secondsToEnd = getDurationToPoint(entry, to).inSeconds;
+            final t = (secondsFromStart.toDouble()) / (secondsFromStart + secondsToEnd);
+
+            final fromXY = _gpxProjection.projectXY(LatLng(from.lat!, from.lon!));
+            final toXY = _gpxProjection.projectXY(LatLng(to.lat!, to.lon!));
+            final entryXY = (
+              lerpDouble(fromXY.$1, toXY.$1, t)!,
+              lerpDouble(fromXY.$2, toXY.$2, t)!,
+            );
+            _gpxMap[entry] = _gpxProjection.unprojectXY(entryXY.$1, entryXY.$2);
+          }
           entryIndex++;
         }
       }
     }
-
-    _gpxMap.addEntries(wptByEntry.entries.map((kv) {
-      final entry = kv.key;
-      final wpt = kv.value;
-      final timeToPoint = entry.bestDate!.difference(wpt.time!.add(_gpxShift)).abs();
-      if (timeToPoint < _minTimeToGpxPoint) {
-        final lat = wpt.lat;
-        final lon = wpt.lon;
-        if (lat != null && lon != null) {
-          return MapEntry(entry, LatLng(lat, lon));
-        }
-      }
-      return null;
-    }).nonNulls);
 
     setState(_validate);
   }
@@ -477,24 +502,28 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
       fixedSelection: previewEntries,
     );
 
-    final tracks = _gpx?.trks
+    final trackPoints = _gpx?.trks
         .expand((trk) => trk.trksegs)
-        .map((trkSeg) => trkSeg.trkpts
-            .map((wpt) {
-              final lat = wpt.lat;
-              final lon = wpt.lon;
-              return (lat != null && lon != null) ? LatLng(lat, lon) : null;
-            })
-            .nonNulls
-            .toList())
-        .toSet();
+        .map(
+          (trkSeg) => trkSeg.trkpts
+              .map((wpt) {
+                final lat = wpt.lat;
+                final lon = wpt.lon;
+                return (lat != null && lon != null) ? LatLng(lat, lon) : null;
+              })
+              .nonNulls
+              .toList(),
+        )
+        .toList();
+
+    final tracks = trackPoints != null ? GeoTrack.buildTracks(trackPoints) : null;
 
     await Navigator.maybeOf(context)?.push(
       MaterialPageRoute(
         settings: const RouteSettings(name: LocationPickPage.routeName),
         builder: (context) {
           return ListenableProvider<ValueNotifier<AppMode>>.value(
-            value: ValueNotifier(AppMode.previewMap),
+            value: ValueNotifier(.previewMap),
             child: MapPage(
               collection: mapCollection,
               tracks: tracks,
@@ -526,7 +555,7 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
     final dateRange = _gpxDateRange(gpx);
     if (dateRange != null) {
       final (firstDate, lastDate) = dateRange;
-      final locale = context.locale;
+      final locale = settings.avesLocale;
       final use24hour = MediaQuery.alwaysUse24HourFormatOf(context);
       return Text(
         [
@@ -540,10 +569,9 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
   }
 
   Text _coordinatesText(BuildContext context, LatLng? latLng) {
-    final l10n = context.l10n;
     if (latLng != null) {
       return Text(
-        ExtraCoordinateFormat.toDMS(l10n, latLng).join('\n'),
+        ExtraCoordinateFormat.toDMS(settings.avesLocale, context.l10n, latLng).join('\n'),
       );
     } else {
       return _unknownText(context);
@@ -553,7 +581,7 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
   LatLng? _parseLatLng() {
     double? tryParse(String text) {
       try {
-        return double.tryParse(text) ?? (coordinateFormatter.parse(text).toDouble());
+        return double.tryParse(text) ?? (coordinateParser.parse(text).toDouble());
       } catch (error) {
         // ignore
         return null;
@@ -569,15 +597,15 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
 
   void _validate() {
     switch (_action) {
-      case LocationEditAction.chooseOnMap:
+      case .chooseOnMap:
         _isValidNotifier.value = _mapCoordinates != null;
-      case LocationEditAction.copyItem:
+      case .copyItem:
         _isValidNotifier.value = _copyItemSource.hasGps;
-      case LocationEditAction.setCustom:
+      case .setCustom:
         _isValidNotifier.value = _parseLatLng() != null;
-      case LocationEditAction.importGpx:
+      case .importGpx:
         _isValidNotifier.value = _gpxMap.isNotEmpty;
-      case LocationEditAction.remove:
+      case .remove:
         _isValidNotifier.value = true;
     }
   }
@@ -588,15 +616,15 @@ class _EditEntryLocationDialogState extends State<EditEntryLocationDialog> with 
     final LocationEditActionResult result = {};
     void addLocationForAllEntries(LatLng? latLng) => result.addEntries(entries.map((v) => MapEntry(v, latLng)));
     switch (_action) {
-      case LocationEditAction.chooseOnMap:
+      case .chooseOnMap:
         addLocationForAllEntries(_mapCoordinates);
-      case LocationEditAction.copyItem:
+      case .copyItem:
         addLocationForAllEntries(_copyItemSource.latLng);
-      case LocationEditAction.setCustom:
+      case .setCustom:
         addLocationForAllEntries(_parseLatLng());
-      case LocationEditAction.importGpx:
+      case .importGpx:
         result.addAll(_gpxMap);
-      case LocationEditAction.remove:
+      case .remove:
         addLocationForAllEntries(ExtraAvesEntryMetadataEdition.removalLocation);
     }
     navigator?.pop(result);

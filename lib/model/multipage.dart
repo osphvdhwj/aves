@@ -15,7 +15,7 @@ class MultiPageInfo {
 
   int get pageCount => _pages.length;
 
-  MultiPageInfo({
+  new({
     required this.mainEntry,
     required List<SinglePageInfo> pages,
   }) : _pages = pages {
@@ -36,10 +36,12 @@ class MultiPageInfo {
 
       final stackedEntries = mainEntry.stackedEntries;
       if (stackedEntries != null) {
-        _pageEntries.addEntries(pages.map((pageInfo) {
-          final pageEntry = stackedEntries.firstWhere((entry) => entry.uri == pageInfo.uri);
-          return MapEntry(pageInfo, pageEntry);
-        }));
+        _pageEntries.addEntries(
+          pages.map((pageInfo) {
+            final pageEntry = stackedEntries.firstWhere((entry) => entry.uri == pageInfo.uri);
+            return MapEntry(pageInfo, pageEntry);
+          }),
+        );
       }
     }
   }
@@ -51,7 +53,7 @@ class MultiPageInfo {
     _transientEntries.forEach((entry) => entry.dispose());
   }
 
-  factory MultiPageInfo.fromPageMaps(AvesEntry mainEntry, List<Map> pageMaps) {
+  factory fromPageMaps(AvesEntry mainEntry, List<Map> pageMaps) {
     return MultiPageInfo(
       mainEntry: mainEntry,
       pages: pageMaps.map(SinglePageInfo.fromMap).toList(),
@@ -86,14 +88,15 @@ class MultiPageInfo {
         final pageIndex = _pages.indexOf(videoPage);
         _pages.removeAt(pageIndex);
         _pages.insert(
-            pageIndex,
-            videoPage.copyWith(
-              uri: fields[EntryFields.uri] as String?,
-              // the initial fake page may contain inaccurate values for the following fields
-              // so we override them with values from the extracted standalone video
-              rotationDegrees: fields[EntryFields.sourceRotationDegrees] as int?,
-              durationMillis: fields[EntryFields.durationMillis] as int?,
-            ));
+          pageIndex,
+          videoPage.copyWith(
+            uri: fields[EntryFields.uri] as String?,
+            // the initial fake page may contain inaccurate values for the following fields
+            // so we override them with values from the extracted standalone video
+            rotationDegrees: fields[EntryFields.rotationDegrees] as int?,
+            durationMillis: fields[EntryFields.durationMillis] as int?,
+          ),
+        );
         _pageEntries.remove(videoPage);
       }
     }
@@ -108,32 +111,22 @@ class MultiPageInfo {
     // dynamically extracted video is not in the trash like the original motion photo
     final trashed = (mainEntry.isMotionPhoto && pageInfo.isVideo) ? false : mainEntry.trashed;
 
-    final pageEntry = AvesEntry(
-      id: mainEntry.id,
-      uri: pageInfo.uri ?? mainEntry.uri,
-      path: mainEntry.path,
-      contentId: mainEntry.contentId,
-      pageId: pageId,
-      sourceMimeType: pageInfo.mimeType,
-      width: pageInfo.width,
-      height: pageInfo.height,
-      sourceRotationDegrees: pageInfo.rotationDegrees ?? mainEntry.sourceRotationDegrees,
-      sizeBytes: mainEntry.sizeBytes,
-      sourceTitle: mainEntry.sourceTitle,
-      dateAddedSecs: mainEntry.dateAddedSecs,
-      dateModifiedMillis: mainEntry.dateModifiedMillis,
-      sourceDateTakenMillis: mainEntry.sourceDateTakenMillis,
-      durationMillis: pageInfo.durationMillis ?? mainEntry.durationMillis,
-      trashed: trashed,
-      origin: mainEntry.origin,
-    )
-      ..catalogMetadata = mainEntry.catalogMetadata?.copyWith(
-        mimeType: pageInfo.mimeType,
-        isMultiPage: false,
-        rotationDegrees: pageInfo.rotationDegrees,
-      )
-      ..addressDetails = mainEntry.addressDetails?.copyWith()
-      ..trashDetails = trashed ? mainEntry.trashDetails : null;
+    final pageEntry =
+        mainEntry.copyWith(
+            uri: pageInfo.uri,
+            pageId: pageId,
+            mimeType: pageInfo.mimeType,
+            width: pageInfo.width,
+            height: pageInfo.height,
+            rotationDegrees: pageInfo.rotationDegrees,
+            durationMillis: pageInfo.durationMillis,
+            trashed: trashed,
+          )
+          ..catalogMetadata = mainEntry.catalogMetadata?.copyWith(
+            isMultiPage: false,
+          )
+          ..addressDetails = mainEntry.addressDetails?.copyWith()
+          ..trashDetails = trashed ? mainEntry.trashDetails : null;
     _transientEntries.add(pageEntry);
     return pageEntry;
   }
@@ -142,26 +135,17 @@ class MultiPageInfo {
   String toString() => '$runtimeType#${shortHash(this)}{mainEntry=$mainEntry, pages=$_pages}';
 }
 
-class SinglePageInfo implements Comparable<SinglePageInfo> {
-  final int index, pageId;
-  final bool isDefault;
-  final String? uri;
-  final String mimeType;
-  final int width, height;
-  final int? rotationDegrees, durationMillis;
-
-  const SinglePageInfo({
-    required this.index,
-    required this.pageId,
-    required this.isDefault,
-    this.uri,
-    required this.mimeType,
-    required this.width,
-    required this.height,
-    this.rotationDegrees,
-    this.durationMillis,
-  });
-
+class const SinglePageInfo({
+  required final int index,
+  required final int pageId,
+  required final bool isDefault,
+  final String? uri,
+  required final String mimeType,
+  required final int width,
+  required final int height,
+  final int? rotationDegrees,
+  final int? durationMillis,
+}) implements Comparable<SinglePageInfo> {
   SinglePageInfo copyWith({
     bool? isDefault,
     String? uri,
@@ -181,7 +165,7 @@ class SinglePageInfo implements Comparable<SinglePageInfo> {
     );
   }
 
-  factory SinglePageInfo.fromMap(Map map) {
+  factory fromMap(Map map) {
     final index = map['page'] as int;
     return SinglePageInfo(
       index: index,

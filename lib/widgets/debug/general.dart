@@ -1,22 +1,25 @@
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/services/analysis_service.dart';
+import 'package:aves/services/common/channel.dart';
 import 'package:aves/services/common/service_policy.dart';
+import 'package:aves/widgets/aves_app.dart';
 import 'package:aves/widgets/common/identity/aves_expansion_tile.dart';
-import 'package:aves/widgets/settings/common/tiles.dart';
+import 'package:aves/widgets/settings/common/tiles/switch_list.dart';
+import 'package:aves/widgets/settings/language/locales.dart';
 import 'package:aves/widgets/viewer/info/common.dart';
-import 'package:flutter/material.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class DebugGeneralSection extends StatefulWidget {
-  const DebugGeneralSection({super.key});
-
+class const DebugGeneralSection({super.key}) extends StatefulWidget {
   @override
   State<DebugGeneralSection> createState() => _DebugGeneralSectionState();
 }
 
 class _DebugGeneralSectionState extends State<DebugGeneralSection> with AutomaticKeepAliveClientMixin {
+  static OverlayEntry? _insetsOverlayEntry;
   static OverlayEntry? _taskQueueOverlayEntry;
 
   @override
@@ -32,6 +35,7 @@ class _DebugGeneralSectionState extends State<DebugGeneralSection> with Automati
 
     return AvesExpansionTile(
       title: 'General',
+      locale: KnownLocale.english,
       children: [
         const Padding(
           padding: EdgeInsets.all(8),
@@ -44,6 +48,28 @@ class _DebugGeneralSectionState extends State<DebugGeneralSection> with Automati
           max: 10.0,
           divisions: 9,
           label: '$timeDilation',
+        ),
+        SwitchListTile(
+          value: AvesMethodChannel.kDebug,
+          onChanged: (v) => setState(() => AvesMethodChannel.kDebug = v),
+          title: const Text('Trace Aves platform channels'),
+        ),
+        SwitchListTile(
+          value: _insetsOverlayEntry != null,
+          onChanged: (v) {
+            _insetsOverlayEntry
+              ?..remove()
+              ..dispose();
+            _insetsOverlayEntry = null;
+            if (v) {
+              _insetsOverlayEntry = OverlayEntry(
+                builder: (context) => const _InsetsOverlayEntry(),
+              );
+              Overlay.of(context).insert(_insetsOverlayEntry!);
+            }
+            setState(() {});
+          },
+          title: const Text('Show insets overlay'),
         ),
         SwitchListTile(
           value: _taskQueueOverlayEntry != null,
@@ -65,11 +91,41 @@ class _DebugGeneralSectionState extends State<DebugGeneralSection> with Automati
         SettingsSwitchListTile(
           selector: (context, s) => s.debugShowViewerTiles,
           onChanged: (v) => settings.debugShowViewerTiles = v,
-          title: 'Show viewer tiles',
+          title: (_) => 'Show viewer tiles',
         ),
         ElevatedButton(
           onPressed: () => AnalysisService.startService(force: false),
           child: const Text('Start analysis service'),
+        ),
+        Selector<Settings, int>(
+          selector: (context, s) => s.debugCatalogConcurrentTaskMax,
+          builder: (context, concurrentTaskMax, child) {
+            return Column(
+              crossAxisAlignment: .start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text('Catalog max concurrent tasks ($concurrentTaskMax)')),
+                      ElevatedButton(
+                        onPressed: () => scanServicePolicy.debugConcurrentTaskMaxOverride = settings.debugCatalogConcurrentTaskMax,
+                        child: const Text('Apply'),
+                      ),
+                    ],
+                  ),
+                ),
+                Slider(
+                  value: concurrentTaskMax.toDouble(),
+                  onChanged: (v) => settings.debugCatalogConcurrentTaskMax = v.round(),
+                  min: 1.0,
+                  max: 8.0,
+                  divisions: 7,
+                  label: '$concurrentTaskMax',
+                ),
+              ],
+            );
+          },
         ),
         const Divider(),
         Padding(
@@ -93,40 +149,74 @@ class _DebugGeneralSectionState extends State<DebugGeneralSection> with Automati
   bool get wantKeepAlive => true;
 }
 
-class _TaskQueueOverlay extends StatelessWidget {
-  const _TaskQueueOverlay();
+class const _InsetsOverlayEntry() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return IgnorePointer(
+      child: DefaultTextStyle(
+        style: const TextStyle(),
+        child: Align(
+          alignment: .center,
+          child: Container(
+            color: Colors.indigo.shade900.withAlpha(0xCC),
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              mainAxisSize: .min,
+              crossAxisAlignment: .start,
+              children: [
+                ValueListenableBuilder(
+                  valueListenable: AvesApp.cutoutInsetsNotifier,
+                  builder: (context, cutoutInsets, child) {
+                    return Text('cutoutInsets=${toStringDebug(cutoutInsets)}');
+                  },
+                ),
+                Text('displayCornerRadii=${toStringDebug(mq.displayCornerRadii)}'),
+                Text('systemGestureInsets=${toStringDebug(mq.systemGestureInsets)}'),
+                Text('viewInsets=${toStringDebug(mq.viewInsets)}'),
+                Text('viewPadding=${toStringDebug(mq.viewPadding)}'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
+class const _TaskQueueOverlay() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
       child: DefaultTextStyle(
         style: const TextStyle(),
         child: Align(
-          alignment: AlignmentDirectional.bottomStart,
+          alignment: .bottomStart,
           child: SafeArea(
             child: Container(
               color: Colors.indigo.shade900.withAlpha(0xCC),
               padding: const EdgeInsets.all(8),
               child: StreamBuilder<QueueState>(
-                  stream: servicePolicy.queueStream,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) return const SizedBox();
-                    final queuedEntries = <MapEntry<dynamic, int>>[];
-                    if (snapshot.hasData) {
-                      final state = snapshot.data!;
-                      queuedEntries.add(MapEntry('run', state.runningCount));
-                      queuedEntries.add(MapEntry('paused', state.pausedCount));
-                      queuedEntries.addAll(state.queueByPriority.entries.map((kv) => MapEntry(kv.key.toString(), kv.value)));
-                    }
-                    queuedEntries.sort((a, b) => a.key.compareTo(b.key));
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(queuedEntries.map((kv) => '${kv.key}: ${kv.value}').join(', ')),
-                      ],
-                    );
-                  }),
+                stream: platformServicePolicy.queueStream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) return const SizedBox();
+                  final queuedEntries = <MapEntry<dynamic, int>>[];
+                  final state = snapshot.data;
+                  if (state != null) {
+                    queuedEntries.add(MapEntry('run', state.runningCount));
+                    queuedEntries.add(MapEntry('paused', state.pausedCount));
+                    queuedEntries.addAll(state.queueByPriority.entries.map((kv) => MapEntry(kv.key.toString(), kv.value)));
+                  }
+                  queuedEntries.sort((a, b) => a.key.compareTo(b.key));
+                  return Column(
+                    mainAxisSize: .min,
+                    crossAxisAlignment: .stretch,
+                    children: [
+                      Text(queuedEntries.map((kv) => '${kv.key}: ${kv.value}').join(', ')),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),

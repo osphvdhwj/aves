@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.text.format.DateFormat
 import android.util.Log
+import deckers.thibault.aves.channel.calls.DeviceHandler
+import deckers.thibault.aves.channel.calls.StorageHandler
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.utils.ContextUtils.resourceUri
 import deckers.thibault.aves.utils.FlutterUtils
@@ -21,10 +23,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 
 class SearchSuggestionsProvider : ContentProvider() {
     private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -80,6 +82,15 @@ class SearchSuggestionsProvider : ContentProvider() {
         engine ?: throw Exception("Flutter engine is not initialized")
 
         val messenger = engine.dartExecutor
+
+        // channels for search suggestions
+
+        // dart -> platform -> dart
+        // - need Context
+        MethodChannel(messenger, DeviceHandler.CHANNEL).setMethodCallHandler(DeviceHandler(context))
+        MethodChannel(messenger, StorageHandler.CHANNEL).setMethodCallHandler(StorageHandler(context))
+
+        // channel for service management
         val backgroundChannel = MethodChannel(messenger, BACKGROUND_CHANNEL).apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -87,33 +98,35 @@ class SearchSuggestionsProvider : ContentProvider() {
                         Log.d(LOG_TAG, "background channel is ready")
                         result.success(null)
                     }
+
                     else -> result.notImplemented()
                 }
             }
         }
 
         try {
-            return suspendCoroutine { cont ->
+            return suspendCancellableCoroutine { cont ->
                 defaultScope.launch {
                     FlutterUtils.runOnUiThread {
-                        backgroundChannel.invokeMethod("getSuggestions", hashMapOf(
-                            "query" to query,
-                            "locale" to Locale.getDefault().toString(),
-                            "use24hour" to DateFormat.is24HourFormat(context),
-                        ), object : MethodChannel.Result {
-                            override fun success(result: Any?) {
-                                @Suppress("unchecked_cast")
-                                cont.resume(result as List<FieldMap>)
-                            }
+                        backgroundChannel.invokeMethod(
+                            "getSuggestions", hashMapOf(
+                                "query" to query,
+                                "locale" to Locale.getDefault().toString(),
+                                "use24hour" to DateFormat.is24HourFormat(context),
+                            ), object : MethodChannel.Result {
+                                override fun success(result: Any?) {
+                                    @Suppress("unchecked_cast")
+                                    cont.resume(result as List<FieldMap>)
+                                }
 
-                            override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
-                                cont.resumeWithException(Exception("$errorCode: $errorMessage\n$errorDetails"))
-                            }
+                                override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+                                    cont.resumeWithException(Exception("$errorCode: $errorMessage\n$errorDetails"))
+                                }
 
-                            override fun notImplemented() {
-                                cont.resumeWithException(Exception("not implemented"))
-                            }
-                        })
+                                override fun notImplemented() {
+                                    cont.resumeWithException(Exception("not implemented"))
+                                }
+                            })
                     }
                 }
             }

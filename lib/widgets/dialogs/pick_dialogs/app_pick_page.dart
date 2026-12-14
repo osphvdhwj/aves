@@ -5,16 +5,17 @@ import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/common/basic/list_tiles/reselectable_radio.dart';
 import 'package:aves/widgets/common/basic/query_bar.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppPickPage extends StatefulWidget {
   static const routeName = '/app_pick';
 
   final String? initialValue;
 
-  const AppPickPage({
+  const new({
     super.key,
     required this.initialValue,
   });
@@ -84,61 +85,56 @@ class _AppPickPageState extends State<AppPickPage> {
                     final showNoneOption = upQuery.isEmpty;
                     final itemCount = visiblePackages.length + (showNoneOption ? 1 : 0);
                     return Expanded(
-                      child: ListView.builder(
-                        itemBuilder: (context, index) {
-                          if (showNoneOption) {
-                            if (index == 0) {
-                              return ReselectableRadioListTile<String?>(
-                                value: '',
-                                groupValue: _selectedValue,
-                                onChanged: (v) => Navigator.maybeOf(context)?.pop(v),
-                                reselectable: true,
-                                title: Text(
-                                  context.l10n.appPickDialogNone,
-                                  softWrap: false,
-                                  overflow: TextOverflow.fade,
-                                  maxLines: 1,
-                                ),
-                              );
+                      child: RadioGroup<String?>(
+                        groupValue: _selectedValue,
+                        onChanged: (v) => Navigator.maybeOf(context)?.pop<String>(v),
+                        child: ListView.builder(
+                          itemBuilder: (context, index) {
+                            if (showNoneOption) {
+                              if (index == 0) {
+                                return ReselectableRadioListTile<String?>(
+                                  value: '',
+                                  reselectable: true,
+                                  title: FadingLine(context.l10n.appPickDialogNone),
+                                );
+                              }
+                              index--;
                             }
-                            index--;
-                          }
 
-                          final package = visiblePackages[index];
-                          return ReselectableRadioListTile<String?>(
-                            value: package.packageName,
-                            groupValue: _selectedValue,
-                            onChanged: (v) => Navigator.maybeOf(context)?.pop(v),
-                            reselectable: true,
-                            title: Text.rich(
-                              TextSpan(
-                                children: [
-                                  WidgetSpan(
-                                    alignment: PlaceholderAlignment.middle,
-                                    child: Padding(
-                                      padding: const EdgeInsetsDirectional.only(end: 16),
-                                      child: Image(
-                                        image: AppIconImage(
-                                          packageName: package.packageName,
-                                          size: iconSize,
+                            final package = visiblePackages[index];
+                            return ReselectableRadioListTile<String?>(
+                              value: package.packageName,
+                              reselectable: true,
+                              title: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    WidgetSpan(
+                                      alignment: .middle,
+                                      child: Padding(
+                                        padding: const EdgeInsetsDirectional.only(end: 16),
+                                        child: Image(
+                                          image: AppIconImage(
+                                            packageName: package.packageName,
+                                            size: iconSize,
+                                          ),
+                                          width: iconSize,
+                                          height: iconSize,
                                         ),
-                                        width: iconSize,
-                                        height: iconSize,
                                       ),
                                     ),
-                                  ),
-                                  TextSpan(
-                                    text: _displayName(package),
-                                  ),
-                                ],
+                                    TextSpan(
+                                      text: _displayName(package),
+                                    ),
+                                  ],
+                                ),
+                                softWrap: false,
+                                overflow: .fade,
+                                maxLines: 1,
                               ),
-                              softWrap: false,
-                              overflow: TextOverflow.fade,
-                              maxLines: 1,
-                            ),
-                          );
-                        },
-                        itemCount: itemCount,
+                            );
+                          },
+                          itemCount: itemCount,
+                        ),
                       ),
                     );
                   },

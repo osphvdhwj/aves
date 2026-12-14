@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math';
 
+import 'package:aves/locale/aves_locale.dart';
+import 'package:aves/locale/calendar/calendar_utils.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/multipage.dart';
 import 'package:aves/model/entry/extensions/props.dart';
@@ -20,7 +23,7 @@ import 'package:aves/model/source/location/location.dart';
 import 'package:aves/model/source/section_keys.dart';
 import 'package:aves/model/source/tag.dart';
 import 'package:aves/ref/mime_types.dart';
-import 'package:aves/utils/collection_utils.dart';
+import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
@@ -29,72 +32,61 @@ import 'package:flutter/foundation.dart';
 class CollectionLens with ChangeNotifier {
   final CollectionSource source;
   final Set<CollectionFilter> filters;
-  List<String> burstPatterns;
-  EntrySectionFactor sectionFactor;
-  EntrySortFactor sortFactor;
-  bool sortReverse;
-  final AChangeNotifier filterChangeNotifier = AChangeNotifier(), sortSectionChangeNotifier = AChangeNotifier();
+  late Set<String> burstPatterns;
+  late TileLayout tileLayout;
+  late SortFactor sortFactor;
+  late bool sortReverse;
+  late int sortRandomSeed;
+  late EntrySectionFactor sectionFactor;
+  late ACalendar calendar;
+  final AChangeNotifier filterChangeNotifier = .new();
+  final AChangeNotifier layoutChangeNotifier = .new();
   final Set<StreamSubscription> _subscriptions = {};
   int? id;
-  bool listenToSource, stackBursts, stackDevelopedRaws, fixedSort;
+  bool listenToSource, allowStacks, fixedSort;
   List<AvesEntry>? fixedSelection;
 
+  // temporary entries created for stacks of original entries
   final Set<AvesEntry> _syntheticEntries = {};
+
+  // entries and synthetic stacks sorted without sections
   List<AvesEntry> _filteredSortedEntries = [];
+
+  // entries as displayed to the user (i.e. as ordered by sections, not an absolute order on all entries)
+  List<AvesEntry>? _sectionedEntries;
 
   Map<SectionKey, List<AvesEntry>> sections = Map.unmodifiable({});
 
-  CollectionLens({
+  Set<CollectionFilter> get visibleFilters => filters.where((v) => !(v is QueryFilter && v.live) && v is! TrashFilter).toSet();
+
+  new({
     required this.source,
     Set<CollectionFilter?>? filters,
     this.id,
     this.listenToSource = true,
-    this.stackBursts = true,
-    this.stackDevelopedRaws = true,
+    this.allowStacks = true,
     this.fixedSort = false,
     this.fixedSelection,
-  })  : filters = (filters ?? {}).nonNulls.toSet(),
-        burstPatterns = settings.collectionBurstPatterns,
-        sectionFactor = settings.collectionSectionFactor,
-        sortFactor = settings.collectionSortFactor,
-        sortReverse = settings.collectionSortReverse {
+  }) : filters = (filters ?? {}).nonNulls.toSet() {
     if (kFlutterMemoryAllocationsEnabled) ChangeNotifier.maybeDispatchObjectCreation(this);
+    _updateLayoutFactors();
     id ??= hashCode;
+
+    final sourceEvents = source.eventBus;
     if (listenToSource) {
-      final sourceEvents = source.eventBus;
-      _subscriptions.add(sourceEvents.on<EntryAddedEvent>().listen((e) => _onEntryAdded(e.entries)));
+      _subscriptions.add(sourceEvents.on<EntryAddedEvent>().listen((e) => refresh()));
       _subscriptions.add(sourceEvents.on<EntryRemovedEvent>().listen((e) => _onEntryRemoved(e.entries)));
-      _subscriptions.add(sourceEvents.on<EntryMovedEvent>().listen((e) {
-        switch (e.type) {
-          case MoveType.copy:
-          case MoveType.export:
-            // refreshing new items is already handled via `EntryAddedEvent`s
-            break;
-          case MoveType.move:
-          case MoveType.fromBin:
-            refresh();
-          case MoveType.toBin:
-            _onEntryRemoved(e.entries);
-        }
-      }));
+      _subscriptions.add(sourceEvents.on<EntryMovedEvent>().listen((e) => _onEntryMoved(e.type, e.entries)));
       _subscriptions.add(sourceEvents.on<EntryRefreshedEvent>().listen((e) => refresh()));
       _subscriptions.add(sourceEvents.on<FilterVisibilityChangedEvent>().listen((e) => refresh()));
       _subscriptions.add(sourceEvents.on<CatalogMetadataChangedEvent>().listen((e) => refresh()));
-      _subscriptions.add(sourceEvents.on<AddressMetadataChangedEvent>().listen((e) {
-        if (this.filters.any((filter) => filter is LocationFilter)) {
-          refresh();
-        }
-      }));
+      _subscriptions.add(sourceEvents.on<AddressMetadataChangedEvent>().listen((e) => _onAddressMetadataChanged()));
       favourites.addListener(_onFavouritesChanged);
     }
-    _subscriptions.add(settings.updateStream
-        .where((event) => [
-              SettingKeys.collectionBurstPatternsKey,
-              SettingKeys.collectionSortFactorKey,
-              SettingKeys.collectionGroupFactorKey,
-              SettingKeys.collectionSortReverseKey,
-            ].contains(event.key))
-        .listen((_) => _onSettingsChanged()));
+    // always process disposed entries
+    _subscriptions.add(sourceEvents.on<EntryDisposedEvent>().listen((e) => _onEntryDisposed(e.entries)));
+
+    _subscriptions.add(settings.updateStream.where(_isLayoutFactorEvent).listen((_) => _onLayoutFactorChanged()));
     refresh();
   }
 
@@ -105,7 +97,7 @@ class CollectionLens with ChangeNotifier {
       ..clear();
     favourites.removeListener(_onFavouritesChanged);
     filterChangeNotifier.dispose();
-    sortSectionChangeNotifier.dispose();
+    layoutChangeNotifier.dispose();
     _disposeSyntheticEntries();
     super.dispose();
   }
@@ -115,14 +107,13 @@ class CollectionLens with ChangeNotifier {
     Set<CollectionFilter>? filters,
     bool? listenToSource,
     List<AvesEntry>? fixedSelection,
-  }) =>
-      CollectionLens(
-        source: source ?? this.source,
-        filters: filters ?? this.filters,
-        id: id,
-        listenToSource: listenToSource ?? this.listenToSource,
-        fixedSelection: fixedSelection ?? this.fixedSelection,
-      );
+  }) => CollectionLens(
+    source: source ?? this.source,
+    filters: filters ?? this.filters,
+    id: id,
+    listenToSource: listenToSource ?? this.listenToSource,
+    fixedSelection: fixedSelection ?? this.fixedSelection,
+  );
 
   void _disposeSyntheticEntries() {
     _syntheticEntries.forEach((v) => v.dispose());
@@ -133,37 +124,43 @@ class CollectionLens with ChangeNotifier {
 
   int get entryCount => _filteredSortedEntries.length;
 
-  // sorted as displayed to the user, i.e. sorted then sectioned, not an absolute order on all entries
-  List<AvesEntry>? _sortedEntries;
+  int get selectableEntryCount => _filteredSortedEntries.map((entry) => entry.stackedEntries?.length ?? 1).sum;
 
   List<AvesEntry> get sortedEntries {
-    _sortedEntries ??= List.of(sections.entries.expand((kv) => kv.value));
-    return _sortedEntries!;
+    _sectionedEntries ??= List.of(sections.entries.expand((kv) => kv.value));
+    return _sectionedEntries!;
   }
 
   bool get showHeaders {
     bool showAlbumHeaders() => !filters.any((v) => v is StoredAlbumFilter && !v.reversed);
 
     switch (sortFactor) {
-      case EntrySortFactor.date:
+      case .date:
         switch (sectionFactor) {
-          case EntrySectionFactor.none:
+          case .none:
             return false;
-          case EntrySectionFactor.album:
+          case .album:
             return showAlbumHeaders();
-          case EntrySectionFactor.month:
+          case .month:
             return true;
-          case EntrySectionFactor.day:
+          case .day:
             return true;
+          case .name:
+          case .rating:
+            throw UnimplementedError();
         }
-      case EntrySortFactor.name:
-      case EntrySortFactor.path:
+      case .albumItemName:
+      case .path:
         return showAlbumHeaders();
-      case EntrySortFactor.rating:
+      case .rating:
         return !filters.any((f) => f is RatingFilter);
-      case EntrySortFactor.size:
-      case EntrySortFactor.duration:
+      case .size:
+      case .duration:
+      case .random:
         return false;
+      case .chipName:
+      case .count:
+        throw UnimplementedError();
     }
   }
 
@@ -185,14 +182,14 @@ class CollectionLens with ChangeNotifier {
   void setLiveQuery(String query) {
     filters.removeWhere((v) => v is QueryFilter && v.live);
     if (query.isNotEmpty) {
-      filters.add(QueryFilter(query, live: true));
+      filters.add(QueryFilter(query, calendar, live: true));
     }
     _onFilterChanged();
   }
 
   void _onFilterChanged() {
     refresh();
-    filterChangeNotifier.notifyListeners();
+    filterChangeNotifier.notify();
   }
 
   void _applyFilters() {
@@ -200,29 +197,59 @@ class CollectionLens with ChangeNotifier {
     _disposeSyntheticEntries();
     _filteredSortedEntries = List.of(filters.isEmpty ? entries : entries.where((entry) => filters.every((filter) => filter.test(entry))));
 
-    if (stackBursts) {
-      _stackBursts();
+    if (allowStacks) {
+      if (tileLayout == .calendar) {
+        _stackByDate();
+      } else {
+        _stackBursts();
+        _stackDevelopedRaws();
+      }
     }
-    if (stackDevelopedRaws) {
-      _stackDevelopedRaws();
-    }
+  }
+
+  void _stackByDate() {
+    final calOps = calendar.ops;
+    final byDate = groupBy<AvesEntry, DateTime?>(_filteredSortedEntries, (entry) {
+      final date = entry.bestDate;
+      return date != null ? calOps.dateOnly(date) : null;
+    }).whereNotNullKey();
+
+    // it is more efficient to rebuild the whole list of items,
+    // rather than removing and replacing items from it,
+    // because we process the whole collection
+    _filteredSortedEntries.clear();
+
+    byDate.forEach((date, stackedEntries) {
+      // follow collection sort order to use the oldest or newest item as the main one
+      stackedEntries.sort(AvesEntrySort.compareByDate);
+      if (sortReverse) {
+        stackedEntries = stackedEntries.reversed.toList();
+      }
+
+      final mainEntry = stackedEntries.first;
+      if (stackedEntries.length > 1) {
+        final stackEntry = mainEntry.copyWith(stackedEntries: stackedEntries);
+        _syntheticEntries.add(stackEntry);
+        _filteredSortedEntries.add(stackEntry);
+      } else {
+        _filteredSortedEntries.add(mainEntry);
+      }
+    });
   }
 
   void _stackBursts() {
     final byBurstKey = groupBy<AvesEntry, String?>(_filteredSortedEntries, (entry) => entry.getBurstKey(burstPatterns)).whereNotNullKey();
-    byBurstKey.forEach((burstKey, entries) {
-      if (entries.length > 1) {
-        entries.sort(AvesEntrySort.compareByName);
-        final mainEntry = entries.first;
-        final stackEntry = mainEntry.copyWith(stackedEntries: entries);
+    byBurstKey.forEach((burstKey, stackedEntries) {
+      if (stackedEntries.length > 1) {
+        stackedEntries.sort(AvesEntrySort.compareByName);
+        final mainEntry = stackedEntries.first;
+        final subEntries = stackedEntries.skip(1).toList();
+
+        final stackEntry = mainEntry.copyWith(stackedEntries: stackedEntries);
         _syntheticEntries.add(stackEntry);
 
-        entries.skip(1).forEach((subEntry) {
-          _filteredSortedEntries.remove(subEntry);
-        });
-        final index = _filteredSortedEntries.indexOf(mainEntry);
-        _filteredSortedEntries.removeAt(index);
-        _filteredSortedEntries.insert(index, stackEntry);
+        subEntries.forEach(_filteredSortedEntries.remove);
+        _filteredSortedEntries.replace(mainEntry, stackEntry);
       }
     });
   }
@@ -231,22 +258,22 @@ class CollectionLens with ChangeNotifier {
     final allRawEntries = _filteredSortedEntries.where((entry) => entry.isRaw).toSet();
     if (allRawEntries.isNotEmpty) {
       final allDevelopedEntries = _filteredSortedEntries.where((entry) => MimeTypes.developedRawImages.contains(entry.mimeType)).toSet();
-      final rawEntriesByDir = groupBy<AvesEntry, String?>(allRawEntries, (entry) => entry.directory);
+      final rawEntriesByDir = groupBy<AvesEntry, String?>(allRawEntries, (entry) => entry.directory).whereNotNullKey();
       rawEntriesByDir.forEach((dir, dirRawEntries) {
-        if (dir != null) {
-          final dirDevelopedEntries = allDevelopedEntries.where((entry) => entry.directory == dir).toSet();
-          for (final rawEntry in dirRawEntries) {
-            final rawFilename = rawEntry.filenameWithoutExtension;
-            final developedEntry = dirDevelopedEntries.firstWhereOrNull((entry) => entry.filenameWithoutExtension == rawFilename);
-            if (developedEntry != null) {
-              final stackEntry = rawEntry.copyWith(stackedEntries: [rawEntry, developedEntry]);
-              _syntheticEntries.add(stackEntry);
+        final dirDevelopedEntries = allDevelopedEntries.where((entry) => entry.directory == dir).toSet();
+        for (final rawEntry in dirRawEntries) {
+          final rawFileName = rawEntry.fileNameWithoutExtension;
+          final developedEntry = dirDevelopedEntries.firstWhereOrNull((entry) => entry.fileNameWithoutExtension == rawFileName);
+          if (developedEntry != null) {
+            final mainEntry = developedEntry;
+            final subEntry = rawEntry;
 
-              _filteredSortedEntries.remove(developedEntry);
-              final index = _filteredSortedEntries.indexOf(rawEntry);
-              _filteredSortedEntries.removeAt(index);
-              _filteredSortedEntries.insert(0, stackEntry);
-            }
+            final stackedEntries = [mainEntry, subEntry];
+            final stackEntry = mainEntry.copyWith(stackedEntries: stackedEntries);
+            _syntheticEntries.add(stackEntry);
+
+            _filteredSortedEntries.remove(subEntry);
+            _filteredSortedEntries.replace(mainEntry, stackEntry);
           }
         }
       });
@@ -257,18 +284,25 @@ class CollectionLens with ChangeNotifier {
     if (fixedSort) return;
 
     switch (sortFactor) {
-      case EntrySortFactor.date:
+      case .date:
         _filteredSortedEntries.sort(AvesEntrySort.compareByDate);
-      case EntrySortFactor.name:
+      case .albumItemName:
         _filteredSortedEntries.sort(AvesEntrySort.compareByName);
-      case EntrySortFactor.rating:
+      case .rating:
         _filteredSortedEntries.sort(AvesEntrySort.compareByRating);
-      case EntrySortFactor.size:
+      case .size:
         _filteredSortedEntries.sort(AvesEntrySort.compareBySize);
-      case EntrySortFactor.duration:
+      case .duration:
         _filteredSortedEntries.sort(AvesEntrySort.compareByDuration);
-      case EntrySortFactor.path:
+      case .path:
         _filteredSortedEntries.sort(AvesEntrySort.compareByPath);
+      case .random:
+        // sort before shuffle, so that the random order is repeatable for a specific set of items
+        _filteredSortedEntries.sort(AvesEntrySort.compareByDate);
+        _filteredSortedEntries.shuffle(Random(sortRandomSeed));
+      case .chipName:
+      case .count:
+        throw UnimplementedError();
     }
     if (sortReverse) {
       _filteredSortedEntries = _filteredSortedEntries.reversed.toList();
@@ -282,38 +316,57 @@ class CollectionLens with ChangeNotifier {
       ]);
     } else {
       switch (sortFactor) {
-        case EntrySortFactor.date:
+        case .date:
           switch (sectionFactor) {
-            case EntrySectionFactor.album:
+            case .album:
               sections = groupBy<AvesEntry, EntryAlbumSectionKey>(_filteredSortedEntries, (entry) => EntryAlbumSectionKey(entry.directory));
-            case EntrySectionFactor.month:
-              sections = groupBy<AvesEntry, EntryDateSectionKey>(_filteredSortedEntries, (entry) => EntryDateSectionKey(entry.monthTaken));
-            case EntrySectionFactor.day:
-              sections = groupBy<AvesEntry, EntryDateSectionKey>(_filteredSortedEntries, (entry) => EntryDateSectionKey(entry.dayTaken));
-            case EntrySectionFactor.none:
+            case .month:
+              final calOps = calendar.ops;
+              sections = groupBy<AvesEntry, EntryDateSectionKey>(_filteredSortedEntries, (entry) {
+                final d = entry.bestDate;
+                if (d == null) return EntryDateSectionKey.unknown;
+                final (year, month) = calOps.getYearMonth(d);
+                return EntryDateSectionKey(year: year, month: month);
+              });
+            case .day:
+              final calOps = calendar.ops;
+              sections = groupBy<AvesEntry, EntryDateSectionKey>(_filteredSortedEntries, (entry) {
+                final d = entry.bestDate;
+                if (d == null) return EntryDateSectionKey.unknown;
+                final (year, month, day) = calOps.getYearMonthDay(d);
+                return EntryDateSectionKey(year: year, month: month, day: day);
+              });
+            case .none:
               sections = Map.fromEntries([
                 MapEntry(const SectionKey(), _filteredSortedEntries),
               ]);
+            case .name:
+            case .rating:
+              throw UnimplementedError();
           }
-        case EntrySortFactor.name:
+        case .albumItemName:
           final byAlbum = groupBy<AvesEntry, EntryAlbumSectionKey>(_filteredSortedEntries, (entry) => EntryAlbumSectionKey(entry.directory));
           final int Function(EntryAlbumSectionKey, EntryAlbumSectionKey) compare = sortReverse ? (a, b) => source.compareAlbumsByName(b.directory, a.directory) : (a, b) => source.compareAlbumsByName(a.directory, b.directory);
           sections = SplayTreeMap<EntryAlbumSectionKey, List<AvesEntry>>.of(byAlbum, compare);
-        case EntrySortFactor.rating:
+        case .rating:
           sections = groupBy<AvesEntry, EntryRatingSectionKey>(_filteredSortedEntries, (entry) => EntryRatingSectionKey(entry.rating));
-        case EntrySortFactor.size:
-        case EntrySortFactor.duration:
+        case .size:
+        case .duration:
+        case .random:
           sections = Map.fromEntries([
             MapEntry(const SectionKey(), _filteredSortedEntries),
           ]);
-        case EntrySortFactor.path:
+        case .path:
           final byAlbum = groupBy<AvesEntry, EntryAlbumSectionKey>(_filteredSortedEntries, (entry) => EntryAlbumSectionKey(entry.directory));
           final int Function(EntryAlbumSectionKey, EntryAlbumSectionKey) compare = sortReverse ? (a, b) => source.compareAlbumsByPath(b.directory, a.directory) : (a, b) => source.compareAlbumsByPath(a.directory, b.directory);
           sections = SplayTreeMap<EntryAlbumSectionKey, List<AvesEntry>>.of(byAlbum, compare);
+        case .chipName:
+        case .count:
+          throw UnimplementedError();
       }
     }
     sections = Map.unmodifiable(sections);
-    _sortedEntries = null;
+    _sectionedEntries = null;
     notifyListeners();
   }
 
@@ -331,40 +384,78 @@ class CollectionLens with ChangeNotifier {
     }
   }
 
-  void _onSettingsChanged() {
-    final newBurstPatterns = settings.collectionBurstPatterns;
-    final newSortFactor = settings.collectionSortFactor;
-    final newSectionFactor = settings.collectionSectionFactor;
-    final newSortReverse = settings.collectionSortReverse;
+  void _onAddressMetadataChanged() {
+    if (filters.any((filter) => filter is LocationFilter)) {
+      refresh();
+    }
+  }
 
-    final needFilter = burstPatterns != newBurstPatterns;
-    final needSort = needFilter || sortFactor != newSortFactor || sortReverse != newSortReverse;
-    final needSection = needSort || sectionFactor != newSectionFactor;
+  bool _isLayoutFactorEvent(SettingsChangedEvent event) {
+    return [
+      SettingKeys.collectionBurstPatternsKey,
+      SettingKeys.tileLayoutPrefixKey + CollectionPage.routeName,
+      SettingKeys.collectionSortFactorKey,
+      SettingKeys.collectionSortReverseKey,
+      SettingKeys.collectionSortRandomSeedKey,
+      SettingKeys.collectionSectionFactorKey,
+      SettingKeys.calendarKey,
+    ].contains(event.key);
+  }
+
+  void _updateLayoutFactors() {
+    burstPatterns = settings.collectionBurstPatterns;
+    final _filters = visibleFilters;
+    tileLayout = settings.getEffectiveCollectionTileLayout(_filters);
+    sortFactor = settings.getEffectiveCollectionSortFactor(_filters);
+    sortReverse = settings.getEffectiveCollectionSortReverse(_filters);
+    sortRandomSeed = settings.collectionSortRandomSeed;
+    sectionFactor = settings.getEffectiveCollectionSectionFactor(_filters);
+    calendar = settings.calendar;
+  }
+
+  void _onLayoutFactorChanged() {
+    final oldBurstPatterns = burstPatterns;
+    final oldTileLayout = tileLayout;
+    final oldSortFactor = sortFactor;
+    final oldSortReverse = sortReverse;
+    final oldSortRandomSeed = sortRandomSeed;
+    final oldSectionFactor = sectionFactor;
+    final oldCalendar = calendar;
+
+    _updateLayoutFactors();
+
+    final sortFactorChanged = oldSortFactor != sortFactor;
+    final sortOrderChanged = switch (sortFactor) {
+      .random => oldSortRandomSeed != sortRandomSeed,
+      _ => oldSortReverse != sortReverse,
+    };
+    final sectionFactorChanged = oldSectionFactor != sectionFactor;
+
+    final isCalendarLayout = tileLayout == .calendar;
+    final isCalendarLayoutChanged = (oldTileLayout == .calendar) != (isCalendarLayout);
+    final dateStackChanged = isCalendarLayoutChanged || (isCalendarLayout && sortOrderChanged);
+    final burstStackChanged = !const DeepCollectionEquality.unordered().equals(oldBurstPatterns, burstPatterns);
+
+    final needFilter = burstStackChanged || dateStackChanged;
+    final needSort = needFilter || sortFactorChanged || sortOrderChanged;
+    final needSection = needSort || sectionFactorChanged || oldCalendar != calendar;
 
     if (needFilter) {
-      burstPatterns = newBurstPatterns;
       _applyFilters();
     }
     if (needSort) {
-      sortFactor = newSortFactor;
-      sortReverse = newSortReverse;
       _applySort();
     }
     if (needSection) {
-      sectionFactor = newSectionFactor;
       _applySection();
     }
 
     if (needFilter) {
-      filterChangeNotifier.notifyListeners();
+      filterChangeNotifier.notify();
     }
     if (needSort || needSection) {
-      sortSectionChangeNotifier.notifyListeners();
+      layoutChangeNotifier.notify();
     }
-  }
-
-  void _onEntryAdded(Set<AvesEntry>? entries) {
-    refresh();
   }
 
   void _onEntryRemoved(Set<AvesEntry> entries) {
@@ -376,7 +467,7 @@ class CollectionLens with ChangeNotifier {
         obsoleteStacks.add(stackEntry);
         fixedSelection?.replace(stackEntry, entry);
         _filteredSortedEntries.replace(stackEntry, entry);
-        _sortedEntries?.replace(stackEntry, entry);
+        _sectionedEntries?.replace(stackEntry, entry);
         sections.forEach((key, sectionEntries) => sectionEntries.replace(stackEntry, entry));
       }
 
@@ -421,10 +512,55 @@ class CollectionLens with ChangeNotifier {
     // as section order change would surprise the user while browsing
     fixedSelection?.removeWhere(entries.contains);
     _filteredSortedEntries.removeWhere(entries.contains);
-    _sortedEntries?.removeWhere(entries.contains);
+    _sectionedEntries?.removeWhere(entries.contains);
     sections.forEach((key, sectionEntries) => sectionEntries.removeWhere(entries.contains));
     sections = Map.unmodifiable(Map.fromEntries(sections.entries.where((kv) => kv.value.isNotEmpty)));
     notifyListeners();
+  }
+
+  void _onEntryMoved(MoveType type, Set<AvesEntry> entries) {
+    switch (type) {
+      case .copy:
+      case .export:
+        // refreshing new items is already handled via `EntryAddedEvent`s
+        break;
+      case .move:
+      case .fromBin:
+        refresh();
+      case .toBin:
+        _onEntryRemoved(entries);
+    }
+  }
+
+  void _onEntryDisposed(Set<AvesEntry> obsoleteEntries) {
+    _resourceEntries(obsoleteEntries, fixedSelection);
+    refresh();
+  }
+
+  // replace obsolete entries in the `candidates` list by sourced ones
+  void _resourceEntries(Set<AvesEntry> obsoleteEntries, List<AvesEntry>? candidates) {
+    if (candidates == null) return;
+
+    final unsourcedIndices = <int>[];
+
+    // replace obsolete entries by sourced ones
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      if (obsoleteEntries.contains(candidate)) {
+        final replacement = source.getEntryById(candidate.id);
+        if (replacement != null) {
+          candidates[i] = replacement;
+        } else {
+          // larger index first
+          unsourcedIndices.insert(0, i);
+        }
+      }
+    }
+
+    // remove unsourced entries
+    for (final index in unsourcedIndices) {
+      candidates.removeAt(index);
+    }
   }
 
   @override

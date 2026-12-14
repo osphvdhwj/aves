@@ -6,7 +6,7 @@ enum AvesThemeBrightness { system, light, dark, black }
 
 enum AvesThemeColorMode { monochrome, polychrome }
 
-enum ConfirmationDialog { createVault, deleteForever, moveToBin, moveUndatedItems }
+enum ConfirmationDialog { createVault, deleteForever, moveToBin }
 
 enum CoordinateFormat { dms, ddm, decimal }
 
@@ -36,9 +36,13 @@ enum VideoAutoPlayMode { disabled, playMuted, playWithSound }
 
 enum VideoBackgroundMode { disabled, pip }
 
+enum VideoHardwareAcceleration { disabled, enabled, forced }
+
 enum VideoLoopMode { never, shortOnly, always }
 
 enum VideoResumptionMode { never, ask, always }
+
+enum VideoThumbnailMethod { embedded, preview, first }
 
 enum ViewerTransition { slide, parallax, fade, zoomIn, none, random }
 
@@ -68,4 +72,20 @@ enum WidgetOutline {
   systemDynamic,
 }
 
-enum WidgetShape { rrect, circle, heart, concaveSquare, wavyCircle16, tearRectLeft, tearRectRight, bumpyRows, bumpyColumns }
+// ideas for more shapes:
+// - Material 3: https://m3.material.io/styles/shape/overview-principles
+//   https://developer.android.com/images/reference/androidx/compose/material3/shapes.png
+//   cf `material_ui` package `MaterialShapes`
+enum WidgetShape {
+  rrect,
+  circle,
+  heart,
+  m3sunny,
+  concaveSquare, // aka M3 `4-sided cookie`
+  m3cookie9,
+  wavyCircle16,
+  tearRectLeft,
+  tearRectRight,
+  bumpyRows,
+  bumpyColumns,
+}

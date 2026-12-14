@@ -3,7 +3,7 @@ import 'package:aves/theme/icons.dart';
 import 'package:aves/utils/debouncer.dart';
 import 'package:aves/widgets/common/basic/font_size_icon_theme.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class QueryBar extends StatefulWidget {
   final ValueNotifier<String> queryNotifier;
@@ -13,7 +13,7 @@ class QueryBar extends StatefulWidget {
   final String? hintText;
   final bool editable;
 
-  const QueryBar({
+  const new({
     super.key,
     required this.queryNotifier,
     this.focusNode,
@@ -64,7 +64,7 @@ class _QueryBarState extends State<QueryBar> {
       style: Theme.of(context).textTheme.bodyMedium!,
       child: FontSizeIconTheme(
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: .center,
           children: [
             Expanded(
               child: TextField(
@@ -75,7 +75,7 @@ class _QueryBarState extends State<QueryBar> {
                     padding: widget.leadingPadding ?? const EdgeInsetsDirectional.only(start: 16),
                     // set theme at this level because `InputDecoration` defines its own `IconTheme` with a fixed size
                     child: FontSizeIconTheme(
-                      child: Icon(widget.icon ?? AIcons.filter),
+                      child: Icon(widget.icon ?? AIcons.titleFilter),
                     ),
                   ),
                   hintText: widget.hintText ?? MaterialLocalizations.of(context).searchFieldLabel,

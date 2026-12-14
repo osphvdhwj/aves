@@ -3,8 +3,7 @@ package deckers.thibault.aves.channel.calls
 import android.app.WallpaperManager
 import android.app.WallpaperManager.FLAG_LOCK
 import android.app.WallpaperManager.FLAG_SYSTEM
-import android.content.ContextWrapper
-import android.os.Build
+import android.content.Context
 import deckers.thibault.aves.channel.calls.Coresult.Companion.safe
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -14,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class WallpaperHandler(private val contextWrapper: ContextWrapper) : MethodCallHandler {
+class WallpaperHandler(private val context: Context) : MethodCallHandler {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -33,21 +32,20 @@ class WallpaperHandler(private val contextWrapper: ContextWrapper) : MethodCallH
             return
         }
 
-        val manager = WallpaperManager.getInstance(contextWrapper)
-        val supported = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || manager.isWallpaperSupported
-        val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.N || manager.isSetWallpaperAllowed
-        if (!supported || !allowed) {
-            result.error("setWallpaper-unsupported", "failed because setting wallpaper is not allowed", null)
+        val manager = WallpaperManager.getInstance(context)
+        if (!manager.isWallpaperSupported) {
+            result.error("setWallpaper-notsupported", "failed because setting wallpaper is not supported", null)
+            return
+        }
+
+        if (!manager.isSetWallpaperAllowed) {
+            result.error("setWallpaper-notallowed", "failed because setting wallpaper is not allowed", null)
             return
         }
 
         bytes.inputStream().use { input ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                val flags = (if (home) FLAG_SYSTEM else 0) or (if (lock) FLAG_LOCK else 0)
-                manager.setStream(input, null, true, flags)
-            } else {
-                manager.setStream(input)
-            }
+            val flags = (if (home) FLAG_SYSTEM else 0) or (if (lock) FLAG_LOCK else 0)
+            manager.setStream(input, null, true, flags)
         }
         result.success(true)
     }

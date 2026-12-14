@@ -3,33 +3,30 @@ import 'package:aves/model/filters/container/dynamic_album.dart';
 import 'package:aves/model/filters/container/group_base.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/filters.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/theme/format.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/theme/text.dart';
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves/utils/file_utils.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/fx/borders.dart';
 import 'package:aves/widgets/filter_grids/common/list_details_theme.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class FilterListDetails<T extends CollectionFilter> extends StatelessWidget {
-  final FilterGridItem<T> gridItem;
-  final bool pinned, locked;
-
+class const FilterListDetails<T extends CollectionFilter>({
+  super.key,
+  required final FilterGridItem<T> gridItem,
+  required final bool pinned,
+  required final bool locked,
+}) extends StatelessWidget {
   T get filter => gridItem.filter;
 
   AvesEntry? get entry => gridItem.entry;
-
-  const FilterListDetails({
-    super.key,
-    required this.gridItem,
-    required this.pinned,
-    required this.locked,
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -45,15 +42,15 @@ class FilterListDetails<T extends CollectionFilter> extends StatelessWidget {
       ),
       margin: FilterListDetailsTheme.contentMargin,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: .min,
+        crossAxisAlignment: .start,
         children: [
           Text.rich(
             TextSpan(
               children: [
                 if (hasTitleLeading)
                   WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
+                    alignment: .middle,
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(end: FilterListDetailsTheme.titleIconPadding),
                       child: IconTheme(
@@ -69,7 +66,7 @@ class FilterListDetails<T extends CollectionFilter> extends StatelessWidget {
               ],
             ),
             softWrap: false,
-            overflow: detailsTheme.titleMaxLines == 1 ? TextOverflow.fade : TextOverflow.ellipsis,
+            overflow: detailsTheme.titleMaxLines == 1 ? .fade : .ellipsis,
             maxLines: detailsTheme.titleMaxLines,
             // `textScaler` is applied to font size and icon size at the theme level,
             // otherwise the leading icon will be low-res scaled up/down
@@ -88,7 +85,7 @@ class FilterListDetails<T extends CollectionFilter> extends StatelessWidget {
   Widget _buildDateRow(BuildContext context, FilterListDetailsThemeData detailsTheme, bool hasTitleLeading) {
     final use24hour = MediaQuery.alwaysUse24HourFormatOf(context);
     final date = entry?.bestDate;
-    final dateText = date != null ? formatDateTime(date, context.locale, use24hour) : AText.valueNotAvailable;
+    final dateText = date != null ? formatDateTime(date, settings.avesLocale, use24hour) : AText.valueNotAvailable;
 
     Widget leading = const Icon(AIcons.date);
     if (hasTitleLeading) {
@@ -104,11 +101,9 @@ class FilterListDetails<T extends CollectionFilter> extends StatelessWidget {
           leading,
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
+            child: FadingLine(
               dateText,
               style: detailsTheme.captionStyle,
-              softWrap: false,
-              overflow: TextOverflow.fade,
             ),
           ),
         ],
@@ -131,12 +126,14 @@ class FilterListDetails<T extends CollectionFilter> extends StatelessWidget {
     if (leadingIcons.isNotEmpty) {
       leading = Row(
         children: leadingIcons
-            .mapIndexed((i, child) => i > 0
-                ? Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 8),
-                    child: child,
-                  )
-                : child)
+            .mapIndexed(
+              (i, child) => i > 0
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 8),
+                      child: child,
+                    )
+                  : child,
+            )
             .toList(),
       );
     }
@@ -154,11 +151,9 @@ class FilterListDetails<T extends CollectionFilter> extends StatelessWidget {
         children: [
           leading,
           const SizedBox(width: 8),
-          Text(
-            '${context.l10n.itemCount(source.count(filter))} • ${formatFileSize(context.locale, source.size(filter))}',
+          FadingLine(
+            '${context.l10n.itemCount(source.count(filter))}${AText.separator}${formatFileSize(settings.avesLocale, source.size(filter))}',
             style: detailsTheme.captionStyle,
-            softWrap: false,
-            overflow: TextOverflow.fade,
           ),
         ],
       ),

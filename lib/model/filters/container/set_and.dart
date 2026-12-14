@@ -21,7 +21,7 @@ class SetAndFilter extends CollectionFilter with ContainerFilter {
 
   CollectionFilter? get _first => _filters.firstOrNull;
 
-  SetAndFilter(Set<CollectionFilter> filters, {super.reversed = false}) {
+  new(Set<CollectionFilter> filters, {super.reversed = false}) {
     _filters = filters.toList().sorted();
     _test = (entry) => _filters.every((v) => v.test(entry));
     switch (_first) {
@@ -36,20 +36,20 @@ class SetAndFilter extends CollectionFilter with ContainerFilter {
     }
   }
 
-  static SetAndFilter? fromMap(Map<String, dynamic> json) {
-    final filters = (json['filters'] as List).cast<String>().map(CollectionFilter.fromJson).nonNulls.toSet();
+  static SetAndFilter? fromMap(Map<String, Object?> json) {
+    final filters = (json['filters'] as List).map(CollectionFilter.fromJson).nonNulls.toSet();
     return SetAndFilter(
       filters,
-      reversed: json['reversed'] ?? false,
+      reversed: json['reversed'] as bool? ?? false,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'filters': _filters.map((v) => v.toJson()).toList(),
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'filters': _filters.map((v) => v.toJsonMap()).toList(),
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
   EntryPredicate get positiveTest => _test;

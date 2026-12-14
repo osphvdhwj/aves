@@ -2,43 +2,56 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:aves/convert/convert.dart';
+import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/model/device.dart';
 import 'package:aves/model/entry/entry.dart';
-import 'package:aves/model/entry/extensions/catalog.dart';
 import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/model/metadata/date_modifier.dart';
-import 'package:aves/ref/locales.dart';
+import 'package:aves/ref/c2pa.dart';
 import 'package:aves/ref/metadata/exif.dart';
 import 'package:aves/ref/metadata/iptc.dart';
 import 'package:aves/ref/metadata/xmp.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves/services/media/enums.dart';
 import 'package:aves/services/metadata/xmp.dart';
 import 'package:aves/utils/time_utils.dart';
 import 'package:aves/utils/xmp_utils.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:xml/xml.dart';
 
 extension ExtraAvesEntryMetadataEdition on AvesEntry {
-  static final _iso6709LatitudeFormatter = NumberFormat('00.0000', asciiLocale);
-  static final _iso6709LongitudeFormatter = NumberFormat('000.0000', asciiLocale);
+  static final _iso6709LatitudeFormatter = AvesLocale.ascii.numberFormat('00.0000');
+  static final _iso6709LongitudeFormatter = AvesLocale.ascii.numberFormat('000.0000');
+
+  Future<List<String>> _toEntryC2paActions(List<String> actions) async {
+    if (!device.supportC2pa) return [];
+
+    if (c2paValidity == C2paValidity.unknown) return [];
+
+    // check connectivity for TSA calls
+    if (!await availability.isConnected) return [];
+
+    return actions;
+  }
 
   Future<Set<EntryDataType>> editDate(DateModifier userModifier) async {
+    final c2paActions = await _toEntryC2paActions([C2paActions.editedMetadata, AvesC2paActions.date]);
     final dataTypes = <EntryDataType>{};
 
     final appliedModifier = await _applyDateModifierToEntry(userModifier);
     if (appliedModifier == null) {
-      if (isValid && userModifier.action != DateEditAction.copyField) {
-        await reportService.recordError('failed to get date for modifier=$userModifier, entry=$this');
+      if (isValid && userModifier.action != .copyField) {
+        // do not report
+        debugPrint('$runtimeType failed to get date for modifier=$userModifier, entry=$this');
       }
       return {};
     }
 
     if (isExifEditionSupported && appliedModifier.fields.any((v) => v.type == MetadataType.exif)) {
-      final newFields = await metadataEditService.editExifDate(this, appliedModifier);
+      final newFields = await metadataEditService.editExifDate(this, c2paActions, appliedModifier);
       if (newFields.isNotEmpty) {
         dataTypes.addAll({
           EntryDataType.basic,
@@ -51,13 +64,13 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
       final metadata = {
         MetadataType.xmp: await _editXmp((descriptions) {
           switch (appliedModifier.action) {
-            case DateEditAction.setCustom:
-            case DateEditAction.copyField:
-            case DateEditAction.copyItem:
-            case DateEditAction.extractFromTitle:
+            case .setCustom:
+            case .copyField:
+            case .copyItem:
+            case .extractFromFileName:
               editCreateDateXmp(descriptions, appliedModifier.setDateTime);
-            case DateEditAction.shift:
-              final xmpDate = XMP.getString(descriptions, XmpAttributes.xmpCreateDate, namespace: XmpNamespaces.xmp);
+            case .shift:
+              final xmpDate = XMP.getString(descriptions, XmpAttributes.xmpCreateDate, namespaceUri: XmpNamespaces.xmp);
               if (xmpDate != null) {
                 final date = DateTime.tryParse(xmpDate);
                 if (date != null) {
@@ -65,16 +78,16 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
                   final shiftedDate = date.add(Duration(seconds: appliedModifier.shiftSeconds!));
                   editCreateDateXmp(descriptions, shiftedDate);
                 } else {
-                  reportService.recordError('failed to parse XMP date=$xmpDate');
+                  reportService.recordError('Failed to parse XMP date=$xmpDate');
                 }
               }
-            case DateEditAction.remove:
+            case .remove:
               editCreateDateXmp(descriptions, null);
           }
           return true;
         }),
       };
-      final newFields = await metadataEditService.editMetadata(this, metadata);
+      final newFields = await metadataEditService.editMetadata(this, c2paActions, metadata);
       if (newFields.isNotEmpty) {
         dataTypes.addAll({
           EntryDataType.basic,
@@ -89,10 +102,9 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
   static const removalLocation = LatLng(0, 0);
 
   Future<Set<EntryDataType>> editLocation(LatLng? latLng) async {
+    final c2paActions = await _toEntryC2paActions([C2paActions.editedMetadata, AvesC2paActions.location]);
     final dataTypes = <EntryDataType>{};
     final metadata = <MetadataType, dynamic>{};
-
-    final missingDate = await _missingDateCheckAndExifEdit(dataTypes);
 
     if (isExifEditionSupported) {
       // clear every GPS field
@@ -102,20 +114,13 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
         final latitude = latLng.latitude;
         final longitude = latLng.longitude;
         exifFields.addAll({
-          MetadataField.exifGpsLatitude: latitude.abs(),
-          MetadataField.exifGpsLatitudeRef: latitude >= 0 ? Exif.latitudeNorth : Exif.latitudeSouth,
-          MetadataField.exifGpsLongitude: longitude.abs(),
-          MetadataField.exifGpsLongitudeRef: longitude >= 0 ? Exif.longitudeEast : Exif.longitudeWest,
+          .exifGpsLatitude: latitude.abs(),
+          .exifGpsLatitudeRef: latitude >= 0 ? Exif.latitudeNorth : Exif.latitudeSouth,
+          .exifGpsLongitude: longitude.abs(),
+          .exifGpsLongitudeRef: longitude >= 0 ? Exif.longitudeEast : Exif.longitudeWest,
         });
       }
       metadata[MetadataType.exif] = Map<String, dynamic>.fromEntries(exifFields.entries.map((kv) => MapEntry(kv.key.toPlatform!, kv.value)));
-
-      if (isXmpEditionSupported && missingDate != null) {
-        metadata[MetadataType.xmp] = await _editXmp((descriptions) {
-          editCreateDateXmp(descriptions, missingDate);
-          return true;
-        });
-      }
     }
 
     if (mimeType == MimeTypes.mp4) {
@@ -129,20 +134,12 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
         final isoLon = '${longitude >= 0 ? '+' : '-'}${_iso6709LongitudeFormatter.format(longitude.abs())}';
         iso6709String = '$isoLat$isoLon/';
       }
-      mp4Fields[MetadataField.mp4GpsCoordinates] = iso6709String;
-
-      if (missingDate != null) {
-        final xmpParts = await _editXmp((descriptions) {
-          editCreateDateXmp(descriptions, missingDate);
-          return true;
-        });
-        mp4Fields[MetadataField.mp4Xmp] = xmpParts[xmpCoreKey];
-      }
+      mp4Fields[.mp4GpsCoordinates] = iso6709String;
 
       metadata[MetadataType.mp4] = Map<String, String?>.fromEntries(mp4Fields.entries.map((kv) => MapEntry(kv.key.toPlatform!, kv.value)));
     }
 
-    final newFields = await metadataEditService.editMetadata(this, metadata);
+    final newFields = await metadataEditService.editMetadata(this, c2paActions, metadata);
     if (newFields.isNotEmpty) {
       dataTypes.addAll({
         EntryDataType.catalog,
@@ -152,10 +149,8 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
     return dataTypes;
   }
 
-  Future<Set<EntryDataType>> _changeExifOrientation(Future<Map<String, dynamic>> Function() apply) async {
+  Future<Set<EntryDataType>> _editOrientation(Future<Map<String, dynamic>> Function() apply) async {
     final dataTypes = <EntryDataType>{};
-
-    await _missingDateCheckAndExifEdit(dataTypes);
 
     final newFields = await apply();
     // applying fields is only useful for a smoother visual change,
@@ -171,51 +166,16 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
     return dataTypes;
   }
 
-  Future<Set<EntryDataType>> _rotateMp4(int rotationDegrees) async {
-    final dataTypes = <EntryDataType>{};
-
-    final missingDate = await _missingDateCheckAndExifEdit(dataTypes);
-
-    final mp4Fields = <MetadataField, String?>{
-      MetadataField.mp4RotationDegrees: rotationDegrees.toString(),
-    };
-
-    if (missingDate != null) {
-      final xmpParts = await _editXmp((descriptions) {
-        editCreateDateXmp(descriptions, missingDate);
-        return true;
-      });
-      mp4Fields[MetadataField.mp4Xmp] = xmpParts[xmpCoreKey];
-    }
-
-    final metadata = <MetadataType, dynamic>{
-      MetadataType.mp4: Map<String, String?>.fromEntries(mp4Fields.entries.map((kv) => MapEntry(kv.key.toPlatform!, kv.value))),
-    };
-
-    final newFields = await metadataEditService.editMetadata(this, metadata);
-    // applying fields is only useful for a smoother visual change,
-    // as proper refreshing and persistence happens at the caller level
-    await applyNewFields(newFields, persist: false);
-    if (newFields.isNotEmpty) {
-      dataTypes.addAll({
-        EntryDataType.basic,
-        EntryDataType.aspectRatio,
-        EntryDataType.catalog,
-      });
-    }
+  Future<Set<EntryDataType>> rotate({required bool clockwise}) async {
+    final c2paActions = await _toEntryC2paActions([C2paActions.editedMetadata, AvesC2paActions.orientation]);
+    final dataTypes = await _editOrientation(() => metadataEditService.rotate(this, c2paActions, clockwise: clockwise));
     return dataTypes;
   }
 
-  Future<Set<EntryDataType>> rotate({required bool clockwise}) {
-    if (mimeType == MimeTypes.mp4) {
-      return _rotateMp4((rotationDegrees + (clockwise ? 90 : -90) + 360) % 360);
-    } else {
-      return _changeExifOrientation(() => metadataEditService.rotate(this, clockwise: clockwise));
-    }
-  }
-
-  Future<Set<EntryDataType>> flip() {
-    return _changeExifOrientation(() => metadataEditService.flip(this));
+  Future<Set<EntryDataType>> flip() async {
+    final c2paActions = await _toEntryC2paActions([C2paActions.editedMetadata, AvesC2paActions.orientation]);
+    final dataTypes = await _editOrientation(() => metadataEditService.flip(this, c2paActions));
+    return dataTypes;
   }
 
   // write title:
@@ -227,10 +187,9 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
   // - IPTC / caption-abstract, if IPTC exists
   // - XMP / dc:description
   Future<Set<EntryDataType>> editTitleDescription(Map<DescriptionField, String?> fields) async {
+    final c2paActions = await _toEntryC2paActions([C2paActions.editedMetadata, AvesC2paActions.description]);
     final dataTypes = <EntryDataType>{};
     final metadata = <MetadataType, dynamic>{};
-
-    final missingDate = await _missingDateCheckAndExifEdit(dataTypes);
 
     final editTitle = fields.keys.contains(DescriptionField.title);
     final editDescription = fields.keys.contains(DescriptionField.description);
@@ -250,10 +209,10 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
       final iptc = await metadataFetchService.getIptc(this);
       if (iptc != null) {
         if (editTitle) {
-          editIptcValues(iptc, IPTC.applicationRecord, IPTC.objectName, {if (title != null) title});
+          editIptcValues(iptc, IPTC.applicationRecord, IPTC.objectName, {?title});
         }
         if (editDescription) {
-          editIptcValues(iptc, IPTC.applicationRecord, IPTC.captionAbstractTag, {if (description != null) description});
+          editIptcValues(iptc, IPTC.applicationRecord, IPTC.captionAbstractTag, {?description});
         }
         metadata[MetadataType.iptc] = iptc;
       }
@@ -267,7 +226,7 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
             descriptions,
             XmpElements.dcTitle,
             title,
-            namespace: XmpNamespaces.dc,
+            namespaceUri: XmpNamespaces.dc,
             strat: XmpEditStrategy.always,
           );
         }
@@ -276,18 +235,15 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
             descriptions,
             XmpElements.dcDescription,
             description,
-            namespace: XmpNamespaces.dc,
+            namespaceUri: XmpNamespaces.dc,
             strat: XmpEditStrategy.always,
           );
-        }
-        if (modified && missingDate != null) {
-          editCreateDateXmp(descriptions, missingDate);
         }
         return modified;
       });
     }
 
-    final newFields = await metadataEditService.editMetadata(this, metadata);
+    final newFields = await metadataEditService.editMetadata(this, c2paActions, metadata);
     if (newFields.isNotEmpty) {
       dataTypes.addAll({
         EntryDataType.basic,
@@ -302,10 +258,9 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
   // - IPTC / keywords, if IPTC exists
   // - XMP / dc:subject
   Future<Set<EntryDataType>> editTags(Set<String> tags) async {
+    final c2paActions = await _toEntryC2paActions([C2paActions.editedMetadata, AvesC2paActions.tags]);
     final dataTypes = <EntryDataType>{};
     final metadata = <MetadataType, dynamic>{};
-
-    final missingDate = await _missingDateCheckAndExifEdit(dataTypes);
 
     if (isIptcEditionSupported) {
       final iptc = await metadataFetchService.getIptc(this);
@@ -317,15 +272,11 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
 
     if (isXmpEditionSupported) {
       metadata[MetadataType.xmp] = await _editXmp((descriptions) {
-        final modified = editTagsXmp(descriptions, tags);
-        if (modified && missingDate != null) {
-          editCreateDateXmp(descriptions, missingDate);
-        }
-        return modified;
+        return editTagsXmp(descriptions, tags);
       });
     }
 
-    final newFields = await metadataEditService.editMetadata(this, metadata);
+    final newFields = await metadataEditService.editMetadata(this, c2paActions, metadata);
     if (newFields.isNotEmpty) {
       dataTypes.add(EntryDataType.catalog);
     }
@@ -340,22 +291,17 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
   // - Exif / Rating
   // - Exif / RatingPercent
   Future<Set<EntryDataType>> editRating(int? rating) async {
+    final c2paActions = await _toEntryC2paActions([C2paActions.editedMetadata, AvesC2paActions.rating]);
     final dataTypes = <EntryDataType>{};
     final metadata = <MetadataType, dynamic>{};
 
-    final missingDate = await _missingDateCheckAndExifEdit(dataTypes);
-
     if (isXmpEditionSupported) {
       metadata[MetadataType.xmp] = await _editXmp((descriptions) {
-        final modified = editRatingXmp(descriptions, rating);
-        if (modified && missingDate != null) {
-          editCreateDateXmp(descriptions, missingDate);
-        }
-        return modified;
+        return editRatingXmp(descriptions, rating);
       });
     }
 
-    final newFields = await metadataEditService.editMetadata(this, metadata);
+    final newFields = await metadataEditService.editMetadata(this, c2paActions, metadata);
     if (newFields.isNotEmpty) {
       dataTypes.add(EntryDataType.catalog);
     }
@@ -368,24 +314,17 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
   // - XMP / GCamera:MicroVideo*
   // - XMP / GCamera:MotionPhoto*
   Future<Set<EntryDataType>> removeTrailerVideo() async {
+    final c2paActions = await _toEntryC2paActions([C2paActions.editedMetadata, AvesC2paActions.redaction]);
     final dataTypes = <EntryDataType>{};
     final metadata = <MetadataType, dynamic>{};
 
     if (!isXmpEditionSupported) return dataTypes;
 
-    final missingDate = await _missingDateCheckAndExifEdit(dataTypes);
+    final newFields = await metadataEditService.removeTrailerVideo(this, c2paActions);
 
-    final newFields = await metadataEditService.removeTrailerVideo(this);
+    metadata[MetadataType.xmp] = await _editXmp(removeContainerXmp);
 
-    metadata[MetadataType.xmp] = await _editXmp((descriptions) {
-      final modified = removeContainerXmp(descriptions);
-      if (modified && missingDate != null) {
-        editCreateDateXmp(descriptions, missingDate);
-      }
-      return modified;
-    });
-
-    newFields.addAll(await metadataEditService.editMetadata(this, metadata, autoCorrectTrailerOffset: false));
+    newFields.addAll(await metadataEditService.editMetadata(this, c2paActions, metadata, autoCorrectTrailerOffset: false));
     if (newFields.isNotEmpty) {
       dataTypes.add(EntryDataType.catalog);
     }
@@ -393,9 +332,14 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
   }
 
   Future<Set<EntryDataType>> removeMetadata(Set<MetadataType> types) async {
+    final c2paActions = <String>[];
+    if (!types.contains(MetadataType.c2pa)) {
+      c2paActions.addAll(await _toEntryC2paActions([C2paActions.editedMetadata, AvesC2paActions.redaction]));
+    }
+
     final dataTypes = <EntryDataType>{};
 
-    final newFields = await metadataEditService.removeTypes(this, types);
+    final newFields = await metadataEditService.removeTypes(this, c2paActions, types);
     if (newFields.isNotEmpty) {
       dataTypes.addAll({
         EntryDataType.basic,
@@ -412,7 +356,7 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
     iptc.add({
       'record': record,
       'tag': tag,
-      'values': values.map((v) => utf8.encode(v)).toList(),
+      'values': values.map(utf8.encode).toList(),
     });
   }
 
@@ -422,7 +366,7 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
       descriptions,
       XmpAttributes.xmpCreateDate,
       date != null ? XMP.toXmpDate(date) : null,
-      namespace: XmpNamespaces.xmp,
+      namespaceUri: XmpNamespaces.xmp,
       strat: XmpEditStrategy.always,
     );
   }
@@ -433,7 +377,7 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
       descriptions,
       XmpElements.dcSubject,
       tags,
-      namespace: XmpNamespaces.dc,
+      namespaceUri: XmpNamespaces.dc,
       strat: XmpEditStrategy.always,
     );
   }
@@ -446,7 +390,7 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
       descriptions,
       XmpElements.xmpRating,
       (rating ?? 0) == 0 ? null : '$rating',
-      namespace: XmpNamespaces.xmp,
+      namespaceUri: XmpNamespaces.xmp,
       strat: XmpEditStrategy.always,
     );
 
@@ -454,7 +398,7 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
       descriptions,
       XmpElements.msPhotoRating,
       XMP.toMsPhotoRating(rating),
-      namespace: XmpNamespaces.microsoftPhoto,
+      namespaceUri: XmpNamespaces.microsoftPhoto,
       strat: XmpEditStrategy.updateIfPresent,
     );
 
@@ -471,92 +415,77 @@ extension ExtraAvesEntryMetadataEdition on AvesEntry {
       XmpNamespaces.gContainer,
     );
 
-    modified |= [
-      XmpAttributes.gCameraMicroVideo,
-      XmpAttributes.gCameraMicroVideoVersion,
-      XmpAttributes.gCameraMicroVideoOffset,
-      XmpAttributes.gCameraMicroVideoPresentationTimestampUs,
-      XmpAttributes.gCameraMotionPhoto,
-      XmpAttributes.gCameraMotionPhotoVersion,
-      XmpAttributes.gCameraMotionPhotoPresentationTimestampUs,
-    ].fold<bool>(modified, (prev, name) {
-      return prev |= XMP.removeElements(
-        descriptions,
-        name,
-        XmpNamespaces.gCamera,
-      );
-    });
+    modified |=
+        [
+          XmpAttributes.gCameraMicroVideo,
+          XmpAttributes.gCameraMicroVideoVersion,
+          XmpAttributes.gCameraMicroVideoOffset,
+          XmpAttributes.gCameraMicroVideoPresentationTimestampUs,
+          XmpAttributes.gCameraMotionPhoto,
+          XmpAttributes.gCameraMotionPhotoVersion,
+          XmpAttributes.gCameraMotionPhotoPresentationTimestampUs,
+        ].fold<bool>(modified, (prev, name) {
+          return prev |= XMP.removeElements(
+            descriptions,
+            name,
+            XmpNamespaces.gCamera,
+          );
+        });
 
     return modified;
   }
 
   // convenience methods
 
-  // This method checks whether the item already has a metadata date,
-  // and adds a date (the file modified date) via Exif if possible.
-  // It returns a date if the caller needs to add it via other metadata types (e.g. XMP).
-  Future<DateTime?> _missingDateCheckAndExifEdit(Set<EntryDataType> dataTypes) async {
-    if (path == null) return null;
-
-    // make sure entry is catalogued before we check whether is has a metadata date
-    if (!isCatalogued) {
-      await catalog(background: false, force: false, persist: true);
-    }
-    final dateMillis = catalogMetadata?.dateMillis;
-    if (dateMillis != null && dateMillis > 0) return null;
-
-    late DateTime date;
-    try {
-      date = await File(path!).lastModified();
-    } on FileSystemException catch (_) {
-      return null;
-    }
-
-    if (isExifEditionSupported) {
-      final newFields = await metadataEditService.editExifDate(this, DateModifier.setCustom(const {MetadataField.exifDateOriginal}, date));
-      if (newFields.isNotEmpty) {
-        dataTypes.addAll({
-          EntryDataType.basic,
-          EntryDataType.catalog,
-        });
-        return null;
-      }
-    }
-
-    return date;
-  }
-
   Future<DateModifier?> _applyDateModifierToEntry(DateModifier modifier) async {
     Set<MetadataField> mainMetadataDate() => {isExifEditionSupported ? MetadataField.exifDateOriginal : MetadataField.xmpXmpCreateDate};
 
     switch (modifier.action) {
-      case DateEditAction.copyField:
+      case .copyField:
         DateTime? date;
+        int? offset;
         final source = modifier.copyFieldSource;
         if (source != null) {
           switch (source) {
-            case DateFieldSource.fileModifiedDate:
+            case .fileModifiedDate:
               try {
-                if (path != null) {
-                  final file = File(path!);
+                final _path = storagePath;
+                if (_path != null) {
+                  final file = File(_path);
                   if (await file.exists()) {
                     date = await file.lastModified();
                   }
                 }
               } on FileSystemException catch (_) {}
             default:
-              date = await metadataFetchService.getDate(this, source.toMetadataField()!);
+              (date, offset) = await metadataFetchService.getDate(this, source.toMetadataField()!);
           }
         }
-        return date != null ? DateModifier.setCustom(mainMetadataDate(), date) : null;
-      case DateEditAction.extractFromTitle:
-        final date = parseUnknownDateFormat(bestTitle);
-        return date != null ? DateModifier.setCustom(mainMetadataDate(), date) : null;
-      case DateEditAction.setCustom:
-      case DateEditAction.copyItem:
-        return DateModifier.setCustom(mainMetadataDate(), modifier.setDateTime!);
-      case DateEditAction.shift:
-      case DateEditAction.remove:
+        if (date == null) return null;
+        return DateModifier.setCustom(
+          fields: mainMetadataDate(),
+          date: date,
+          timeZoneOffsetMinutes: offset,
+        );
+      case .extractFromFileName:
+        final date = parseUnknownDateFormat(fileNameWithoutExtension);
+        if (date == null) return null;
+        return DateModifier.setCustom(
+          fields: mainMetadataDate(),
+          date: date,
+          timeZoneOffsetMinutes: null,
+        );
+      case .setCustom:
+      case .copyItem:
+        final date = modifier.setDateTime;
+        if (date == null) throw Exception('failed to get date from modifier=$modifier');
+        return DateModifier.setCustom(
+          fields: mainMetadataDate(),
+          date: date,
+          timeZoneOffsetMinutes: modifier.timeZoneOffsetMinutes,
+        );
+      case .shift:
+      case .remove:
         return modifier;
     }
   }

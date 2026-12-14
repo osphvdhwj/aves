@@ -1,9 +1,10 @@
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/icons.dart';
+import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/extensions/media_query.dart';
 import 'package:aves/widgets/settings/navigation/drawer_editor_banner.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 typedef ItemWidgetBuilder<T> = Widget Function(T item);
@@ -14,7 +15,7 @@ class DrawerFixedListTab<T> extends StatefulWidget {
   final ItemWidgetBuilder<T> leading;
   final ItemWidgetBuilder<T> title;
 
-  const DrawerFixedListTab({
+  const new({
     super.key,
     required this.items,
     required this.visibleItems,
@@ -35,16 +36,16 @@ class _DrawerFixedListTabState<T> extends State<DrawerFixedListTab<T>> {
       children: [
         if (!settings.useTvLayout) ...[
           const DrawerEditorBanner(),
-          const Divider(height: 0),
+          const ThinDivider(),
         ],
         Flexible(
           child: Selector<MediaQueryData, double>(
-            selector: (context, mq) => mq.effectiveBottomPadding,
-            builder: (context, mqPaddingBottom, child) {
+            selector: (context, mq) => mq.safeBottomPadding,
+            builder: (context, safeBottomPadding, child) {
               // `ReorderableListView` does not automatically pad
               // for `MediaQuery` insets, like regular `ListView`
               return ReorderableListView.builder(
-                padding: EdgeInsets.only(bottom: mqPaddingBottom),
+                padding: EdgeInsets.only(bottom: safeBottomPadding),
                 itemBuilder: (context, index) {
                   final filter = widget.items[index];
                   final visible = visibleItems.contains(filter);
@@ -74,9 +75,8 @@ class _DrawerFixedListTabState<T> extends State<DrawerFixedListTab<T>> {
                   );
                 },
                 itemCount: widget.items.length,
-                onReorder: (oldIndex, newIndex) {
+                onReorderItem: (oldIndex, newIndex) {
                   setState(() {
-                    if (oldIndex < newIndex) newIndex -= 1;
                     widget.items.insert(newIndex, widget.items.removeAt(oldIndex));
                   });
                 },

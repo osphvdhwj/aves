@@ -19,31 +19,21 @@ import 'package:aves/widgets/filter_grids/common/app_bar.dart';
 import 'package:aves/widgets/filter_grids/common/filter_grid_page.dart';
 import 'package:aves/widgets/filter_grids/common/section_keys.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:collection/collection.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class FilterNavigationPage<T extends CollectionFilter, CSAD extends ChipSetActionDelegate<T>> extends StatefulWidget {
-  final CollectionSource source;
-  final String title;
-  final ChipSortFactor sortFactor;
-  final bool showHeaders;
-  final CSAD actionDelegate;
-  final Map<ChipSectionKey, List<FilterGridItem<T>>> filterSections;
-  final Set<T>? newFilters;
-  final Widget Function() emptyBuilder;
-
-  const FilterNavigationPage({
-    super.key,
-    required this.source,
-    required this.title,
-    required this.sortFactor,
-    this.showHeaders = false,
-    required this.actionDelegate,
-    required this.filterSections,
-    this.newFilters,
-    required this.emptyBuilder,
-  });
-
+class const FilterNavigationPage<T extends CollectionFilter, CSAD extends ChipSetActionDelegate<T>>({
+  super.key,
+  required final CollectionSource source,
+  required final String title,
+  required final SortFactor sortFactor,
+  final bool showHeaders = false,
+  required final CSAD actionDelegate,
+  required final Map<ChipSectionKey, List<FilterGridItem<T>>> filterSections,
+  final Set<T>? newFilters,
+  required final Widget Function() emptyBuilder,
+}) extends StatefulWidget {
   @override
   State<FilterNavigationPage<T, CSAD>> createState() => _FilterNavigationPageState<T, CSAD>();
 
@@ -63,7 +53,8 @@ class FilterNavigationPage<T extends CollectionFilter, CSAD extends ChipSetActio
   }
 
   static int compareFiltersByName(FilterGridItem<CollectionFilter> a, FilterGridItem<CollectionFilter> b) {
-    return a.filter.compareTo(b.filter);
+    // assume we compare context-independent labels
+    return compareAsciiUpperCaseNatural(a.filter.universalLabel, b.filter.universalLabel);
   }
 
   static int compareFiltersByPath<T extends CollectionFilter>(FilterGridItem<T> a, FilterGridItem<T> b) {
@@ -79,38 +70,45 @@ class FilterNavigationPage<T extends CollectionFilter, CSAD extends ChipSetActio
   }
 
   static List<FilterGridItem<T>> sort<T extends CollectionFilter, CSAD extends ChipSetActionDelegate<T>>(
-    ChipSortFactor sortFactor,
+    SortFactor sortFactor,
     bool reverse,
     CollectionSource source,
     Set<T> filters,
   ) {
     List<FilterGridItem<T>> toGridItem(CollectionSource source, Set<T> filters) {
       return filters
-          .map((filter) => FilterGridItem(
-                filter,
-                source.recentEntry(filter),
-              ))
+          .map(
+            (filter) => FilterGridItem(
+              filter,
+              source.recentEntry(filter),
+            ),
+          )
           .toList();
     }
 
     List<FilterGridItem<T>> allMapEntries = [];
     switch (sortFactor) {
-      case ChipSortFactor.name:
+      case .chipName:
         allMapEntries = toGridItem(source, filters)..sort(compareFiltersByName);
-      case ChipSortFactor.date:
+      case .date:
         allMapEntries = toGridItem(source, filters)..sort(compareFiltersByDate);
-      case ChipSortFactor.count:
+      case .count:
         final filtersWithCount = List.of(filters.map((filter) => MapEntry(filter, source.count(filter))));
         filtersWithCount.sort(compareFiltersByEntryCount);
         filters = filtersWithCount.map((kv) => kv.key).toSet();
         allMapEntries = toGridItem(source, filters);
-      case ChipSortFactor.size:
+      case .size:
         final filtersWithSize = List.of(filters.map((filter) => MapEntry(filter, source.size(filter))));
         filtersWithSize.sort(compareFiltersBySize);
         filters = filtersWithSize.map((kv) => kv.key).toSet();
         allMapEntries = toGridItem(source, filters);
-      case ChipSortFactor.path:
+      case .path:
         allMapEntries = toGridItem(source, filters)..sort(compareFiltersByPath);
+      case .albumItemName:
+      case .rating:
+      case .duration:
+      case .random:
+        throw UnimplementedError();
     }
     if (reverse) {
       allMapEntries = allMapEntries.reversed.toList();
@@ -133,17 +131,24 @@ class _FilterNavigationPageState<T extends CollectionFilter, CSAD extends ChipSe
     return SelectionProvider<FilterGridItem<T>>(
       child: Builder(
         builder: (context) {
+          final animate = context.select<Settings, bool>((v) => v.animate);
           final scrollController = PrimaryScrollController.of(context);
           return QueryProvider(
             startEnabled: settings.getShowTitleQuery(context.currentRouteName!),
-            child: FilterGridPage<T>(
+            child: FilterGridPage<T, CSAD>(
+              actionDelegate: widget.actionDelegate,
               appBar: FilterGridAppBar<T, CSAD>(
                 source: widget.source,
                 title: widget.title,
                 actionDelegate: widget.actionDelegate,
-                isEmpty: widget.filterSections.isEmpty,
                 appBarHeightNotifier: _appBarHeightNotifier,
                 scrollController: scrollController,
+                onGroupCrumbTap: (context, filter) {
+                  final selection = context.read<Selection<FilterGridItem<T>>?>();
+                  if (selection == null || !selection.isSelecting) {
+                    Navigator.maybeOf(context)?.push(_buildCollectionPageRoute(filter));
+                  }
+                },
               ),
               appBarHeightNotifier: _appBarHeightNotifier,
               scrollController: scrollController,
@@ -160,7 +165,7 @@ class _FilterNavigationPageState<T extends CollectionFilter, CSAD extends ChipSe
               ),
               // do not always enable hero, otherwise unwanted hero gets triggered
               // when using `Show in [...]` action from a chip in the Collection filter bar
-              heroType: HeroType.onTap,
+              heroType: animate ? HeroType.onTap : HeroType.never,
               onTileTap: (gridItem, navigate) async {
                 final selection = context.read<Selection<FilterGridItem<T>>?>();
                 if (selection != null && selection.isSelecting) {
@@ -172,14 +177,7 @@ class _FilterNavigationPageState<T extends CollectionFilter, CSAD extends ChipSe
                   if (filter is GroupBaseFilter) {
                     context.read<FilterGroupNotifier>().value = filter.uri;
                   } else {
-                    final route = MaterialPageRoute(
-                      settings: const RouteSettings(name: CollectionPage.routeName),
-                      builder: (context) => CollectionPage(
-                        source: context.read<CollectionSource>(),
-                        filters: {gridItem.filter},
-                      ),
-                    );
-                    navigate(route);
+                    navigate(_buildCollectionPageRoute(filter));
                   }
                 }
               },
@@ -187,6 +185,13 @@ class _FilterNavigationPageState<T extends CollectionFilter, CSAD extends ChipSe
           );
         },
       ),
+    );
+  }
+
+  Route _buildCollectionPageRoute(CollectionFilter filter) {
+    return CollectionPage.buildMaterialPageRoute(
+      source: context.read<CollectionSource>(),
+      filters: {filter},
     );
   }
 }

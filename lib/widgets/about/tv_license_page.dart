@@ -1,12 +1,13 @@
 import 'dart:developer' show Flow, Timeline;
 
+import 'package:aves/locale/ui.dart';
 import 'package:aves/theme/themes.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/behaviour/intents.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' hide Flow;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart' hide Flow;
 
 // as of Flutter v3.7.7, `LicensePage` is not designed for Android TV
 // and gets rejected from Google Play review:
@@ -16,7 +17,7 @@ import 'package:flutter/services.dart';
 // For example, your app (version code 94) in the "Show All Licenses" section text is cut off from the bottom of the screen.
 // ```
 class TvLicensePage extends StatefulWidget {
-  const TvLicensePage({super.key});
+  const new({super.key});
 
   @override
   State<TvLicensePage> createState() => _TvLicensePageState();
@@ -97,7 +98,7 @@ class _TvLicensePageState extends State<TvLicensePage> {
 
               return SafeArea(
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: .start,
                   children: [
                     const SizedBox(width: 16),
                     rail,
@@ -132,6 +133,7 @@ class _TvLicensePageState extends State<TvLicensePage> {
 }
 
 // adapted from Flutter `_LicenseData` in `/material/about.dart`
+// unmodified, modulo format & lints
 class _LicenseData {
   final List<LicenseEntry> licenses = <LicenseEntry>[];
   final Map<String, List<int>> packageLicenseBindings = <String, List<int>>{};
@@ -168,26 +170,28 @@ class _LicenseData {
   /// which is to put the application package first, followed by every other
   /// package in case-insensitive alphabetical order.
   void sortPackages([int Function(String a, String b)? compare]) {
-    packages.sort(compare ??
-        (a, b) {
-          // Based on how LicenseRegistry currently behaves, the first package
-          // returned is the end user application license. This should be
-          // presented first in the list. So here we make sure that first package
-          // remains at the front regardless of alphabetical sorting.
-          if (a == firstPackage) {
-            return -1;
-          }
-          if (b == firstPackage) {
-            return 1;
-          }
-          return a.toLowerCase().compareTo(b.toLowerCase());
-        });
+    packages.sort(
+      compare ??
+          (a, b) {
+            // Based on how LicenseRegistry currently behaves, the first package
+            // returned is the end user application license. This should be
+            // presented first in the list. So here we make sure that first package
+            // remains at the front regardless of alphabetical sorting.
+            if (a == firstPackage) {
+              return -1;
+            }
+            if (b == firstPackage) {
+              return 1;
+            }
+            return a.toLowerCase().compareTo(b.toLowerCase());
+          },
+    );
   }
 }
 
 // adapted from Flutter `_PackageLicensePage` in `/material/about.dart`
 class _PackageLicensePage extends StatefulWidget {
-  const _PackageLicensePage({
+  const new({
     required this.packageName,
     required this.licenseEntries,
     required this.scrollController,
@@ -212,7 +216,7 @@ class _PackageLicensePageState extends State<_PackageLicensePage> {
   bool _loaded = false;
 
   Future<void> _initLicenses() async {
-    int debugFlowId = -1;
+    var debugFlowId = -1;
     assert(() {
       final Flow flow = Flow.begin();
       Timeline.timeSync('_initLicenses()', () {}, flow: flow);
@@ -232,26 +236,27 @@ class _PackageLicensePageState extends State<_PackageLicensePage> {
       );
       if (!mounted) return;
       setState(() {
-        _licenses.add(const Padding(
-          padding: EdgeInsets.all(18),
-          child: Divider(),
-        ));
-        for (final LicenseParagraph paragraph in paragraphs) {
+        _licenses.add(const Padding(padding: EdgeInsets.all(18.0), child: Divider()));
+        for (final paragraph in paragraphs) {
           if (paragraph.indent == LicenseParagraph.centeredIndent) {
-            _licenses.add(Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text(
-                paragraph.text,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
+            _licenses.add(
+              Padding(
+                padding: const EdgeInsets.only(top: 16.0),
+                child: Text(
+                  paragraph.text,
+                  style: const TextStyle(fontWeight: .bold),
+                  textAlign: .center,
+                ),
               ),
-            ));
+            );
           } else {
             assert(paragraph.indent >= 0);
-            _licenses.add(Padding(
-              padding: EdgeInsetsDirectional.only(top: 8, start: 16.0 * paragraph.indent),
-              child: Text(paragraph.text),
-            ));
+            _licenses.add(
+              Padding(
+                padding: EdgeInsetsDirectional.only(top: 8.0, start: 16.0 * paragraph.indent),
+                child: Text(paragraph.text),
+              ),
+            );
           }
         }
       });
@@ -273,15 +278,13 @@ class _PackageLicensePageState extends State<_PackageLicensePage> {
     final String title = widget.packageName;
     final String subtitle = localizations.licensesPackageDetailText(widget.licenseEntries.length);
     final double pad = _getGutterSize(context);
-    final EdgeInsets padding = EdgeInsets.only(left: pad, right: pad, bottom: pad);
-    final List<Widget> listWidgets = <Widget>[
+    final padding = EdgeInsets.only(left: pad, right: pad, bottom: pad);
+    final listWidgets = <Widget>[
       ..._licenses,
       if (!_loaded)
         const Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Center(
-            child: CircularProgressIndicator(),
-          ),
+          padding: EdgeInsets.symmetric(vertical: 24.0),
+          child: Center(child: CircularProgressIndicator()),
         ),
     ];
 
@@ -301,20 +304,16 @@ class _PackageLicensePageState extends State<_PackageLicensePage> {
           child: Material(
             color: Themes.firstLayerColor(context),
             elevation: 4.0,
-            child: Container(
-              constraints: BoxConstraints.loose(const Size.fromWidth(600.0)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600.0),
               child: Localizations.override(
-                locale: const Locale('en', 'US'),
+                locale: rootLocale,
                 context: context,
                 child: ScrollConfiguration(
                   // A Scrollbar is built-in below.
                   behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                   child: Scrollbar(
-                    child: ListView(
-                      primary: true,
-                      padding: padding,
-                      children: listWidgets,
-                    ),
+                    child: ListView(primary: true, padding: padding, children: listWidgets),
                   ),
                 ),
               ),
@@ -336,32 +335,33 @@ class _PackageLicensePageState extends State<_PackageLicensePage> {
               theme: theme.textTheme,
               titleTextStyle: theme.textTheme.titleLarge,
             ),
+            // as of Flutter v3.44.4, `SliverAppBar` does not automatically pick up `systemOverlayStyle` from `AppBar` theme
+            systemOverlayStyle: theme.appBarTheme.systemOverlayStyle,
           ),
           SliverPadding(
             padding: padding,
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => Localizations.override(
-                  locale: const Locale('en', 'US'),
+            sliver: SliverList.builder(
+              itemCount: listWidgets.length,
+              itemBuilder: (context, index) {
+                return Localizations.override(
+                  locale: rootLocale,
                   context: context,
                   child: listWidgets[index],
-                ),
-                childCount: listWidgets.length,
-              ),
+                );
+              },
             ),
           ),
         ],
       );
     }
-    return DefaultTextStyle(
-      style: theme.textTheme.bodySmall!,
-      child: page,
-    );
+    return DefaultTextStyle(style: theme.textTheme.bodySmall!, child: page);
   }
 }
 
+// adapted from Flutter `_PackageLicensePageTitle` in `/material/about.dart`
+// unmodified, modulo format & lints
 class _PackageLicensePageTitle extends StatelessWidget {
-  const _PackageLicensePageTitle({
+  const new({
     required this.title,
     required this.subtitle,
     required this.theme,
@@ -379,8 +379,8 @@ class _PackageLicensePageTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final TextStyle? effectiveTitleTextStyle = titleTextStyle ?? theme.titleLarge;
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: .center,
+      crossAxisAlignment: .start,
       children: <Widget>[
         Text(title, style: effectiveTitleTextStyle?.copyWith(color: foregroundColor)),
         Text(subtitle, style: theme.titleSmall?.copyWith(color: foregroundColor)),
@@ -393,4 +393,4 @@ const int _materialGutterThreshold = 720;
 const double _wideGutterSize = 24.0;
 const double _narrowGutterSize = 12.0;
 
-double _getGutterSize(BuildContext context) => MediaQuery.sizeOf(context).width >= _materialGutterThreshold ? _wideGutterSize : _narrowGutterSize;
+double _getGutterSize(BuildContext context) => MediaQuery.widthOf(context) >= _materialGutterThreshold ? _wideGutterSize : _narrowGutterSize;

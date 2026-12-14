@@ -5,17 +5,16 @@ import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves/view/view.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class CreateStoredAlbumDialog extends StatefulWidget {
+class const CreateStoredAlbumDialog({super.key}) extends StatefulWidget {
   static const routeName = '/dialog/create_stored_album';
-
-  const CreateStoredAlbumDialog({super.key});
 
   @override
   State<CreateStoredAlbumDialog> createState() => _CreateStoredAlbumDialogState();
@@ -47,6 +46,7 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
     _nameFieldFocusNode.removeListener(_onFocus);
     _nameFieldFocusNode.dispose();
     _directoryExistsNotifier.dispose();
+    _albumExistsNotifier.dispose();
     _isValidNotifier.dispose();
     super.dispose();
   }
@@ -77,30 +77,42 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
       title: l10n.newAlbumDialogTitle,
       scrollController: _scrollController,
       scrollableContent: [
-        ...volumeTiles,
+        RadioGroup(
+          groupValue: _selectedVolume,
+          onChanged: (volume) {
+            _selectedVolume = volume!;
+            _validate();
+            setState(() {});
+          },
+          child: Column(
+            crossAxisAlignment: .start,
+            children: volumeTiles,
+          ),
+        ),
         Padding(
           padding: contentHorizontalPadding + const EdgeInsets.only(bottom: 8),
-          child: AnimatedBuilder(
-              animation: Listenable.merge([_albumExistsNotifier, _directoryExistsNotifier]),
-              builder: (context, child) {
-                var helperText = '';
-                if (_albumExistsNotifier.value) {
-                  helperText = l10n.newAlbumDialogAlbumAlreadyExistsHelper;
-                } else if (_directoryExistsNotifier.value) {
-                  helperText = l10n.newAlbumDialogNameLabelAlreadyExistsHelper;
-                }
-                return TextField(
-                  controller: _nameController,
-                  focusNode: _nameFieldFocusNode,
-                  decoration: InputDecoration(
-                    labelText: l10n.newAlbumDialogNameLabel,
-                    helperText: helperText,
-                  ),
-                  autofocus: _allVolumes.length == 1,
-                  onChanged: (_) => _validate(),
-                  onSubmitted: (_) => _submit(context),
-                );
-              }),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_albumExistsNotifier, _directoryExistsNotifier]),
+            builder: (context, child) {
+              var helperText = '';
+              if (_albumExistsNotifier.value) {
+                helperText = l10n.newAlbumDialogAlbumAlreadyExistsHelper;
+              } else if (_directoryExistsNotifier.value) {
+                helperText = l10n.newAlbumDialogNameLabelAlreadyExistsHelper;
+              }
+              return TextField(
+                controller: _nameController,
+                focusNode: _nameFieldFocusNode,
+                decoration: InputDecoration(
+                  labelText: l10n.newAlbumDialogNameLabel,
+                  helperText: helperText,
+                ),
+                autofocus: _allVolumes.length == 1,
+                onChanged: (_) => _validate(),
+                onSubmitted: (_) => _submit(context),
+              );
+            },
+          ),
         ),
       ],
       actions: [
@@ -124,32 +136,16 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
   }
 
   Widget _buildVolumeTile(BuildContext context, StorageVolume volume) => RadioListTile<StorageVolume>(
-        value: volume,
-        groupValue: _selectedVolume,
-        onChanged: (volume) {
-          _selectedVolume = volume!;
-          _validate();
-          setState(() {});
-        },
-        title: Text(
-          volume.getDescription(context),
-          softWrap: false,
-          overflow: TextOverflow.fade,
-          maxLines: 1,
-        ),
-        subtitle: Text(
-          volume.path,
-          softWrap: false,
-          overflow: TextOverflow.fade,
-          maxLines: 1,
-        ),
-      );
+    value: volume,
+    title: FadingLine(volume.getDescription(context)),
+    subtitle: FadingLine(volume.path),
+  );
 
   void _onFocus() async {
     // when the field gets focus, we wait for the soft keyboard to appear
     // then scroll to the bottom to make sure the field is in view
     if (_nameFieldFocusNode.hasFocus) {
-      await Future.delayed(ADurations.softKeyboardDisplayDelay + const Duration(milliseconds: 500));
+      await Future.pause(ADurations.softKeyboardDisplayDelay + const Duration(milliseconds: 500));
       _scrollToBottom();
     }
   }
@@ -163,13 +159,14 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
   }
 
   Future<String?> _buildAlbumPath() async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) return null;
+    final newNameSegments = _nameController.text.split(pContext.separator).map((v) => v.trim()).toList();
+    if (newNameSegments.any((v) => v.isEmpty || v.startsWith('.'))) return null;
+    final newName = newNameSegments.join(pContext.separator);
 
     final volumePath = _selectedVolume?.path;
     if (volumePath == null) return null;
 
-    final candidatePath = pContext.join(volumePath, AndroidFileUtils.standardDirPictures, name);
+    final candidatePath = pContext.join(volumePath, AndroidFileUtils.standardDirPictures, newName);
 
     // uses resolved directory name case if it exists
     var resolvedPath = volumePath;
@@ -199,6 +196,6 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
     final path = await _buildAlbumPath();
     if (path == null) return;
 
-    Navigator.maybeOf(context)?.pop(path);
+    Navigator.maybeOf(context)?.pop<String>(path);
   }
 }

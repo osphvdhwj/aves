@@ -1,18 +1,13 @@
 import 'package:aves/model/filters/rating.dart';
 import 'package:aves/model/source/section_keys.dart';
 import 'package:aves/widgets/common/grid/header.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class RatingSectionHeader<T> extends StatelessWidget {
-  final int rating;
-  final bool selectable;
-
-  const RatingSectionHeader({
-    super.key,
-    required this.rating,
-    required this.selectable,
-  });
-
+class const RatingSectionHeader<T>({
+  super.key,
+  required final int rating,
+  required final bool selectable,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionHeader<T>(

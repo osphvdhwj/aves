@@ -19,7 +19,7 @@ class PathFilter extends CollectionFilter {
   @override
   List<Object?> get props => [path, reversed];
 
-  PathFilter(String path, {super.reversed = false}) {
+  new(String path, {super.reversed = false}) {
     this.path = path.endsWith(pContext.separator) ? path : '$path${pContext.separator}';
     _rootAlbum = this.path.substring(0, this.path.length - 1);
     _test = (entry) {
@@ -30,19 +30,19 @@ class PathFilter extends CollectionFilter {
     };
   }
 
-  factory PathFilter.fromMap(Map<String, dynamic> json) {
+  factory fromMap(Map<String, Object?> json) {
     return PathFilter(
-      json['path'],
-      reversed: json['reversed'] ?? false,
+      json['path'] as String,
+      reversed: json['reversed'] as bool? ?? false,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'path': path,
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'path': path,
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
   EntryPredicate get positiveTest => _test;
@@ -62,6 +62,9 @@ class PathFilter extends CollectionFilter {
     }
     return pContext.split(_directory.relativeDir).last;
   }
+
+  @override
+  String getTooltip(BuildContext context) => path;
 
   @override
   Widget? iconBuilder(BuildContext context, double size, {bool allowGenericIcon = true}) => Icon(AIcons.path, size: size);

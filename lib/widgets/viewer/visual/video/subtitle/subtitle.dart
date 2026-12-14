@@ -5,14 +5,15 @@ import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/viewer/view_state.dart';
 import 'package:aves/widgets/common/basic/text/background_painter.dart';
 import 'package:aves/widgets/common/basic/text/outlined.dart';
+import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/viewer/visual/video/subtitle/ass_parser.dart';
 import 'package:aves/widgets/viewer/visual/video/subtitle/span.dart';
 import 'package:aves/widgets/viewer/visual/video/subtitle/style.dart';
 import 'package:aves_video/aves_video.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:latlong2/latlong.dart' as angles;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class VideoSubtitles extends StatelessWidget {
@@ -23,7 +24,7 @@ class VideoSubtitles extends StatelessWidget {
 
   static const baseShadowOffset = Offset(1, 1);
 
-  const VideoSubtitles({
+  const new({
     super.key,
     required this.entry,
     required this.controller,
@@ -58,8 +59,7 @@ class VideoSubtitles extends StatelessWidget {
               );
 
               final viewportSize = MediaQuery.sizeOf(context);
-              final isPortrait = MediaQuery.orientationOf(context) == Orientation.portrait;
-              final bottom = isPortrait ? .5 : .8;
+              final bottom = context.isPortrait ? .5 : .8;
               return ValueListenableBuilder<ViewState>(
                 valueListenable: viewStateNotifier,
                 builder: (context, viewState, child) {
@@ -81,13 +81,13 @@ class VideoSubtitles extends StatelessWidget {
                         return Padding(
                           padding: const EdgeInsets.only(top: 100.0),
                           child: Align(
-                            alignment: Alignment.topLeft,
+                            alignment: .topLeft,
                             child: OutlinedText(
                               textSpans: [
                                 TextSpan(
                                   text: text,
                                   style: const TextStyle(fontSize: 14),
-                                )
+                                ),
                               ],
                               outlineWidth: 1,
                               outlineColor: Colors.black,
@@ -116,18 +116,20 @@ class VideoSubtitles extends StatelessWidget {
                               style: style.copyWith(
                                 letterSpacing: letterSpacing != null ? letterSpacing * viewScale : null,
                                 shadows: shadows
-                                    ?.map((v) => Shadow(
-                                          color: v.color,
-                                          offset: v.offset * viewScale,
-                                          blurRadius: v.blurRadius * viewScale,
-                                        ))
+                                    ?.map(
+                                      (v) => Shadow(
+                                        color: v.color,
+                                        offset: v.offset * viewScale,
+                                        blurRadius: v.blurRadius * viewScale,
+                                      ),
+                                    )
                                     .toList(),
                               ),
                             );
                           }).toList();
                           final drawingPaths = extraStyle.drawingPaths;
-                          final textHAlign = extraStyle.hAlign ?? (position != null ? TextAlign.center : baseTextAlign);
-                          final textVAlign = extraStyle.vAlign ?? (position != null ? TextAlignVertical.bottom : baseTextAlignY);
+                          final textHAlign = extraStyle.hAlign ?? (position != null ? .center : baseTextAlign);
+                          final textVAlign = extraStyle.vAlign ?? (position != null ? .bottom : baseTextAlignY);
 
                           Widget child;
                           if (drawingPaths != null) {
@@ -155,7 +157,7 @@ class VideoSubtitles extends StatelessWidget {
                           if (position != null) {
                             final paragraph = RenderParagraph(
                               TextSpan(children: spans),
-                              textDirection: TextDirection.ltr,
+                              textDirection: .ltr,
                               textScaler: MediaQuery.textScalerOf(context),
                             )..layout(const BoxConstraints());
                             final textWidth = paragraph.getMaxIntrinsicWidth(double.infinity);
@@ -164,26 +166,26 @@ class VideoSubtitles extends StatelessWidget {
 
                             late double anchorOffsetX, anchorOffsetY;
                             switch (textHAlign) {
-                              case TextAlign.left:
+                              case .left:
                                 anchorOffsetX = 0;
-                              case TextAlign.right:
+                              case .right:
                                 anchorOffsetX = -textWidth;
-                              case TextAlign.center:
+                              case .center:
                               default:
                                 anchorOffsetX = -textWidth / 2;
                             }
                             switch (textVAlign) {
-                              case TextAlignVertical.top:
+                              case .top:
                                 anchorOffsetY = 0;
-                              case TextAlignVertical.center:
+                              case .center:
                                 anchorOffsetY = -textHeight / 2;
-                              case TextAlignVertical.bottom:
+                              case .bottom:
                                 anchorOffsetY = -textHeight;
                             }
                             final alignOffset = Offset(anchorOffsetX, anchorOffsetY);
                             final lineOffset = position * viewScale + viewPosition;
                             final translateOffset = viewOffset + lineOffset + alignOffset;
-                            transform.translate(translateOffset.dx, translateOffset.dy);
+                            transform.translateByDouble(translateOffset.dx, translateOffset.dy, 0, 1);
                           }
 
                           if (extraStyle.rotating) {
@@ -199,7 +201,7 @@ class VideoSubtitles extends StatelessWidget {
                           if (extraStyle.scaling) {
                             final x = extraStyle.scaleX ?? 1;
                             final y = extraStyle.scaleY ?? 1;
-                            transform.scale(x, y);
+                            transform.scaleByDouble(x, y, x, 1);
                           }
                           if (extraStyle.shearing) {
                             final x = extraStyle.shearX ?? 0;
@@ -210,7 +212,7 @@ class VideoSubtitles extends StatelessWidget {
                           if (!transform.isIdentity()) {
                             child = Transform(
                               transform: transform,
-                              alignment: Alignment.center,
+                              alignment: .center,
                               child: child,
                             );
                           }
@@ -218,21 +220,21 @@ class VideoSubtitles extends StatelessWidget {
                           if (position == null) {
                             late double alignX;
                             switch (textHAlign) {
-                              case TextAlign.left:
+                              case .left:
                                 alignX = -1;
-                              case TextAlign.right:
+                              case .right:
                                 alignX = 1;
-                              case TextAlign.center:
+                              case .center:
                               default:
                                 alignX = 0;
                             }
                             late double alignY;
                             switch (textVAlign) {
-                              case TextAlignVertical.top:
+                              case .top:
                                 alignY = -bottom;
-                              case TextAlignVertical.center:
+                              case .center:
                                 alignY = 0;
-                              case TextAlignVertical.bottom:
+                              case .bottom:
                               default:
                                 alignY = bottom;
                             }
@@ -242,9 +244,11 @@ class VideoSubtitles extends StatelessWidget {
                                 alignment: Alignment(alignX, alignY),
                                 child: TextBackgroundPainter(
                                   spans: spans,
-                                  style: DefaultTextStyle.of(context).style.merge(spans.first.style!.copyWith(
-                                        backgroundColor: settings.subtitleBackgroundColor,
-                                      )),
+                                  style: DefaultTextStyle.of(context).style.merge(
+                                    spans.first.style!.copyWith(
+                                      backgroundColor: settings.subtitleBackgroundColor,
+                                    ),
+                                  ),
                                   textAlign: textHAlign,
                                   child: child,
                                 ),
@@ -255,8 +259,8 @@ class VideoSubtitles extends StatelessWidget {
                           if (clip != null) {
                             final clipOffset = viewOffset + viewPosition;
                             final matrix = Matrix4.identity()
-                              ..translate(clipOffset.dx, clipOffset.dy)
-                              ..scale(viewScale, viewScale);
+                              ..translateByDouble(clipOffset.dx, clipOffset.dy, 0, 1)
+                              ..scaleByDouble(viewScale, viewScale, viewScale, 1);
                             final transform = matrix.storage;
                             child = ClipPath(
                               clipper: SubtitlePathClipper(
@@ -287,21 +291,21 @@ class SubtitlePathPainter extends CustomPainter {
   final double scale;
   final Paint? fillPaint, strokePaint;
 
-  SubtitlePathPainter({
+  new({
     required this.paths,
     required this.scale,
     required Color? fillColor,
     required Color? strokeColor,
-  })  : fillPaint = fillColor != null
-            ? (Paint()
-              ..style = PaintingStyle.fill
-              ..color = fillColor)
-            : null,
-        strokePaint = strokeColor != null
-            ? (Paint()
-              ..style = PaintingStyle.stroke
-              ..color = strokeColor)
-            : null;
+  }) : fillPaint = fillColor != null
+           ? (Paint()
+               ..style = PaintingStyle.fill
+               ..color = fillColor)
+           : null,
+       strokePaint = strokeColor != null
+           ? (Paint()
+               ..style = PaintingStyle.stroke
+               ..color = strokeColor)
+           : null;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -324,7 +328,7 @@ class SubtitlePathClipper extends CustomClipper<Path> {
   final List<Path> paths;
   final double scale;
 
-  const SubtitlePathClipper({
+  const new({
     required this.paths,
     required this.scale,
   });

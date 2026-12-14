@@ -1,22 +1,18 @@
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/source/events.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/empty.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
-class LoadingEmptyContent extends StatelessWidget {
-  final CollectionSource source;
-
-  const LoadingEmptyContent({
-    super.key,
-    required this.source,
-  });
-
+class const LoadingEmptyContent({
+  super.key,
+  required final CollectionSource source,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final countFormatter = NumberFormat.decimalPattern(context.locale);
+    final itemCountFormatter = settings.avesLocale.decimalNumberFormat();
     final progressTextStyle = TextStyle(
       color: Theme.of(context).colorScheme.primary.withValues(alpha: .5),
       fontSize: 18,
@@ -27,7 +23,7 @@ class LoadingEmptyContent extends StatelessWidget {
       bottom: Padding(
         padding: const EdgeInsets.only(top: 16),
         child: Stack(
-          alignment: Alignment.center,
+          alignment: .center,
           children: [
             const ReportProgressIndicator(),
             ValueListenableBuilder<ProgressEvent>(
@@ -36,7 +32,7 @@ class LoadingEmptyContent extends StatelessWidget {
                 final done = progress.done;
                 return done > 0
                     ? Text(
-                        countFormatter.format(done),
+                        itemCountFormatter.format(done),
                         style: progressTextStyle,
                       )
                     : const SizedBox();

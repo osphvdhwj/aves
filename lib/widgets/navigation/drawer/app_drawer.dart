@@ -1,5 +1,4 @@
 import 'package:aves/model/filters/container/album_group.dart';
-import 'package:aves/model/filters/container/dynamic_album.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/trash.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -9,10 +8,10 @@ import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/source/location/country.dart';
 import 'package:aves/model/source/location/place.dart';
 import 'package:aves/model/source/tag.dart';
-import 'package:aves/ref/locales.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/icons.dart';
+import 'package:aves/theme/styles.dart';
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves/utils/file_utils.dart';
 import 'package:aves/widgets/about/about_page.dart';
@@ -22,7 +21,7 @@ import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/extensions/media_query.dart';
 import 'package:aves/widgets/common/identity/aves_logo.dart';
 import 'package:aves/widgets/debug/app_debug_page.dart';
-import 'package:aves/widgets/explorer/explorer_page.dart';
+import 'package:aves/widgets/explorer/page.dart';
 import 'package:aves/widgets/filter_grids/albums_page.dart';
 import 'package:aves/widgets/filter_grids/countries_page.dart';
 import 'package:aves/widgets/filter_grids/places_page.dart';
@@ -34,24 +33,19 @@ import 'package:aves/widgets/navigation/drawer/tile.dart';
 import 'package:aves/widgets/navigation/nav_item.dart';
 import 'package:aves/widgets/settings/settings_page.dart';
 import 'package:aves_model/aves_model.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class AppDrawer extends StatefulWidget {
+class const AppDrawer({
+  super.key,
+  final CollectionLens? currentCollection,
+  final String? currentExplorerPath,
+}) extends StatefulWidget {
   // collection loaded in the `CollectionPage`, if any
-  final CollectionLens? currentCollection;
-
   // current path loaded in the `ExplorerPage`, if any
-  final String? currentExplorerPath;
-
-  const AppDrawer({
-    super.key,
-    this.currentCollection,
-    this.currentExplorerPath,
-  });
-
   @override
   State<AppDrawer> createState() => _AppDrawerState();
 
@@ -60,8 +54,7 @@ class AppDrawer extends StatefulWidget {
     final specialAlbums = source.rawAlbums.where((album) {
       final type = androidFileUtils.getAlbumType(album);
       return [AlbumType.camera, AlbumType.download, AlbumType.screenshots].contains(type);
-    }).toList()
-      ..sort(source.compareAlbumsByName);
+    }).toList()..sort(source.compareAlbumsByName);
     return specialAlbums.map((v) => StoredAlbumFilter(v, source.getStoredAlbumDisplayName(context, v))).toList();
   }
 
@@ -85,7 +78,7 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
   // using the default controller conflicts
   // with bottom nav bar primary scroll monitoring
   final ScrollController _scrollController = ScrollController();
-  late Future<List<dynamic>> _profileSwitchFuture;
+  late Future<List<Object>> _profileSwitchFuture;
   bool _profileSwitchPermissionRequested = false;
 
   CollectionLens? get currentCollection => widget.currentCollection;
@@ -100,20 +93,16 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _scrollController.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.resumed:
-        if (_profileSwitchPermissionRequested) {
-          _profileSwitchPermissionRequested = false;
-          _initProfileSwitchFuture();
-          setState(() {});
-        }
-      default:
-        break;
+    if (state == .resumed && _profileSwitchPermissionRequested) {
+      _profileSwitchPermissionRequested = false;
+      _initProfileSwitchFuture();
+      setState(() {});
     }
   }
 
@@ -149,15 +138,15 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
         horizontalTitleGap: 20,
         visualDensity: VisualDensity.comfortable,
         child: Selector<MediaQueryData, double>(
-          selector: (context, mq) => mq.effectiveBottomPadding,
-          builder: (context, mqPaddingBottom, child) {
+          selector: (context, mq) => mq.safeBottomPadding,
+          builder: (context, safeBottomPadding, child) {
             final textScaler = MediaQuery.textScalerOf(context);
             final iconTheme = IconTheme.of(context);
             return SingleChildScrollView(
               controller: _scrollController,
               // key is expected by test driver
               key: const Key('drawer-scrollview'),
-              padding: EdgeInsets.only(bottom: mqPaddingBottom),
+              padding: EdgeInsets.only(bottom: safeBottomPadding),
               child: IconTheme(
                 data: iconTheme.copyWith(
                   size: textScaler.scale(iconTheme.size!),
@@ -175,14 +164,17 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
 
   Widget _buildHeader(BuildContext context) {
     final l10n = context.l10n;
+    final appName = l10n.appName;
 
     Future<void> goTo(String routeName, WidgetBuilder pageBuilder) async {
       Navigator.maybeOf(context)?.pop();
-      await Future.delayed(ADurations.drawerTransitionLoose);
-      await Navigator.maybeOf(context)?.push(MaterialPageRoute(
-        settings: RouteSettings(name: routeName),
-        builder: pageBuilder,
-      ));
+      await Future.pause(ADurations.drawerTransitionLoose);
+      await Navigator.maybeOf(context)?.push(
+        MaterialPageRoute(
+          settings: RouteSettings(name: routeName),
+          builder: pageBuilder,
+        ),
+      );
     }
 
     final colorScheme = Theme.of(context).colorScheme;
@@ -206,26 +198,24 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
             ),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: .start,
             children: [
               const SizedBox(height: 6),
               Align(
-                alignment: AlignmentDirectional.centerStart,
+                alignment: .centerStart,
                 child: Wrap(
                   spacing: 16,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                  crossAxisAlignment: .center,
                   children: [
                     const AvesLogo(size: 48),
                     OutlinedText(
                       textSpans: [
                         TextSpan(
-                          text: l10n.appName,
-                          style: TextStyle(
+                          text: appName,
+                          style: AStyles.appNameStyle(context, appName).copyWith(
                             color: Colors.white,
                             fontSize: 38,
-                            fontWeight: FontWeight.w300,
-                            letterSpacing: canHaveLetterSpacing(context.locale) ? 1 : 0,
-                            fontFeatures: const [FontFeature.enable('smcp')],
+                            fontWeight: .w300,
                           ),
                         ),
                       ],
@@ -255,17 +245,15 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
                   ),
                 ],
               ),
-              FutureBuilder<List<dynamic>>(
+              FutureBuilder<List<Object>>(
                 future: _profileSwitchFuture,
                 builder: (context, snapshot) {
                   final flags = snapshot.data;
                   if (flags == null) return const SizedBox();
 
-                  final [
-                    bool canRequestInteractAcrossProfiles,
-                    bool canSwitchProfile,
-                    String profileSwitchingLabel,
-                  ] = flags;
+                  final canRequestInteractAcrossProfiles = flags[0] as bool;
+                  final canSwitchProfile = flags[1] as bool;
+                  final profileSwitchingLabel = flags[2] as String;
                   if ((!canRequestInteractAcrossProfiles && !canSwitchProfile) || profileSwitchingLabel.isEmpty) return const SizedBox();
 
                   return OutlinedButton(
@@ -294,7 +282,7 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
     const leading = DrawerPageIcon(route: displayRoute);
     const title = DrawerPageTitle(route: displayRoute);
 
-    switch (settings.homeNavItem.route) {
+    switch (settings.homeNavItem.routeName) {
       case CollectionPage.routeName:
         final filters = settings.homeCustomCollection;
         if (filters.isNotEmpty) {
@@ -311,7 +299,7 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
           return PageNavTile(
             leading: leading,
             title: title,
-            navItem: AvesNavItem(route: ExplorerPage.routeName, path: path),
+            navItem: AvesNavItem(routeName: ExplorerPage.routeName, path: path),
             isSelected: () => widget.currentExplorerPath == path,
           );
         }
@@ -323,49 +311,52 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
     final hiddenFilters = settings.hiddenFilters;
     final typeBookmarks = settings.drawerTypeBookmarks;
     final currentFilters = currentCollection?.filters;
-    return typeBookmarks
+    final tiles = typeBookmarks
         .where((filter) => !hiddenFilters.contains(filter))
-        .map((filter) => CollectionNavTile(
-              // key is expected by test driver
-              key: Key('drawer-type-${filter?.key}'),
-              leading: DrawerFilterIcon(filter: filter),
-              title: DrawerFilterTitle(filter: filter),
-              filters: {filter},
-              isSelected: () {
-                if (currentFilters == null || currentFilters.length > 1) return false;
-                return currentFilters.firstOrNull == filter;
-              },
-            ))
+        .map(
+          (filter) => CollectionNavTile(
+            // key is expected by test driver
+            key: Key('drawer-type-${filter?.key}'),
+            leading: DrawerFilterIcon(filter: filter),
+            title: DrawerFilterTitle(filter: filter),
+            filters: {filter},
+            isSelected: () {
+              if (currentFilters == null || currentFilters.length > 1) return false;
+              return currentFilters.firstOrNull == filter;
+            },
+          ),
+        )
         .toList();
+    return [
+      if (tiles.isNotEmpty) const SizedBox(height: 8),
+      ...tiles,
+    ];
   }
 
   Widget _buildAlbumLinks(BuildContext context) {
     final source = context.read<CollectionSource>();
     final currentFilters = currentCollection?.filters;
-    return StreamBuilder(
-        stream: source.eventBus.on<AlbumsChangedEvent>(),
-        builder: (context, snapshot) {
-          final albums = AppDrawer.effectiveAlbumBookmarks(context);
-          if (albums.isEmpty) return const SizedBox();
-          return Column(
-            children: [
-              const Divider(),
-              ...albums.map((filter) => AlbumNavTile(
-                    filter: filter,
-                    isSelected: () {
-                      if (currentFilters == null || currentFilters.length > 1) return false;
-                      final currentFilter = currentFilters.firstOrNull;
-                      if (currentFilter is StoredAlbumFilter && filter is StoredAlbumFilter) {
-                        return currentFilter.album == filter.album;
-                      } else if (currentFilter is DynamicAlbumFilter && filter is DynamicAlbumFilter) {
-                        return currentFilter.name == filter.name;
-                      }
-                      return false;
-                    },
-                  )),
-            ],
-          );
-        });
+    return StreamBuilder<AlbumsChangedEvent>(
+      stream: source.eventBus.on<AlbumsChangedEvent>(),
+      builder: (context, _) {
+        final albums = AppDrawer.effectiveAlbumBookmarks(context);
+        if (albums.isEmpty) return const SizedBox();
+        return Column(
+          children: [
+            const Divider(),
+            ...albums.map(
+              (filter) => AlbumNavTile(
+                filter: filter,
+                isSelected: () {
+                  if (currentFilters == null || currentFilters.length != 1) return false;
+                  return currentFilters.firstOrNull == filter;
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   List<Widget> _buildPageLinks(BuildContext context) {
@@ -373,30 +364,31 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
     if (pageBookmarks.isEmpty) return [];
 
     final source = context.read<CollectionSource>();
+    final itemCountFormatter = settings.avesLocale.decimalNumberFormat();
     return [
       const Divider(),
       ...pageBookmarks.map((route) {
         Widget? trailing;
         switch (route) {
           case AlbumListPage.routeName:
-            trailing = StreamBuilder(
+            trailing = StreamBuilder<AlbumsChangedEvent>(
               stream: source.eventBus.on<AlbumsChangedEvent>(),
-              builder: (context, _) => Text('${source.rawAlbums.length}'),
+              builder: (context, _) => Text(itemCountFormatter.format(source.rawAlbums.length)),
             );
           case CountryListPage.routeName:
-            trailing = StreamBuilder(
+            trailing = StreamBuilder<CountriesChangedEvent>(
               stream: source.eventBus.on<CountriesChangedEvent>(),
-              builder: (context, _) => Text('${source.sortedCountries.length}'),
+              builder: (context, _) => Text(itemCountFormatter.format(source.sortedCountries.length)),
             );
           case PlaceListPage.routeName:
-            trailing = StreamBuilder(
+            trailing = StreamBuilder<PlacesChangedEvent>(
               stream: source.eventBus.on<PlacesChangedEvent>(),
-              builder: (context, _) => Text('${source.sortedPlaces.length}'),
+              builder: (context, _) => Text(itemCountFormatter.format(source.sortedPlaces.length)),
             );
           case TagListPage.routeName:
-            trailing = StreamBuilder(
+            trailing = StreamBuilder<TagsChangedEvent>(
               stream: source.eventBus.on<TagsChangedEvent>(),
-              builder: (context, _) => Text('${source.sortedTags.length}'),
+              builder: (context, _) => Text(itemCountFormatter.format(source.sortedTags.length)),
             );
         }
 
@@ -404,7 +396,7 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
           // key is expected by test driver
           key: Key('drawer-page-$route'),
           trailing: trailing,
-          navItem: AvesNavItem(route: route),
+          navItem: AvesNavItem(routeName: route),
         );
       }),
     ];
@@ -412,21 +404,21 @@ class _AppDrawerState extends State<AppDrawer> with WidgetsBindingObserver {
 
   Widget binTile(BuildContext context) {
     final source = context.read<CollectionSource>();
-    final trashSize = source.trashedEntries.fold<int>(0, (sum, entry) => sum + (entry.sizeBytes ?? 0));
+    final trashSize = source.trashedEntries.map((entry) => entry.sizeBytes).sum;
 
     const filter = TrashFilter.instance;
     return CollectionNavTile(
       leading: const DrawerFilterIcon(filter: filter),
       title: const DrawerFilterTitle(filter: filter),
-      trailing: Text(formatFileSize(context.locale, trashSize, round: 0)),
+      trailing: Text(formatFileSize(settings.avesLocale, trashSize, round: 0)),
       filters: {filter},
       isSelected: () => currentCollection?.filters.contains(filter) ?? false,
     );
   }
 
   Widget get debugTile => const PageNavTile(
-        // key is expected by test driver
-        key: Key('drawer-debug'),
-        navItem: AvesNavItem(route: AppDebugPage.routeName),
-      );
+    // key is expected by test driver
+    key: Key('drawer-debug'),
+    navItem: AvesNavItem(routeName: AppDebugPage.routeName),
+  );
 }

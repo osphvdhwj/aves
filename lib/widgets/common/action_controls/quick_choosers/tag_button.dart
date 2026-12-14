@@ -10,17 +10,17 @@ import 'package:aves/widgets/common/providers/media_query_data_provider.dart';
 import 'package:aves/widgets/filter_grids/common/filter_nav_page.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class TagButton extends ChooserQuickButton<CollectionFilter> {
-  const TagButton({
-    super.key,
-    required super.blurred,
-    super.onChooserValue,
-    super.focusNode,
-    required super.onPressed,
-  });
+class const TagButton({
+  super.key,
+  required super.blurred,
+  super.onChooserValues,
+  super.focusNode,
+  required super.onPressed,
+}) extends ChooserQuickButton<CollectionFilter> {
+  this : super(allowMultipleSelection: true);
 
   @override
   State<TagButton> createState() => _TagButtonState();
@@ -39,6 +39,7 @@ class _TagButtonState extends ChooserQuickButtonState<TagButton, CollectionFilte
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final source = context.read<CollectionSource?>();
       settings.removeObsoleteRecentTags(source);
     });
@@ -63,11 +64,12 @@ class _TagButtonState extends ChooserQuickButtonState<TagButton, CollectionFilte
           scale: animation,
           alignment: chooserPosition == PopupMenuPosition.over ? Alignment.bottomCenter : Alignment.topCenter,
           child: TagQuickChooser(
-            valueNotifier: chooserValueNotifier,
+            valuesNotifier: chooserValuesNotifier,
             options: options,
             blurred: widget.blurred,
             chooserPosition: chooserPosition,
             pointerGlobalPosition: pointerGlobalPosition,
+            selectionModeNotifier: selectionModeNotifier,
           ),
         ),
       ),

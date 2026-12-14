@@ -2,7 +2,7 @@ import 'package:aves/convert/convert.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:collection/collection.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -15,12 +15,12 @@ class NamingPattern {
   static const processorOptionSeparator = ',';
   static const optionKeyValueSeparator = '=';
 
-  const NamingPattern(this.processors);
+  const new(this.processors);
 
-  factory NamingPattern.from({
+  factory from({
     required String userPattern,
     required int entryCount,
-    required String locale,
+    required String localeBcp47,
   }) {
     final processors = <NamingProcessor>[];
 
@@ -55,7 +55,7 @@ class NamingPattern {
           processors.add(CounterNamingProcessor(start: start ?? defaultCounterStart, padding: padding ?? defaultCounterPadding));
         case DateNamingProcessor.key:
           if (processorOptions != null) {
-            processors.add(DateNamingProcessor(processorOptions.trim(), locale));
+            processors.add(DateNamingProcessor(processorOptions.trim(), localeBcp47));
           }
         case HashNamingProcessor.key:
           if (processorOptions != null) {
@@ -67,6 +67,10 @@ class NamingPattern {
           }
         case NameNamingProcessor.key:
           processors.add(const NameNamingProcessor());
+        case WidthNamingProcessor.key:
+          processors.add(WidthNamingProcessor());
+        case HeightNamingProcessor.key:
+          processors.add(HeightNamingProcessor());
         case TagsNamingProcessor.key:
           processors.add(TagsNamingProcessor(processorOptions?.trim() ?? ''));
         default:
@@ -134,9 +138,12 @@ class NamingPattern {
 
 @immutable
 abstract class NamingProcessor extends Equatable {
-  const NamingProcessor();
+  const new();
 
-  String? process(AvesEntry entry, int index, Map<String, dynamic> fieldValues);
+  @override
+  List<Object?> get props => [];
+
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues);
 
   Set<MetadataField> getRequiredFields() => {};
 }
@@ -148,10 +155,10 @@ class LiteralNamingProcessor extends NamingProcessor {
   @override
   List<Object?> get props => [text];
 
-  const LiteralNamingProcessor(this.text);
+  const new(this.text);
 
   @override
-  String? process(AvesEntry entry, int index, Map<String, dynamic> fieldValues) => text;
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues) => text;
 }
 
 @immutable
@@ -163,10 +170,11 @@ class DateNamingProcessor extends NamingProcessor {
   @override
   List<Object?> get props => [format.pattern];
 
-  DateNamingProcessor(String pattern, String locale) : format = DateFormat(pattern, locale);
+  // format using date pattern with Gregorian calendar
+  new(String pattern, String localeBcp47) : format = DateFormat(pattern, localeBcp47);
 
   @override
-  String? process(AvesEntry entry, int index, Map<String, dynamic> fieldValues) {
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues) {
     final date = entry.bestDate;
     return date != null ? format.format(date) : null;
   }
@@ -182,10 +190,10 @@ class TagsNamingProcessor extends NamingProcessor {
   @override
   List<Object?> get props => [separator];
 
-  TagsNamingProcessor(String separator) : separator = separator.isEmpty ? defaultSeparator : separator;
+  new(String separator) : separator = separator.isEmpty ? defaultSeparator : separator;
 
   @override
-  String? process(AvesEntry entry, int index, Map<String, dynamic> fieldValues) {
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues) {
     return entry.tags.join(separator);
   }
 }
@@ -204,16 +212,15 @@ class MetadataFieldNamingProcessor extends NamingProcessor {
   @override
   List<Object?> get props => [field];
 
-  MetadataFieldNamingProcessor(String field) {
-    final lowerField = field.toLowerCase();
-    this.field = MetadataField.values.firstWhereOrNull((v) => v.name.toLowerCase() == lowerField);
+  new(String field) {
+    this.field = MetadataField.values.safeByName(field, ignoreCase: true);
   }
 
   @override
   Set<MetadataField> getRequiredFields() => {field}.nonNulls.toSet();
 
   @override
-  String? process(AvesEntry entry, int index, Map<String, dynamic> fieldValues) {
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues) {
     return fieldValues[field?.toPlatform]?.toString();
   }
 }
@@ -222,13 +229,30 @@ class MetadataFieldNamingProcessor extends NamingProcessor {
 class NameNamingProcessor extends NamingProcessor {
   static const key = 'name';
 
-  @override
-  List<Object?> get props => [];
-
-  const NameNamingProcessor();
+  const new();
 
   @override
-  String? process(AvesEntry entry, int index, Map<String, dynamic> fieldValues) => entry.filenameWithoutExtension;
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues) => entry.fileNameWithoutExtension;
+}
+
+@immutable
+class WidthNamingProcessor extends NamingProcessor {
+  static const key = 'width';
+
+  @override
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues) {
+    return '${entry.displaySize.width.toInt()}';
+  }
+}
+
+@immutable
+class HeightNamingProcessor extends NamingProcessor {
+  static const key = 'height';
+
+  @override
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues) {
+    return '${entry.displaySize.height.toInt()}';
+  }
 }
 
 @immutable
@@ -243,13 +267,13 @@ class CounterNamingProcessor extends NamingProcessor {
   @override
   List<Object?> get props => [start, padding];
 
-  const CounterNamingProcessor({
+  const new({
     required this.start,
     required this.padding,
   });
 
   @override
-  String? process(AvesEntry entry, int index, Map<String, dynamic> fieldValues) => '${index + start}'.padLeft(padding, '0');
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues) => '${index + start}'.padLeft(padding, '0');
 }
 
 @immutable
@@ -262,16 +286,15 @@ class HashNamingProcessor extends NamingProcessor {
   @override
   List<Object?> get props => [function];
 
-  HashNamingProcessor(String function) {
-    final lowerField = 'hash${function.toLowerCase()}';
-    this.function = MetadataField.values.firstWhereOrNull((v) => v.name.toLowerCase() == lowerField);
+  new(String function) {
+    this.function = MetadataField.values.safeByName('hash$function', ignoreCase: true);
   }
 
   @override
   Set<MetadataField> getRequiredFields() => {function}.nonNulls.toSet();
 
   @override
-  String? process(AvesEntry entry, int index, Map<String, dynamic> fieldValues) {
+  String? process(AvesEntry entry, int index, Map<String, Object?> fieldValues) {
     return fieldValues[function?.toPlatform]?.toString();
   }
 }

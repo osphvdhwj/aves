@@ -3,12 +3,12 @@ import 'dart:math';
 
 import 'package:aves/model/selection.dart';
 import 'package:aves/model/settings/settings.dart';
-import 'package:aves/utils/math_utils.dart';
 import 'package:aves/widgets/common/basic/gestures/gesture_detector.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/extensions/media_query.dart';
 import 'package:aves/widgets/common/grid/sections/list_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:aves_utils/aves_utils.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class GridSelectionGestureDetector<T> extends StatefulWidget {
@@ -19,7 +19,7 @@ class GridSelectionGestureDetector<T> extends StatefulWidget {
   final ValueNotifier<double> appBarHeightNotifier;
   final Widget child;
 
-  const GridSelectionGestureDetector({
+  const new({
     super.key,
     required this.scrollableKey,
     this.selectable = true,
@@ -107,7 +107,7 @@ class _GridSelectionGestureDetectorState<T> extends State<GridSelectionGestureDe
               _lastToIndex = _fromIndex;
               _scrollableInsets = EdgeInsets.only(
                 top: appBarHeight,
-                bottom: context.read<MediaQueryData>().effectiveBottomPadding,
+                bottom: context.read<MediaQueryData>().safeBottomPadding,
               );
               _scrollSpeedFactor = 0;
               _pressing = true;
@@ -154,6 +154,8 @@ class _GridSelectionGestureDetectorState<T> extends State<GridSelectionGestureDe
   void _stopScrollMonitoringTimer() => _scrollMonitoringTimer?.cancel();
 
   void _onLongPressUpdate() {
+    if (!scrollController.hasClients) return;
+
     final dy = _localPosition.dy;
 
     final height = scrollController.position.viewportDimension;

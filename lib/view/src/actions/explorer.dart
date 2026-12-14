@@ -1,16 +1,18 @@
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 extension ExtraExplorerActionView on ExplorerAction {
   String getText(BuildContext context) {
     final l10n = context.l10n;
     return switch (this) {
-      ExplorerAction.addShortcut => l10n.collectionActionAddShortcut,
-      ExplorerAction.setHome => l10n.collectionActionSetHome,
-      ExplorerAction.hide => l10n.chipActionHide,
-      ExplorerAction.stats => l10n.menuActionStats,
+      .addShortcut => l10n.collectionActionAddShortcut,
+      .setHome => l10n.collectionActionSetHome,
+      .hide => l10n.chipActionHide,
+      .map => l10n.menuActionMap,
+      .slideshow => l10n.menuActionSlideshow,
+      .stats => l10n.menuActionStats,
     };
   }
 
@@ -18,10 +20,12 @@ extension ExtraExplorerActionView on ExplorerAction {
 
   IconData _getIconData() {
     return switch (this) {
-      ExplorerAction.addShortcut => AIcons.addShortcut,
-      ExplorerAction.setHome => AIcons.home,
-      ExplorerAction.hide => AIcons.hide,
-      ExplorerAction.stats => AIcons.stats,
+      .addShortcut => AIcons.addShortcut,
+      .setHome => AIcons.home,
+      .hide => AIcons.hide,
+      .map => AIcons.map,
+      .slideshow => AIcons.slideshow,
+      .stats => AIcons.stats,
     };
   }
 }

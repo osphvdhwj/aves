@@ -12,15 +12,12 @@ import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/aves_logo.dart';
 import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
 import 'package:aves/widgets/home/home_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class WelcomePage extends StatefulWidget {
-  const WelcomePage({super.key});
-
+class const WelcomePage({super.key}) extends StatefulWidget {
   @override
   State<WelcomePage> createState() => _WelcomePageState();
 }
@@ -29,19 +26,23 @@ class _WelcomePageState extends State<WelcomePage> {
   bool _hasAcceptedTerms = false;
   late Future<String> _termsLoader;
 
-  static const termsPath = 'assets/terms.md';
-  static const termsDirection = TextDirection.ltr;
+  static const _termsPath = 'assets/terms.md';
+  static const _termsDirection = TextDirection.ltr;
 
   @override
-  void initState() {
-    super.initState();
-    _termsLoader = rootBundle.loadString(termsPath);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initWelcomeSettings());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _termsLoader = DefaultAssetBundle.of(context).loadString(_termsPath);
+
+    final appFlavor = context.read<AppFlavor>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // settings modification should not be called within building methods
+      _initWelcomeSettings(appFlavor);
+    });
   }
 
-  void _initWelcomeSettings() {
-    // this should be done outside of `initState`/`build`
-    settings.setContextualDefaults(context.read<AppFlavor>());
+  void _initWelcomeSettings(AppFlavor appFlavor) {
+    settings.setContextualDefaults(appFlavor);
     // explicitly set consent values to current defaults
     // so they are not subject to future default changes
     settings.isInstalledAppAccessAllowed = SettingsDefaults.isInstalledAppAccessAllowed;
@@ -59,9 +60,9 @@ class _WelcomePageState extends State<WelcomePage> {
               if (snapshot.hasError || snapshot.connectionState != ConnectionState.done) return const SizedBox();
               final terms = snapshot.data!;
               final durations = context.watch<DurationsData>();
-              final isPortrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+              final isPortrait = context.isPortrait;
               return Column(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisSize: .min,
                 children: _toStaggeredList(
                   duration: durations.staggeredAnimation,
                   delay: durations.staggeredAnimationDelay * timeDilation,
@@ -94,7 +95,7 @@ class _WelcomePageState extends State<WelcomePage> {
                             Flexible(
                               child: MarkdownContainer(
                                 data: terms,
-                                textDirection: termsDirection,
+                                textDirection: _termsDirection,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -102,14 +103,14 @@ class _WelcomePageState extends State<WelcomePage> {
                           ] else
                             Flexible(
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                mainAxisAlignment: .spaceEvenly,
                                 children: [
                                   Flexible(
                                     child: Padding(
                                       padding: const EdgeInsets.only(bottom: 8),
                                       child: MarkdownContainer(
                                         data: terms,
-                                        textDirection: termsDirection,
+                                        textDirection: _termsDirection,
                                       ),
                                     ),
                                   ),
@@ -148,13 +149,13 @@ class _WelcomePageState extends State<WelcomePage> {
             ]
           : [
               Row(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisSize: .min,
                 children: [
                   const AvesLogo(size: 48),
                   const SizedBox(width: 16),
                   message,
                 ],
-              )
+              ),
             ]),
       SizedBox(height: padding),
     ];
@@ -167,7 +168,7 @@ class _WelcomePageState extends State<WelcomePage> {
     final switches = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: MarkdownContainer.mobileMaxWidth),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: .start,
         children: [
           SwitchListTile(
             key: const Key('apps-checkbox'),
@@ -238,23 +239,22 @@ class _WelcomePageState extends State<WelcomePage> {
     required Duration delay,
     required Widget Function(Widget) childAnimationBuilder,
     required List<Widget> children,
-  }) =>
-      children
-          .asMap()
-          .map((index, widget) {
-            var child = widget is Flexible ? widget.child : widget;
-            child = AnimationConfiguration.staggeredList(
-              position: index,
-              duration: duration,
-              delay: delay,
-              child: childAnimationBuilder(child),
-            );
-            child = widget is Flexible ? Flexible(child: child) : child;
-            return MapEntry(
-              index,
-              child,
-            );
-          })
-          .values
-          .toList();
+  }) => children
+      .asMap()
+      .map((index, widget) {
+        var child = widget is Flexible ? widget.child : widget;
+        child = AnimationConfiguration.staggeredList(
+          position: index,
+          duration: duration,
+          delay: delay,
+          child: childAnimationBuilder(child),
+        );
+        child = widget is Flexible ? Flexible(child: child) : child;
+        return MapEntry(
+          index,
+          child,
+        );
+      })
+      .values
+      .toList();
 }

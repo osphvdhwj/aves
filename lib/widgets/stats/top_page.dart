@@ -1,10 +1,9 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:aves/locale/intl.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/settings/settings.dart';
-import 'package:aves/ref/locales.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
@@ -17,29 +16,20 @@ import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves/widgets/stats/filter_table.dart';
 import 'package:aves/widgets/viewer/controls/notifications.dart';
 import 'package:csv/csv.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class StatsTopPage<T extends Comparable> extends StatelessWidget with FeedbackMixin {
+class const StatsTopPage<T extends Comparable>({
+  super.key,
+  required final String title,
+  required final int totalEntryCount,
+  required final Map<T, int> entryCountMap,
+  required final CollectionFilter Function(T key) filterBuilder,
+  required final bool sortByCount,
+  required final AFilterCallback onFilterSelection,
+}) extends StatelessWidget with FeedbackMixin {
   static const routeName = '/collection/stats/top';
-
-  final String title;
-  final int totalEntryCount;
-  final Map<T, int> entryCountMap;
-  final CollectionFilter Function(T key) filterBuilder;
-  final bool sortByCount;
-  final AFilterCallback onFilterSelection;
-
-  const StatsTopPage({
-    super.key,
-    required this.title,
-    required this.totalEntryCount,
-    required this.entryCountMap,
-    required this.filterBuilder,
-    required this.sortByCount,
-    required this.onFilterSelection,
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +39,7 @@ class StatsTopPage<T extends Comparable> extends StatelessWidget with FeedbackMi
         title: Text(title),
         actions: [
           IconButton(
-            icon: Icon(AIcons.fileExport),
+            icon: const Icon(AIcons.fileExport),
             onPressed: () => _export(context),
             tooltip: context.l10n.settingsActionExport,
           ),
@@ -58,28 +48,31 @@ class StatsTopPage<T extends Comparable> extends StatelessWidget with FeedbackMi
       body: GestureAreaProtectorStack(
         child: SafeArea(
           bottom: false,
-          child: Builder(builder: (context) {
-            return NotificationListener<SelectFilterNotification>(
-              onNotification: (notification) {
-                onFilterSelection(notification.filter);
-                return true;
-              },
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(vertical: 8) +
-                    EdgeInsets.only(
-                      bottom: context.select<MediaQueryData, double>((mq) => mq.effectiveBottomPadding),
-                    ),
-                child: FilterTable(
-                  totalEntryCount: totalEntryCount,
-                  entryCountMap: entryCountMap,
-                  filterBuilder: filterBuilder,
-                  sortByCount: sortByCount,
-                  maxRowCount: null,
-                  onFilterSelection: onFilterSelection,
+          child: Builder(
+            builder: (context) {
+              return NotificationListener<SelectFilterNotification>(
+                onNotification: (notification) {
+                  onFilterSelection(notification.filter);
+                  return true;
+                },
+                child: SingleChildScrollView(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 8) +
+                      EdgeInsets.only(
+                        bottom: context.select<MediaQueryData, double>((mq) => mq.safeBottomPadding),
+                      ),
+                  child: FilterTable(
+                    totalEntryCount: totalEntryCount,
+                    entryCountMap: entryCountMap,
+                    filterBuilder: filterBuilder,
+                    sortByCount: sortByCount,
+                    maxRowCount: null,
+                    onFilterSelection: onFilterSelection,
+                  ),
                 ),
-              ),
-            );
-          }),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -94,7 +87,7 @@ class StatsTopPage<T extends Comparable> extends StatelessWidget with FeedbackMi
       });
     }
 
-    final csv = const ListToCsvConverter().convert([
+    final csvContent = csv.encode([
       [title, '#'],
       ...sortedEntries.map((kv) {
         final filter = filterBuilder(kv.key);
@@ -108,14 +101,15 @@ class StatsTopPage<T extends Comparable> extends StatelessWidget with FeedbackMi
             label = filter.getLabel(context);
         }
         return [label, count];
-      })
+      }),
     ]);
 
     const mimeType = MimeTypes.csv;
+    final date = DateFormat('yyyyMMdd_HHmmss', IntlUtils.rootLocaleName).format(DateTime.now());
     final success = await storageService.createFile(
-      'aves-stats-${DateFormat('yyyyMMdd_HHmmss', asciiLocale).format(DateTime.now())}${MimeTypes.extensionFor(mimeType)}',
-      mimeType,
-      Uint8List.fromList(utf8.encode(csv)),
+      basename: 'aves-stats-$date',
+      mimeType: mimeType,
+      bytes: utf8.encode(csvContent),
     );
     if (success != null) {
       if (success) {

@@ -8,7 +8,7 @@ class ColorIndicator extends StatelessWidget {
 
   static const double radius = 16;
 
-  const ColorIndicator({
+  const new({
     super.key,
     required this.value,
     this.alternate,
@@ -24,8 +24,8 @@ class ColorIndicator extends StatelessWidget {
     final _alternate = alternate;
     if (_value != null && _alternate != null && _alternate != _value) {
       gradient = LinearGradient(
-        begin: AlignmentDirectional.topStart,
-        end: AlignmentDirectional.bottomEnd,
+        begin: .topStart,
+        end: .bottomEnd,
         colors: [_value, _value, _alternate, _alternate],
         stops: const [0, .5, .5, 1],
       );

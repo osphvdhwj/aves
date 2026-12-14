@@ -3,17 +3,13 @@ import 'dart:io';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class RenameStoredAlbumDialog extends StatefulWidget {
+class const RenameStoredAlbumDialog({
+  super.key,
+  required final String album,
+}) extends StatefulWidget {
   static const routeName = '/dialog/rename_stored_album';
-
-  final String album;
-
-  const RenameStoredAlbumDialog({
-    super.key,
-    required this.album,
-  });
 
   @override
   State<RenameStoredAlbumDialog> createState() => _RenameStoredAlbumDialogState();
@@ -47,19 +43,20 @@ class _RenameStoredAlbumDialogState extends State<RenameStoredAlbumDialog> {
   Widget build(BuildContext context) {
     return AvesDialog(
       content: ValueListenableBuilder<bool>(
-          valueListenable: _existsNotifier,
-          builder: (context, exists, child) {
-            return TextField(
-              controller: _nameController,
-              decoration: InputDecoration(
-                labelText: context.l10n.renameAlbumDialogLabel,
-                helperText: exists ? context.l10n.renameAlbumDialogLabelAlreadyExistsHelper : '',
-              ),
-              autofocus: true,
-              onChanged: (_) => _validate(),
-              onSubmitted: (_) => _submit(context),
-            );
-          }),
+        valueListenable: _existsNotifier,
+        builder: (context, exists, child) {
+          return TextField(
+            controller: _nameController,
+            decoration: InputDecoration(
+              labelText: context.l10n.renameAlbumDialogLabel,
+              helperText: exists ? context.l10n.renameAlbumDialogLabelAlreadyExistsHelper : '',
+            ),
+            autofocus: true,
+            onChanged: (_) => _validate(),
+            onSubmitted: (_) => _submit(context),
+          );
+        },
+      ),
       actions: [
         const CancelButton(),
         ValueListenableBuilder<bool>(
@@ -81,16 +78,17 @@ class _RenameStoredAlbumDialogState extends State<RenameStoredAlbumDialog> {
   }
 
   Future<void> _validate() async {
-    final newName = _nameController.text;
+    final newName = _nameController.text.trim();
     final path = _buildAlbumPath(newName);
     final exists = newName.isNotEmpty && await FileSystemEntity.type(path) != FileSystemEntityType.notFound;
     _existsNotifier.value = exists && newName != initialValue;
+    // allow existing target
     _isValidNotifier.value = newName.isNotEmpty;
   }
 
   void _submit(BuildContext context) {
     if (_isValidNotifier.value) {
-      Navigator.maybeOf(context)?.pop(_nameController.text);
+      Navigator.maybeOf(context)?.pop<String>(_nameController.text);
     }
   }
 }

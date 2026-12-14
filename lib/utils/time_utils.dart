@@ -1,31 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-const hoursInDay = 24;
-const minutesInHour = 60;
-const secondsInMinute = 60;
-
-extension ExtraDateTime on DateTime {
-  bool isAtSameYearAs(DateTime? other) => year == other?.year;
-
-  bool isAtSameMonthAs(DateTime? other) => isAtSameYearAs(other) && month == other?.month;
-
-  bool isAtSameDayAs(DateTime? other) => isAtSameMonthAs(other) && day == other?.day;
-
-  bool get isToday => isAtSameDayAs(DateTime.now());
-
-  bool get isYesterday => isAtSameDayAs(DateTime.now().subtract(const Duration(days: 1)));
-
-  bool get isThisMonth => isAtSameMonthAs(DateTime.now());
-
-  bool get isThisYear => isAtSameYearAs(DateTime.now());
-
-  DateTime get date => DateTime(year, month, day);
-
-  DateTime addMonths(int months) => DateTime(year, month + months, day, hour, minute, second, millisecond, microsecond);
-
-  DateTime addDays(int days) => DateTime(year, month, day + days, hour, minute, second, millisecond, microsecond);
-}
-
 extension ExtraDuration on Duration {
   // using `Duration.inDays` may yield surprising results when crossing DST boundaries
   // because a day will not have 24 hours, so we use the following approximation instead
@@ -36,7 +10,7 @@ final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
 // Overflowing timestamps that are supposed to be in milliseconds
 // will be retried after stripping extra digits.
-const _millisMaxDigits = 13; // 13 digits can go up to 2286/11/20
+const int _millisMaxDigits = 13; // 13 digits can go up to 2286/11/20
 
 DateTime? dateTimeFromMillis(int? millis, {bool isUtc = false}) {
   // exclude `0` and `-1` as they are both used as default values

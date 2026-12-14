@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:aves/model/entry/entry.dart';
-import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/widgets/viewer/controls/cast.dart';
 import 'package:aves/widgets/viewer/controls/events.dart';
@@ -43,7 +42,7 @@ class ViewerController with CastMixin {
     Tween<double>(begin: 1.2, end: 1),
   ];
 
-  ViewerController({
+  new({
     ScaleLevel initialScale = const ScaleLevel(ref: ScaleReference.contained),
     this.transition = ViewerTransition.parallax,
     this.repeat = false,
@@ -69,8 +68,9 @@ class ViewerController with CastMixin {
     if (kFlutterMemoryAllocationsEnabled) {
       LeakTracking.dispatchObjectDisposed(object: this);
     }
-    entryNotifier.removeListener(_onEntryChanged);
-    windowService.setColorMode(wideColorGamut: false, hdr: false);
+    // TODO TLAD [hdr] enable when ready
+    // windowService.setColorMode(wideColorGamut: false, hdr: false);
+    entryNotifier.dispose();
     _autopilotNotifier.dispose();
     _clearAutopilotAnimations();
     _stopPlayTimer();
@@ -78,12 +78,13 @@ class ViewerController with CastMixin {
   }
 
   Future<void> _onEntryChanged() async {
-    if (await windowService.supportsHdr()) {
-      await windowService.setColorMode(
-        wideColorGamut: false,
-        hdr: entryNotifier.value?.isHdr ?? false,
-      );
-    }
+    // TODO TLAD [hdr] enable when ready
+    // if (await windowService.supportsHdr()) {
+    //   await windowService.setColorMode(
+    //     wideColorGamut: false,
+    //     hdr: entryNotifier.value?.isHdr ?? false,
+    //   );
+    // }
   }
 
   void _onAutopilotChanged() {
@@ -135,7 +136,7 @@ class ViewerController with CastMixin {
       controller: animationController,
       animation: animation,
     );
-    Future.delayed(ADurations.viewerHorizontalPageAnimation).then((_) => _autopilotAnimators[vsync]?.controller.forward());
+    Future.delayed(ADurations.viewerHorizontalPageAnimation, () => _autopilotAnimators[vsync]?.controller.forward());
   }
 }
 
@@ -143,7 +144,7 @@ class _AutopilotAnimators {
   final AnimationController controller;
   final CurvedAnimation animation;
 
-  _AutopilotAnimators({
+  new({
     required this.controller,
     required this.animation,
   });

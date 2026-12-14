@@ -1,47 +1,56 @@
 import 'package:aves/geo/uri.dart';
 import 'package:aves/model/device.dart';
 import 'package:aves/model/entry/entry.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_lens.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/add_shortcut_dialog.dart';
+import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/dialogs/map/style_selection_dialog.dart';
 import 'package:aves/widgets/map/map_page.dart';
 import 'package:aves_map/aves_map.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class MapActionDelegate with FeedbackMixin {
   final AvesMapController controller;
 
-  const MapActionDelegate(this.controller);
+  const new(this.controller);
+
+  bool _isMapPage(BuildContext context) => context.currentRouteName == MapPage.routeName;
 
   bool isVisible(BuildContext context, MapAction action) {
     switch (action) {
-      case MapAction.selectStyle:
-      case MapAction.openMapApp:
-      case MapAction.zoomIn:
-      case MapAction.zoomOut:
+      case .selectStyle:
+      case .zoomIn:
+      case .zoomOut:
         return true;
-      case MapAction.addShortcut:
-        return device.canPinShortcut && context.currentRouteName == MapPage.routeName;
+      case .openMapApp:
+        return _isMapPage(context);
+      case .addShortcut:
+        return _isMapPage(context) && device.canPinShortcut;
+      case .toggleItemTrack:
+        return _isMapPage(context);
     }
   }
 
   void onActionSelected(BuildContext context, MapAction action) {
     switch (action) {
-      case MapAction.selectStyle:
+      case .selectStyle:
         selectStyle(context);
-      case MapAction.openMapApp:
+      case .openMapApp:
         OpenMapAppNotification().dispatch(context);
-      case MapAction.zoomIn:
+      case .zoomIn:
         controller.zoomBy(1);
-      case MapAction.zoomOut:
+      case .zoomOut:
         controller.zoomBy(-1);
-      case MapAction.addShortcut:
+      case .addShortcut:
         _addShortcut(context);
+      case .toggleItemTrack:
+        settings.mapShowItemTracks = !settings.mapShowItemTracks;
     }
   }
 
@@ -62,7 +71,7 @@ class MapActionDelegate with FeedbackMixin {
     }
 
     final collection = context.read<CollectionLens>();
-    final result = await showDialog<(AvesEntry?, String)>(
+    final result = await showAvesDialog<(AvesEntry?, String)>(
       context: context,
       builder: (context) => AddShortcutDialog(
         defaultName: '',
@@ -89,4 +98,4 @@ class MapActionDelegate with FeedbackMixin {
   }
 }
 
-class OpenMapAppNotification extends Notification {}
+class OpenMapAppNotification extends Notification;

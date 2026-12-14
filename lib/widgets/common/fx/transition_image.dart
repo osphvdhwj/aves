@@ -1,30 +1,23 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 
 // adapted from Flutter `_ImageState` in `/widgets/image.dart`
-// and `DecorationImagePainter` in `/painting/decoration_image.dart`
+// and `paintImage` in `/painting/decoration_image.dart`
 // to transition between 2 different fits during hero animation:
 // - BoxFit.cover at t=0
 // - BoxFit.contain at t=1
 
-class TransitionImage extends StatefulWidget {
-  final ImageProvider image;
-  final ValueListenable<double> animation;
-  final BoxFit thumbnailFit, viewerFit;
-  final Color? background;
-
-  const TransitionImage({
-    super.key,
-    required this.image,
-    required this.animation,
-    required this.thumbnailFit,
-    required this.viewerFit,
-    this.background,
-  });
-
+class const TransitionImage({
+  super.key,
+  required final ImageProvider image,
+  required final ValueListenable<double> animation,
+  required final BoxFit thumbnailFit,
+  required final BoxFit viewerFit,
+  final Color? background,
+}) extends StatefulWidget {
   @override
   State<TransitionImage> createState() => _TransitionImageState();
 }
@@ -35,7 +28,10 @@ class _TransitionImageState extends State<TransitionImage> with WidgetsBindingOb
   bool _isListeningToStream = false;
   bool _wasSynchronouslyLoaded = false;
   late DisposableBuildContext<State<TransitionImage>> _scrollAwareContext;
+  Object? _lastException;
   ImageStreamCompleterHandle? _completerHandle;
+
+  bool _isPaused = false;
 
   @override
   void initState() {
@@ -57,15 +53,16 @@ class _TransitionImageState extends State<TransitionImage> with WidgetsBindingOb
 
   @override
   void didChangeDependencies() {
+    super.didChangeDependencies();
     _resolveImage();
 
-    if (TickerMode.of(context)) {
-      _listenToStream();
-    } else {
-      _stopListeningToStream(keepStreamAlive: true);
-    }
+    _isPaused = !TickerMode.valuesOf(context).enabled || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
-    super.didChangeDependencies();
+    if (_isPaused) {
+      _stopListeningToStream(keepStreamAlive: true);
+    } else {
+      _listenToStream();
+    }
   }
 
   @override
@@ -73,6 +70,7 @@ class _TransitionImageState extends State<TransitionImage> with WidgetsBindingOb
     super.didUpdateWidget(oldWidget);
     if (widget.image != oldWidget.image) {
       _resolveImage();
+      _listenToStream();
     }
   }
 
@@ -95,7 +93,20 @@ class _TransitionImageState extends State<TransitionImage> with WidgetsBindingOb
 
   ImageStreamListener _getListener({bool recreateListener = false}) {
     if (_imageStreamListener == null || recreateListener) {
-      _imageStreamListener = ImageStreamListener(_handleImageFrame);
+      _lastException = null;
+      _imageStreamListener = ImageStreamListener(
+        _handleImageFrame,
+        onError: kDebugMode
+            ? (error, stackTrace) {
+                setState(() {
+                  _lastException = error;
+                });
+                assert(() {
+                  throw error; // Ensures the error message is printed to the console.
+                }());
+              }
+            : null,
+      );
     }
     return _imageStreamListener!;
   }
@@ -103,13 +114,22 @@ class _TransitionImageState extends State<TransitionImage> with WidgetsBindingOb
   void _handleImageFrame(ImageInfo imageInfo, bool synchronousCall) {
     setState(() {
       _replaceImage(info: imageInfo);
+      _lastException = null;
       _wasSynchronouslyLoaded = _wasSynchronouslyLoaded | synchronousCall;
     });
+    if (_isPaused) {
+      _stopListeningToStream(keepStreamAlive: true);
+    }
   }
 
   void _replaceImage({required ImageInfo? info}) {
     final ImageInfo? oldImageInfo = _imageInfo;
-    SchedulerBinding.instance.addPostFrameCallback((_) => oldImageInfo?.dispose());
+    if (oldImageInfo != null) {
+      SchedulerBinding.instance.addPostFrameCallback(
+        (_) => oldImageInfo.dispose(),
+        debugLabel: 'TransitionImage.disposeOldInfo',
+      );
+    }
     _imageInfo = info;
   }
 
@@ -141,11 +161,10 @@ class _TransitionImageState extends State<TransitionImage> with WidgetsBindingOb
       return;
     }
 
+    _isListeningToStream = true;
     _imageStream!.addListener(_getListener());
     _completerHandle?.dispose();
     _completerHandle = null;
-
-    _isListeningToStream = true;
   }
 
   /// Stops listening to the image stream, if this state object has attached a
@@ -168,8 +187,34 @@ class _TransitionImageState extends State<TransitionImage> with WidgetsBindingOb
     _isListeningToStream = false;
   }
 
+  Widget _debugBuildErrorWidget(BuildContext context, Object error) {
+    return Stack(
+      alignment: .center,
+      children: <Widget>[
+        const Positioned.fill(child: Placeholder(color: Color(0xCF8D021F))),
+        Padding(
+          padding: const EdgeInsets.all(4.0),
+          child: FittedBox(
+            child: Text(
+              '$error',
+              textAlign: .center,
+              textDirection: .ltr,
+              style: const TextStyle(shadows: <Shadow>[Shadow(blurRadius: 1.0)]),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_lastException != null) {
+      if (kDebugMode) {
+        return _debugBuildErrorWidget(context, _lastException!);
+      }
+    }
+
     return ValueListenableBuilder<double>(
       valueListenable: widget.animation,
       builder: (context, t, child) => CustomPaint(
@@ -186,25 +231,18 @@ class _TransitionImageState extends State<TransitionImage> with WidgetsBindingOb
   }
 }
 
-class _TransitionImagePainter extends CustomPainter {
-  final ui.Image? image;
-  final double scale, t;
-  final Color? background;
-  final BoxFit thumbnailFit, viewerFit;
-
+class const _TransitionImagePainter({
+  required final ui.Image? image,
+  required final double scale,
+  required final double t,
+  required final BoxFit thumbnailFit,
+  required final BoxFit viewerFit,
+  required final Color? background,
+}) extends CustomPainter {
   static final _paint = Paint()
     ..isAntiAlias = false
-    ..filterQuality = FilterQuality.low;
+    ..filterQuality = FilterQuality.medium;
   static const _alignment = Alignment.center;
-
-  const _TransitionImagePainter({
-    required this.image,
-    required this.scale,
-    required this.t,
-    required this.thumbnailFit,
-    required this.viewerFit,
-    required this.background,
-  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -228,12 +266,9 @@ class _TransitionImagePainter extends CustomPainter {
     final dx = halfWidthDelta + _alignment.x * halfWidthDelta;
     final dy = halfHeightDelta + _alignment.y * halfHeightDelta;
     final destinationPosition = Offset(dx, dy);
-
     final destinationRect = destinationPosition & destinationSize;
-    final sourceRect = _alignment.inscribe(
-      sourceSize,
-      Offset.zero & inputSize,
-    );
+
+    final sourceRect = _alignment.inscribe(sourceSize, Offset.zero & inputSize);
     if (background != null) {
       // deflate to avoid background artifact around opaque image
       canvas.drawRect(destinationRect.deflate(1), Paint()..color = background!);

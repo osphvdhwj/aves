@@ -1,5 +1,6 @@
 package deckers.thibault.aves.metadata.metadataextractor
 
+import com.adobe.internal.xmp.options.ParseOptions
 import com.drew.imaging.ImageProcessingException
 import com.drew.lang.ByteArrayReader
 import com.drew.lang.SequentialByteArrayReader
@@ -11,12 +12,11 @@ import com.drew.metadata.icc.IccReader
 import com.drew.metadata.iptc.IptcReader
 import com.drew.metadata.photoshop.PhotoshopDirectory
 import com.drew.metadata.photoshop.PhotoshopReader
-import java.util.Arrays
 
-// adapted from `PhotoshopReader` to prevent OOM from reading large XMP
-// as of `metadata-extractor` v2.18.0, there is no way to customize the Photoshop reader
+// adapted from `metadata-extractor` v2.22.0 `PhotoshopReader` to prevent OOM from reading large XMP
+// as of `metadata-extractor` v2.22.0, there is no way to customize the Photoshop reader
 // without copying the whole `extract` function
-class SafePhotoshopReader : PhotoshopReader() {
+class SafePhotoshopReader(val xmpParseOptions: ParseOptions) : PhotoshopReader() {
     override fun extract(reader: SequentialReader, length: Int, metadata: Metadata, parentDirectory: Directory?) {
         val directory = PhotoshopDirectory()
         metadata.addDirectory(directory)
@@ -89,10 +89,10 @@ class SafePhotoshopReader : PhotoshopReader() {
                         PhotoshopDirectory.TAG_EXIF_DATA_1,
                         PhotoshopDirectory.TAG_EXIF_DATA_3 -> ExifReader().extract(ByteArrayReader(tagBytes), metadata, 0, directory)
 
-                        PhotoshopDirectory.TAG_XMP_DATA -> SafeXmpReader().extract(tagBytes, metadata, directory)
+                        PhotoshopDirectory.TAG_XMP_DATA -> SafeXmpReader(xmpParseOptions).extract(tagBytes, metadata, directory)
                         in 0x07D0..0x0BB6 -> {
                             clippingPathCount++
-                            tagBytes = Arrays.copyOf(tagBytes, tagBytes.size + description.length + 1)
+                            tagBytes = tagBytes.copyOf(tagBytes.size + description.length + 1)
                             // Append description(name) to end of byte array with 1 byte before the description representing the length
                             for (i in tagBytes.size - description.length - 1 until tagBytes.size) {
                                 if (i % (tagBytes.size - description.length - 1 + description.length) == 0) tagBytes[i] = description.length.toByte() else tagBytes[i] = description[i - (tagBytes.size - description.length - 1)].code.toByte()

@@ -2,17 +2,17 @@ import 'package:aves_map/aves_map.dart';
 import 'package:aves_map/src/marker/arrow_painter.dart';
 import 'package:collection/collection.dart';
 import 'package:custom_rounded_rectangle_border/custom_rounded_rectangle_border.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:intl/intl.dart' as intl;
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
-class ImageMarker extends StatelessWidget {
-  final int? count;
-  final intl.NumberFormat countFormatter;
-  final bool drawArrow;
-  final Widget Function(double extent) buildThumbnailImage;
-
+class const ImageMarker({
+  super.key,
+  required final int? count,
+  required final String Function(num count) countFormatter,
+  final bool drawArrow = true,
+  required final Widget Function(double extent) buildThumbnailImage,
+}) extends StatelessWidget {
   static const double outerBorderRadiusDim = 8;
   static const outerBorderWidth = MapThemeData.markerOuterBorderWidth;
   static const innerBorderWidth = MapThemeData.markerInnerBorderWidth;
@@ -21,14 +21,6 @@ class ImageMarker extends StatelessWidget {
   static const outerBorderRadius = BorderRadius.all(Radius.circular(outerBorderRadiusDim));
   static const innerRadius = Radius.circular(outerBorderRadiusDim - outerBorderWidth);
   static const innerBorderRadius = BorderRadius.all(innerRadius);
-
-  ImageMarker({
-    super.key,
-    required this.count,
-    required String? locale,
-    this.drawArrow = true,
-    required this.buildThumbnailImage,
-  }) : countFormatter = intl.NumberFormat.decimalPattern(locale);
 
   @override
   Widget build(BuildContext context) {
@@ -47,18 +39,22 @@ class ImageMarker extends StatelessWidget {
     final innerBorderColor = MapThemeData.markerThemedInnerBorderColor(isDark);
 
     final outerDecoration = BoxDecoration(
-      border: Border.fromBorderSide(BorderSide(
-        color: outerBorderColor,
-        width: outerBorderWidth,
-      )),
+      border: Border.fromBorderSide(
+        BorderSide(
+          color: outerBorderColor,
+          width: outerBorderWidth,
+        ),
+      ),
       borderRadius: outerBorderRadius,
     );
 
     final innerDecoration = BoxDecoration(
-      border: Border.fromBorderSide(BorderSide(
-        color: innerBorderColor,
-        width: innerBorderWidth,
-      )),
+      border: Border.fromBorderSide(
+        BorderSide(
+          color: innerBorderColor,
+          width: innerBorderWidth,
+        ),
+      ),
       borderRadius: innerBorderRadius,
     );
 
@@ -71,7 +67,8 @@ class ImageMarker extends StatelessWidget {
       ),
     );
 
-    if (count != null) {
+    final _count = count;
+    if (_count != null) {
       final borderSide = BorderSide(
         color: innerBorderColor,
         width: innerBorderWidth,
@@ -86,7 +83,7 @@ class ImageMarker extends StatelessWidget {
               shape: _buildCornerDetailShape(context, borderSide),
             ),
             child: Text(
-              countFormatter.format(count),
+              countFormatter(_count),
               style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onPrimary,

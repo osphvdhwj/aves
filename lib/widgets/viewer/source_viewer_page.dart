@@ -1,15 +1,15 @@
 import 'package:aves/widgets/common/aves_highlight.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_highlight/themes/darcula.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SourceViewerPage extends StatefulWidget {
   static const routeName = '/viewer/source';
 
   final Future<String> Function() loader;
 
-  const SourceViewerPage({
+  const new({
     super.key,
     required this.loader,
   });
@@ -21,7 +21,7 @@ class SourceViewerPage extends StatefulWidget {
 class _SourceViewerPageState extends State<SourceViewerPage> {
   late Future<String> _loader;
 
-  static const maxCodeSize = 2 << 16; // 128kB
+  static const maxCodeSize = 128 * (1 << 10); // KiB
 
   @override
   void initState() {

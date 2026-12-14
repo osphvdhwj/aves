@@ -7,14 +7,14 @@ import 'package:aves/widgets/about/about_page.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/search/page.dart';
 import 'package:aves/widgets/debug/app_debug_page.dart';
-import 'package:aves/widgets/explorer/explorer_page.dart';
+import 'package:aves/widgets/explorer/page.dart';
 import 'package:aves/widgets/filter_grids/albums_page.dart';
 import 'package:aves/widgets/filter_grids/countries_page.dart';
 import 'package:aves/widgets/filter_grids/places_page.dart';
 import 'package:aves/widgets/filter_grids/tags_page.dart';
 import 'package:aves/widgets/home/home_page.dart';
 import 'package:aves/widgets/settings/settings_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NavigationDisplay {
   static String getFilterTitle(BuildContext context, CollectionFilter? filter) {
@@ -27,6 +27,7 @@ class NavigationDisplay {
     if (filter == TypeFilter.motionPhoto) return l10n.drawerCollectionMotionPhotos;
     if (filter == TypeFilter.panorama) return l10n.drawerCollectionPanoramas;
     if (filter == TypeFilter.raw) return l10n.drawerCollectionRaws;
+    if (filter == TypeFilter.slowMotion) return l10n.drawerCollectionSlowMotionVideos;
     if (filter == TypeFilter.sphericalVideo) return l10n.drawerCollectionSphericalVideos;
     return filter.getLabel(context);
   }

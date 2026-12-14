@@ -1,5 +1,5 @@
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'aves_dialog.dart';
 
@@ -8,7 +8,7 @@ class VideoSpeedDialog extends StatefulWidget {
 
   final double current, min, max;
 
-  const VideoSpeedDialog({
+  const new({
     super.key,
     required this.current,
     required this.min,
@@ -35,8 +35,8 @@ class _VideoSpeedDialogState extends State<VideoSpeedDialog> {
     return AvesDialog(
       horizontalContentPadding: 4,
       content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: .min,
+        crossAxisAlignment: .start,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -72,5 +72,5 @@ class _VideoSpeedDialogState extends State<VideoSpeedDialog> {
     );
   }
 
-  void _submit(BuildContext context) => Navigator.maybeOf(context)?.pop(_speed);
+  void _submit(BuildContext context) => Navigator.maybeOf(context)?.pop<double>(_speed);
 }

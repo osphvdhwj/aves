@@ -1,17 +1,13 @@
 import 'package:aves/model/dynamic_albums.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class RenameDynamicAlbumDialog extends StatefulWidget {
+class const RenameDynamicAlbumDialog({
+  super.key,
+  required final String name,
+}) extends StatefulWidget {
   static const routeName = '/dialog/rename_dynamic_album';
-
-  final String name;
-
-  const RenameDynamicAlbumDialog({
-    super.key,
-    required this.name,
-  });
 
   @override
   State<RenameDynamicAlbumDialog> createState() => _RenameDynamicAlbumDialogState();
@@ -43,19 +39,20 @@ class _RenameDynamicAlbumDialogState extends State<RenameDynamicAlbumDialog> {
   Widget build(BuildContext context) {
     return AvesDialog(
       content: ValueListenableBuilder<bool>(
-          valueListenable: _existsNotifier,
-          builder: (context, exists, child) {
-            return TextField(
-              controller: _nameController,
-              decoration: InputDecoration(
-                labelText: context.l10n.renameAlbumDialogLabel,
-                helperText: exists ? context.l10n.dynamicAlbumAlreadyExists : '',
-              ),
-              autofocus: true,
-              onChanged: (_) => _validate(),
-              onSubmitted: (_) => _submit(context),
-            );
-          }),
+        valueListenable: _existsNotifier,
+        builder: (context, exists, child) {
+          return TextField(
+            controller: _nameController,
+            decoration: InputDecoration(
+              labelText: context.l10n.renameAlbumDialogLabel,
+              helperText: exists ? context.l10n.dynamicAlbumAlreadyExists : '',
+            ),
+            autofocus: true,
+            onChanged: (_) => _validate(),
+            onSubmitted: (_) => _submit(context),
+          );
+        },
+      ),
       actions: [
         const CancelButton(),
         ValueListenableBuilder<bool>(
@@ -87,7 +84,7 @@ class _RenameDynamicAlbumDialogState extends State<RenameDynamicAlbumDialog> {
 
   void _submit(BuildContext context) {
     if (_isValidNotifier.value) {
-      Navigator.maybeOf(context)?.pop(_formatAlbumName());
+      Navigator.maybeOf(context)?.pop<String>(_formatAlbumName());
     }
   }
 }

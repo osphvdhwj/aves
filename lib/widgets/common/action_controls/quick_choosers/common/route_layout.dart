@@ -1,21 +1,14 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // adapted from Flutter `_PopupMenuRouteLayout` in `/material/popup_menu.dart`
-class QuickChooserRouteLayout extends SingleChildLayoutDelegate {
-  final RelativeRect triggerRect;
-  final PopupMenuPosition menuPosition;
-  final EdgeInsets padding;
-  final Set<Rect> avoidBounds;
-
+class QuickChooserRouteLayout(
+  final RelativeRect triggerRect,
+  final PopupMenuPosition menuPosition,
+  final EdgeInsets padding,
+  final Set<Rect> avoidBounds,
+) extends SingleChildLayoutDelegate {
   static const double _kMenuScreenPadding = 8.0;
-
-  QuickChooserRouteLayout(
-    this.triggerRect,
-    this.menuPosition,
-    this.padding,
-    this.avoidBounds,
-  );
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -31,9 +24,9 @@ class QuickChooserRouteLayout extends SingleChildLayoutDelegate {
 
     double y;
     switch (menuPosition) {
-      case PopupMenuPosition.over:
+      case .over:
         y = triggerRect.top - childSize.height;
-      case PopupMenuPosition.under:
+      case .under:
         y = size.height - triggerRect.bottom;
     }
     double x = (triggerRect.left + (size.width - triggerRect.right) - childSize.width) / 2;

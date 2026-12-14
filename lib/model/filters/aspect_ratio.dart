@@ -4,48 +4,47 @@ import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:flutter/widgets.dart';
 
-class AspectRatioFilter extends CollectionFilter {
+class const AspectRatioFilter(
+  final double threshold,
+  final String op, {
+  super.reversed = false,
+}) extends CollectionFilter {
   static const type = 'aspect_ratio';
 
-  final double threshold;
-  final String op;
-  late final EntryPredicate _test;
-
-  static final landscape = AspectRatioFilter(1, QueryFilter.opGreater);
-  static final portrait = AspectRatioFilter(1, QueryFilter.opLower);
+  static const landscape = AspectRatioFilter(1, QueryFilter.opGreater);
+  static const portrait = AspectRatioFilter(1, QueryFilter.opLower);
 
   @override
   List<Object?> get props => [threshold, op, reversed];
 
-  AspectRatioFilter(this.threshold, this.op, {super.reversed = false}) {
-    switch (op) {
-      case QueryFilter.opEqual:
-        _test = (entry) => entry.displayAspectRatio == threshold;
-      case QueryFilter.opLower:
-        _test = (entry) => entry.displayAspectRatio < threshold;
-      case QueryFilter.opGreater:
-        _test = (entry) => entry.displayAspectRatio > threshold;
-    }
-  }
-
-  factory AspectRatioFilter.fromMap(Map<String, dynamic> json) {
+  factory fromMap(Map<String, Object?> json) {
     return AspectRatioFilter(
       json['threshold'] as double,
       json['op'] as String,
-      reversed: json['reversed'] ?? false,
+      reversed: json['reversed'] as bool? ?? false,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'threshold': threshold,
-        'op': op,
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'threshold': threshold,
+    'op': op,
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
-  EntryPredicate get positiveTest => _test;
+  EntryPredicate get positiveTest {
+    switch (op) {
+      case QueryFilter.opEqual:
+        return (entry) => entry.displayAspectRatio == threshold;
+      case QueryFilter.opLower:
+        return (entry) => entry.displayAspectRatio < threshold;
+      case QueryFilter.opGreater:
+        return (entry) => entry.displayAspectRatio > threshold;
+    }
+    return (entry) => false;
+  }
 
   @override
   bool get exclusiveProp => true;
@@ -68,7 +67,13 @@ class AspectRatioFilter extends CollectionFilter {
   }
 
   @override
-  Widget? iconBuilder(BuildContext context, double size, {bool allowGenericIcon = true}) => Icon(AIcons.aspectRatio, size: size);
+  Widget? iconBuilder(BuildContext context, double size, {bool allowGenericIcon = true}) {
+    final isPortrait = op == QueryFilter.opLower;
+    return RotatedBox(
+      quarterTurns: isPortrait ? 1 : 0,
+      child: Icon(AIcons.aspectRatioLandscape, size: size),
+    );
+  }
 
   @override
   String get category => type;

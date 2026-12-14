@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:aves/app_mode.dart';
+import 'package:aves/locale/calendar/calendar_utils.dart';
 import 'package:aves/model/app/permissions.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/favourites.dart';
 import 'package:aves/model/filters/favourite.dart';
+import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/mime.dart';
 import 'package:aves/model/selection.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -21,12 +23,13 @@ import 'package:aves/widgets/collection/grid/list_details_theme.dart';
 import 'package:aves/widgets/collection/grid/section_layout.dart';
 import 'package:aves/widgets/collection/grid/tile.dart';
 import 'package:aves/widgets/collection/loading.dart';
+import 'package:aves/widgets/common/bars/bottom_bar/common.dart';
+import 'package:aves/widgets/common/bars/bottom_bar/padding_sliver.dart';
 import 'package:aves/widgets/common/basic/draggable_scrollbar/scrollbar.dart';
 import 'package:aves/widgets/common/basic/insets.dart';
 import 'package:aves/widgets/common/behaviour/routes.dart';
 import 'package:aves/widgets/common/behaviour/sloppy_scroll_physics.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:aves/widgets/common/extensions/media_query.dart';
 import 'package:aves/widgets/common/grid/draggable_thumb_label.dart';
 import 'package:aves/widgets/common/grid/item_tracker.dart';
 import 'package:aves/widgets/common/grid/scaling.dart';
@@ -45,34 +48,37 @@ import 'package:aves/widgets/common/thumbnail/decorated.dart';
 import 'package:aves/widgets/common/thumbnail/image.dart';
 import 'package:aves/widgets/common/thumbnail/notifications.dart';
 import 'package:aves/widgets/common/tile_extent_controller.dart';
-import 'package:aves/widgets/navigation/nav_bar/nav_bar.dart';
 import 'package:aves/widgets/viewer/entry_viewer_page.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
-class CollectionGrid extends StatefulWidget {
-  final String settingsRouteKey;
-
+class const CollectionGrid({
+  super.key,
+  required final String settingsRouteKey,
+}) extends StatefulWidget {
   static const double extentMin = 46;
   static const double extentMax = 300;
-  static const double fixedExtentLayoutSpacing = 2;
-  static const double mosaicLayoutSpacing = 4;
 
   static int get columnCountDefault => settings.useTvLayout ? 6 : 4;
 
-  const CollectionGrid({
-    super.key,
-    required this.settingsRouteKey,
-  });
-
   @override
   State<CollectionGrid> createState() => _CollectionGridState();
+
+  static double spacingForLayout(TileLayout layout) {
+    switch (layout) {
+      case .mosaic:
+        return 4;
+      case .grid:
+      case .list:
+      case .calendar:
+        return 2;
+    }
+  }
 }
 
 class _CollectionGridState extends State<CollectionGrid> {
@@ -88,8 +94,24 @@ class _CollectionGridState extends State<CollectionGrid> {
 
   @override
   Widget build(BuildContext context) {
-    final spacing = context.select<Settings, double>((v) => v.getTileLayout(settingsRouteKey) == TileLayout.mosaic ? CollectionGrid.mosaicLayoutSpacing : CollectionGrid.fixedExtentLayoutSpacing);
-    if (_tileExtentController?.spacing != spacing) {
+    final filters = context.select<CollectionLens, Set<CollectionFilter>>((v) => v.visibleFilters);
+    final (isCalendar, spacing) = context.select<Settings, (bool, double)>((v) {
+      final layout = v.getEffectiveCollectionTileLayout(filters);
+      return (layout == .calendar, CollectionGrid.spacingForLayout(layout));
+    });
+
+    if (isCalendar) {
+      _tileExtentController?.dispose();
+      _tileExtentController = TileExtentController(
+        settingsRouteKey: null,
+        columnCountDefault: DateTime.daysPerWeek,
+        extentMin: 0,
+        extentMax: double.infinity,
+        spacing: spacing,
+        horizontalPadding: 2,
+      );
+    } else if (_tileExtentController?.settingsRouteKey != settingsRouteKey || _tileExtentController?.spacing != spacing) {
+      _tileExtentController?.dispose();
       _tileExtentController = TileExtentController(
         settingsRouteKey: settingsRouteKey,
         columnCountDefault: CollectionGrid.columnCountDefault,
@@ -99,6 +121,7 @@ class _CollectionGridState extends State<CollectionGrid> {
         horizontalPadding: 2,
       );
     }
+
     return TileExtentControllerProvider(
       controller: _tileExtentController!,
       child: const _CollectionGridContent(),
@@ -106,9 +129,7 @@ class _CollectionGridState extends State<CollectionGrid> {
   }
 }
 
-class _CollectionGridContent extends StatefulWidget {
-  const _CollectionGridContent();
-
+class const _CollectionGridContent() extends StatefulWidget {
   @override
   State<_CollectionGridContent> createState() => _CollectionGridContentState();
 }
@@ -116,7 +137,7 @@ class _CollectionGridContent extends StatefulWidget {
 class _CollectionGridContentState extends State<_CollectionGridContent> {
   final ValueNotifier<AvesEntry?> _focusedItemNotifier = ValueNotifier(null);
   final ValueNotifier<bool> _isScrollingNotifier = ValueNotifier(false);
-  final ValueNotifier<AppMode> _selectingAppModeNotifier = ValueNotifier(AppMode.pickFilteredMediaInternal);
+  final ValueNotifier<AppMode> _selectingAppModeNotifier = ValueNotifier(.pickFilteredMediaInternal);
 
   @override
   void initState() {
@@ -135,10 +156,9 @@ class _CollectionGridContentState extends State<_CollectionGridContent> {
   @override
   Widget build(BuildContext context) {
     final selectable = context.select<ValueNotifier<AppMode>, bool>((v) => v.value.canSelectMedia);
-    final settingsRouteKey = context.read<TileExtentController>().settingsRouteKey;
-    final tileLayout = context.select<Settings, TileLayout>((v) => v.getTileLayout(settingsRouteKey));
     return Consumer<CollectionLens>(
       builder: (context, collection, child) {
+        final tileLayout = context.select<Settings, TileLayout>((v) => v.getEffectiveCollectionTileLayout(collection.visibleFilters));
         final sectionedListLayoutProvider = ValueListenableBuilder<double>(
           valueListenable: context.select<TileExtentController, ValueNotifier<double>>((controller) => controller.extentNotifier),
           builder: (context, thumbnailExtent, child) {
@@ -150,6 +170,7 @@ class _CollectionGridContentState extends State<_CollectionGridContent> {
                 final source = collection.source;
                 return GridTheme(
                   extent: thumbnailExtent,
+                  isCalendar: tileLayout == .calendar,
                   child: EntryListDetailsTheme(
                     extent: thumbnailExtent,
                     child: ValueListenableBuilder<SourceState>(
@@ -169,9 +190,9 @@ class _CollectionGridContentState extends State<_CollectionGridContent> {
                             _goToViewer(collection, notification.entry);
                             return true;
                           },
-                          child: StreamBuilder(
+                          child: StreamBuilder<AspectRatioChangedEvent>(
                             stream: source.eventBus.on<AspectRatioChangedEvent>(),
-                            builder: (context, snapshot) => SectionedEntryListLayoutProvider(
+                            builder: (context, _) => SectionedEntryListLayoutProvider(
                               collection: collection,
                               selectable: selectable,
                               scrollableWidth: scrollableWidth,
@@ -182,8 +203,8 @@ class _CollectionGridContentState extends State<_CollectionGridContent> {
                               tileExtent: thumbnailExtent,
                               tileBuilder: (entry, tileSize) {
                                 final extent = tileSize.shortestSide;
-                                return AnimatedBuilder(
-                                  animation: favourites,
+                                return ListenableBuilder(
+                                  listenable: favourites,
                                   builder: (context, child) {
                                     Widget tile = InteractiveTile(
                                       key: ValueKey(entry.id),
@@ -256,14 +277,15 @@ class _CollectionGridContentState extends State<_CollectionGridContent> {
     if (viewerEntryNotifier.value == entry) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => viewerEntryNotifier.value = entry);
 
+    final viewerCollection = collection.copyWith(
+      listenToSource: false,
+    );
     final selection = context.read<Selection<AvesEntry>>();
     await Navigator.maybeOf(context)?.push(
       TransparentMaterialPageRoute(
         settings: const RouteSettings(name: EntryViewerPage.routeName),
-        pageBuilder: (context, a, sa) {
-          final viewerCollection = collection.copyWith(
-            listenToSource: false,
-          );
+        transitionDuration: context.read<DurationsData>().viewerRouteTransitionDuration,
+        pageBuilder: (context, _, _) {
           Widget child = EntryViewerPage(
             collection: viewerCollection,
             initialEntry: entry,
@@ -288,27 +310,19 @@ class _CollectionGridContentState extends State<_CollectionGridContent> {
     final animate = context.read<Settings>().animate;
     if (animate) {
       // TODO TLAD fix timing when transition is incomplete, e.g. when going back while going to the viewer
-      await Future.delayed(ADurations.pageTransitionExact * timeDilation);
+      await Future.pause(ADurations.pageTransitionExact * timeDilation);
     }
     viewerEntryNotifier.value = null;
   }
 }
 
-class _CollectionSectionedContent extends StatefulWidget {
-  final CollectionLens collection;
-  final ValueNotifier<bool> isScrollingNotifier;
-  final ScrollController scrollController;
-  final TileLayout tileLayout;
-  final bool selectable;
-
-  const _CollectionSectionedContent({
-    required this.collection,
-    required this.isScrollingNotifier,
-    required this.scrollController,
-    required this.tileLayout,
-    required this.selectable,
-  });
-
+class const _CollectionSectionedContent({
+  required final CollectionLens collection,
+  required final ValueNotifier<bool> isScrollingNotifier,
+  required final ScrollController scrollController,
+  required final TileLayout tileLayout,
+  required final bool selectable,
+}) extends StatefulWidget {
   @override
   State<_CollectionSectionedContent> createState() => _CollectionSectionedContentState();
 }
@@ -380,19 +394,12 @@ class _CollectionSectionedContentState extends State<_CollectionSectionedContent
   void _onAppBarHeightChanged() => setState(() {});
 }
 
-class _CollectionScaler extends StatelessWidget {
-  final GlobalKey scrollableKey;
-  final ValueNotifier<double> appBarHeightNotifier;
-  final TileLayout tileLayout;
-  final Widget child;
-
-  const _CollectionScaler({
-    required this.scrollableKey,
-    required this.appBarHeightNotifier,
-    required this.tileLayout,
-    required this.child,
-  });
-
+class const _CollectionScaler({
+  required final GlobalKey scrollableKey,
+  required final ValueNotifier<double> appBarHeightNotifier,
+  required final TileLayout tileLayout,
+  required final Widget child,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (tileSpacing, horizontalPadding) = context.select<TileExtentController, (double, double)>((v) => (v.spacing, v.horizontalPadding));
@@ -439,23 +446,14 @@ class _CollectionScaler extends StatelessWidget {
   }
 }
 
-class _CollectionScrollView extends StatefulWidget {
-  final GlobalKey scrollableKey;
-  final CollectionLens collection;
-  final Widget appBar;
-  final ValueNotifier<double> appBarHeightNotifier;
-  final ValueNotifier<bool> isScrollingNotifier;
-  final ScrollController scrollController;
-
-  const _CollectionScrollView({
-    required this.scrollableKey,
-    required this.collection,
-    required this.appBar,
-    required this.appBarHeightNotifier,
-    required this.isScrollingNotifier,
-    required this.scrollController,
-  });
-
+class const _CollectionScrollView({
+  required final GlobalKey scrollableKey,
+  required final CollectionLens collection,
+  required final Widget appBar,
+  required final ValueNotifier<double> appBarHeightNotifier,
+  required final ValueNotifier<bool> isScrollingNotifier,
+  required final ScrollController scrollController,
+}) extends StatefulWidget {
   @override
   State<_CollectionScrollView> createState() => _CollectionScrollViewState();
 }
@@ -487,20 +485,22 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
   }
 
   void _registerWidget(_CollectionScrollView widget) {
+    widget.collection.addListener(_onCollectionChanged);
     widget.collection.filterChangeNotifier.addListener(_scrollToTop);
-    widget.collection.sortSectionChangeNotifier.addListener(_scrollToTop);
+    widget.collection.layoutChangeNotifier.addListener(_scrollToTop);
     widget.scrollController.addListener(_onScrollChanged);
   }
 
   void _unregisterWidget(_CollectionScrollView widget) {
+    widget.collection.removeListener(_onCollectionChanged);
     widget.collection.filterChangeNotifier.removeListener(_scrollToTop);
-    widget.collection.sortSectionChangeNotifier.removeListener(_scrollToTop);
+    widget.collection.layoutChangeNotifier.removeListener(_scrollToTop);
     widget.scrollController.removeListener(_onScrollChanged);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _checkingStoragePermission) {
+    if (state == .resumed && _checkingStoragePermission) {
       _checkingStoragePermission = false;
       _isStoragePermissionGranted.then((granted) {
         if (granted) {
@@ -520,60 +520,44 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
     return ValueListenableBuilder<double>(
       valueListenable: widget.appBarHeightNotifier,
       builder: (context, appBarHeight, child) {
-        return Selector<MediaQueryData, double>(
-          selector: (context, mq) => mq.effectiveBottomPadding,
-          builder: (context, mqPaddingBottom, child) {
-            return Selector<Settings, bool>(
-              selector: (context, s) => s.enableBottomNavigationBar,
-              builder: (context, enableBottomNavigationBar, child) {
-                final canNavigate = context.select<ValueNotifier<AppMode>, bool>((v) => v.value.canNavigate);
-                final showBottomNavigationBar = canNavigate && enableBottomNavigationBar;
-                final navBarHeight = showBottomNavigationBar ? AppBottomNavBar.height : 0;
-                return Selector<SectionedListLayout<AvesEntry>, List<SectionLayout>>(
-                  selector: (context, layout) => layout.sectionLayouts,
-                  builder: (context, sectionLayouts, child) {
-                    final scrollController = widget.scrollController;
-                    final offsetIncrementSnapThreshold = context.select<TileExtentController, double>((v) => (v.extentNotifier.value + v.spacing) / 4);
-                    return DraggableScrollbar(
-                      backgroundColor: Colors.white,
-                      scrollThumbSize: Size(avesScrollThumbWidth, avesScrollThumbHeight),
-                      scrollThumbBuilder: avesScrollThumbBuilder(
-                        height: avesScrollThumbHeight,
-                        backgroundColor: Colors.white,
-                      ),
-                      controller: scrollController,
-                      dragOffsetSnapper: (scrollOffset, offsetIncrement) {
-                        if (offsetIncrement > offsetIncrementSnapThreshold && scrollOffset < scrollController.position.maxScrollExtent) {
-                          final section = sectionLayouts.firstWhereOrNull((section) => section.hasChildAtOffset(scrollOffset));
-                          if (section != null) {
-                            if (section.maxOffset - section.minOffset < scrollController.position.viewportDimension) {
-                              // snap to section header
-                              return section.minOffset;
-                            } else {
-                              // snap to content row
-                              final index = section.getMinChildIndexForScrollOffset(scrollOffset);
-                              return section.indexToLayoutOffset(index);
-                            }
-                          }
-                        }
-                        return scrollOffset;
-                      },
-                      crumbsBuilder: () => _getCrumbs(sectionLayouts),
-                      padding: EdgeInsets.only(
-                        // padding to keep scroll thumb between app bar above and nav bar below
-                        top: appBarHeight,
-                        bottom: navBarHeight + mqPaddingBottom,
-                      ),
-                      labelTextBuilder: (offsetY) => CollectionDraggableThumbLabel(
-                        collection: collection,
-                        offsetY: offsetY,
-                      ),
-                      crumbTextBuilder: (label) => DraggableCrumbLabel(label: label),
-                      child: scrollView,
-                    );
-                  },
-                );
+        return Selector<SectionedListLayout<AvesEntry>, List<SectionLayout>>(
+          selector: (context, layout) => layout.sectionLayouts,
+          builder: (context, sectionLayouts, child) {
+            final scrollController = widget.scrollController;
+            final offsetIncrementSnapThreshold = context.select<TileExtentController, double>((v) => (v.extentNotifier.value + v.spacing) / 4);
+
+            return DraggableScrollbar(
+              scrollThumbSize: AvesScrollThumb.thumbSize,
+              scrollThumbBuilder: AvesScrollThumb.builder(context),
+              controller: scrollController,
+              dragOffsetSnapper: (scrollOffset, offsetIncrement) {
+                if (offsetIncrement > offsetIncrementSnapThreshold && scrollOffset < scrollController.position.maxScrollExtent) {
+                  final section = sectionLayouts.firstWhereOrNull((section) => section.hasChildAtOffset(scrollOffset));
+                  if (section != null) {
+                    if (section.maxOffset - section.minOffset < scrollController.position.viewportDimension) {
+                      // snap to section header
+                      return section.minOffset;
+                    } else {
+                      // snap to content row
+                      final index = section.getMinChildIndexForScrollOffset(scrollOffset);
+                      return section.indexToLayoutOffset(index);
+                    }
+                  }
+                }
+                return scrollOffset;
               },
+              scrollCrumbsBuilder: () => _getScrollCrumbs(sectionLayouts),
+              padding: EdgeInsets.only(
+                // padding to keep scroll thumb between app bar above and bottom bar below
+                top: appBarHeight,
+                bottom: BottomBarCommon.getBottomPadding<AvesEntry>(context),
+              ),
+              labelTextBuilder: (offsetY) => CollectionDraggableThumbLabel(
+                collection: collection,
+                offsetY: offsetY,
+              ),
+              crumbTextBuilder: (label) => DraggableCrumbLabel(label: label),
+              child: scrollView,
             );
           },
         );
@@ -593,7 +577,7 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
               gestureSettings: MediaQuery.gestureSettingsOf(context),
               parent: const AlwaysScrollableScrollPhysics(),
             ),
-      cacheExtent: context.select<TileExtentController, double>((controller) => controller.effectiveExtentMax),
+      scrollCacheExtent: ScrollCacheExtent.pixels(context.select<TileExtentController, double>((controller) => controller.effectiveExtentMax)),
       slivers: [
         appBar,
         collection.isEmpty
@@ -602,8 +586,7 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
                 child: _buildEmptyContent(collection),
               )
             : const SectionedListSliver<AvesEntry>(),
-        const NavBarPaddingSliver(),
-        const BottomPaddingSliver(),
+        const BottomBarPaddingSliver<AvesEntry>(),
         const TvTileGridBottomPaddingSliver(),
       ],
     );
@@ -661,6 +644,25 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
     );
   }
 
+  void _onCollectionChanged() {
+    _sanitizeSelection(context);
+  }
+
+  void _sanitizeSelection(BuildContext context) {
+    final selection = context.read<Selection<AvesEntry>?>();
+    if (selection == null || !selection.isSelecting) return;
+
+    // check whether selection items are still within the filtered collection
+    final collectionEntries = widget.collection.sortedEntries;
+    final toRemove = selection.selectedItems.whereNot(collectionEntries.contains).toSet();
+    if (toRemove.isNotEmpty) {
+      selection.removeFromSelection(toRemove);
+      if (selection.selectedItemCount == 0) {
+        selection.browse();
+      }
+    }
+  }
+
   void _scrollToTop() => widget.scrollController.jumpTo(0);
 
   void _onScrollChanged() {
@@ -673,7 +675,7 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
 
   void _stopScrollMonitoringTimer() => _scrollMonitoringTimer?.cancel();
 
-  Map<double, String> _getCrumbs(List<SectionLayout> sectionLayouts) {
+  Map<double, String> _getScrollCrumbs(List<SectionLayout> sectionLayouts) {
     final crumbs = <double, String>{};
     if (sectionLayouts.length <= 1) return crumbs;
 
@@ -691,25 +693,29 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
 
     final collection = widget.collection;
     switch (collection.sortFactor) {
-      case EntrySortFactor.date:
+      case .date:
         switch (collection.sectionFactor) {
-          case EntrySectionFactor.album:
+          case .album:
             addAlbums(collection, sectionLayouts, crumbs);
-          case EntrySectionFactor.month:
-          case EntrySectionFactor.day:
+          case .month:
+          case .day:
             final firstKey = sectionLayouts.first.sectionKey;
             final lastKey = sectionLayouts.last.sectionKey;
             if (firstKey is EntryDateSectionKey && lastKey is EntryDateSectionKey) {
-              final newest = firstKey.date;
-              final oldest = lastKey.date;
-              if (newest != null && oldest != null) {
-                final locale = context.locale;
-                final dateFormat = (newest.difference(oldest).inHumanDays).abs() > 365 ? DateFormat.y(locale) : DateFormat.MMM(locale);
+              if (firstKey != EntryDateSectionKey.unknown && lastKey != EntryDateSectionKey.unknown) {
+                final locale = settings.avesLocale;
+                final calendar = settings.calendar;
+                final calOps = calendar.ops;
+
+                final oldest = calOps.fromYearMonthDay(firstKey.year, firstKey.month, firstKey.day);
+                final newest = calOps.fromYearMonthDay(lastKey.year, lastKey.month, lastKey.day);
+
+                final dateFormatter = (newest.difference(oldest).inHumanDays).abs() > calendar.maxDaysInYear ? locale.y : locale.MMM;
                 String? lastLabel;
                 sectionLayouts.forEach((section) {
-                  final date = (section.sectionKey as EntryDateSectionKey).date;
-                  if (date != null) {
-                    final label = dateFormat.format(date);
+                  final k = section.sectionKey as EntryDateSectionKey;
+                  if (k != EntryDateSectionKey.unknown) {
+                    final label = dateFormatter(calOps.fromYearMonthDay(k.year, k.month, k.day));
                     if (label != lastLabel) {
                       crumbs[section.minOffset / maxOffset] = label;
                       lastLabel = label;
@@ -718,16 +724,23 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
                 });
               }
             }
-          case EntrySectionFactor.none:
+          case .none:
             break;
+          case .name:
+          case .rating:
+            throw UnimplementedError();
         }
-      case EntrySortFactor.name:
-      case EntrySortFactor.path:
+      case .albumItemName:
+      case .path:
         addAlbums(collection, sectionLayouts, crumbs);
-      case EntrySortFactor.rating:
-      case EntrySortFactor.size:
-      case EntrySortFactor.duration:
+      case .rating:
+      case .size:
+      case .duration:
+      case .random:
         break;
+      case .chipName:
+      case .count:
+        throw UnimplementedError();
     }
     return crumbs;
   }

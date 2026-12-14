@@ -1,3 +1,4 @@
+import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -21,10 +22,10 @@ class MissingFilter extends CollectionFilter {
   @override
   List<Object?> get props => [metadataType, reversed];
 
-  MissingFilter._private(this.metadataType, {super.reversed = false}) {
+  new _private(this.metadataType, {super.reversed = false}) {
     switch (metadataType) {
       case _date:
-        _test = (entry) => (entry.catalogMetadata?.dateMillis ?? 0) == 0;
+        _test = (entry) => !entry.isDated;
         _icon = AIcons.dateUndated;
       case _fineAddress:
         _test = (entry) => entry.hasGps && !entry.hasFineAddress;
@@ -35,19 +36,19 @@ class MissingFilter extends CollectionFilter {
     }
   }
 
-  factory MissingFilter.fromMap(Map<String, dynamic> json) {
+  factory fromMap(Map<String, Object?> json) {
     return MissingFilter._private(
-      json['metadataType'],
-      reversed: json['reversed'] ?? false,
+      json['metadataType'] as String,
+      reversed: json['reversed'] as bool? ?? false,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'metadataType': metadataType,
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'metadataType': metadataType,
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
   EntryPredicate get positiveTest => _test;

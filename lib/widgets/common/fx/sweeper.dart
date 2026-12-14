@@ -2,29 +2,18 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:aves/theme/durations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 
-class Sweeper extends StatefulWidget {
-  final WidgetBuilder builder;
-  final double startAngle;
-  final double sweepAngle;
-  final Curve curve;
-  final ValueNotifier<bool> toggledNotifier;
-  final bool centerSweep;
-  final VoidCallback? onSweepEnd;
-
-  const Sweeper({
-    super.key,
-    required this.builder,
-    this.startAngle = -pi / 2,
-    this.sweepAngle = pi / 4,
-    this.curve = Curves.easeInOutCubic,
-    required this.toggledNotifier,
-    this.centerSweep = true,
-    this.onSweepEnd,
-  });
-
+class const Sweeper({
+  super.key,
+  required final WidgetBuilder builder,
+  final double startAngle = -pi / 2,
+  final double sweepAngle = pi / 4,
+  required final ValueNotifier<bool> toggledNotifier,
+  final bool centerSweep = true,
+  final VoidCallback? onSweepEnd,
+}) extends StatefulWidget {
   @override
   State<Sweeper> createState() => _SweeperState();
 }
@@ -32,7 +21,7 @@ class Sweeper extends StatefulWidget {
 class _SweeperState extends State<Sweeper> with SingleTickerProviderStateMixin {
   late AnimationController _angleAnimationController;
   late CurvedAnimation _angleAnimation;
-  late Animation<double> _angle;
+  late Animation<double> _angleTween;
   bool _isAppearing = false;
 
   bool get isToggled => widget.toggledNotifier.value;
@@ -49,9 +38,9 @@ class _SweeperState extends State<Sweeper> with SingleTickerProviderStateMixin {
     final centerSweep = widget.centerSweep;
     _angleAnimation = CurvedAnimation(
       parent: _angleAnimationController,
-      curve: widget.curve,
+      curve: Curves.easeInOutCubic,
     );
-    _angle = Tween(
+    _angleTween = Tween(
       begin: startAngle - sweepAngle * (centerSweep ? .5 : 0),
       end: startAngle + pi * 2 - sweepAngle * (centerSweep ? .5 : 1),
     ).animate(_angleAnimation);
@@ -89,16 +78,17 @@ class _SweeperState extends State<Sweeper> with SingleTickerProviderStateMixin {
         opacity: isToggled && (_isAppearing || _angleAnimationController.status == AnimationStatus.forward) ? 1 : 0,
         duration: ADurations.sweeperOpacityAnimation,
         child: ValueListenableBuilder<double>(
-            valueListenable: _angleAnimationController,
-            builder: (context, value, child) {
-              return ClipPath(
-                clipper: _SweepClipPath(
-                  startAngle: _angle.value,
-                  sweepAngle: widget.sweepAngle,
-                ),
-                child: widget.builder(context),
-              );
-            }),
+          valueListenable: _angleAnimationController,
+          builder: (context, value, child) {
+            return ClipPath(
+              clipper: _SweepClipPath(
+                startAngle: _angleTween.value,
+                sweepAngle: widget.sweepAngle,
+              ),
+              child: widget.builder(context),
+            );
+          },
+        ),
       ),
     );
   }
@@ -114,7 +104,7 @@ class _SweeperState extends State<Sweeper> with SingleTickerProviderStateMixin {
     if (isToggled) {
       _isAppearing = true;
       setState(() {});
-      await Future.delayed(ADurations.sweeperOpacityAnimation * timeDilation);
+      await Future.pause(ADurations.sweeperOpacityAnimation * timeDilation);
       _isAppearing = false;
       if (!mounted) return;
       _angleAnimationController.reset();
@@ -125,12 +115,10 @@ class _SweeperState extends State<Sweeper> with SingleTickerProviderStateMixin {
   }
 }
 
-class _SweepClipPath extends CustomClipper<Path> {
-  final double startAngle;
-  final double sweepAngle;
-
-  const _SweepClipPath({required this.startAngle, required this.sweepAngle});
-
+class const _SweepClipPath({
+  required final double startAngle,
+  required final double sweepAngle,
+}) extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final width = size.width;

@@ -2,16 +2,11 @@ package deckers.thibault.aves.channel.calls
 
 import android.content.Context
 import android.os.Build
-import android.os.Environment
-import android.os.storage.StorageManager
-import androidx.core.os.EnvironmentCompat
 import deckers.thibault.aves.channel.calls.Coresult.Companion.safe
-import deckers.thibault.aves.model.FieldMap
-import deckers.thibault.aves.utils.PermissionManager
-import deckers.thibault.aves.utils.StorageUtils
-import deckers.thibault.aves.utils.StorageUtils.getFolderSize
-import deckers.thibault.aves.utils.StorageUtils.getPrimaryVolumePath
-import deckers.thibault.aves.utils.StorageUtils.getVolumePaths
+import deckers.thibault.aves.storage.MediaStoreUriHelper
+import deckers.thibault.aves.storage.PermissionManager
+import deckers.thibault.aves.storage.StorageUtils
+import deckers.thibault.aves.utils.FileUtils.getFolderSize
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
@@ -34,15 +29,9 @@ class StorageHandler(private val context: Context) : MethodCallHandler {
             "getUntrackedVaultPaths" -> ioScope.launch { safe(call, result, ::getUntrackedVaultPaths) }
             "getVaultRoot" -> ioScope.launch { safe(call, result, ::getVaultRoot) }
             "getFreeSpace" -> ioScope.launch { safe(call, result, ::getFreeSpace) }
-            "getGrantedDirectories" -> ioScope.launch { safe(call, result, ::getGrantedDirectories) }
-            "getInaccessibleDirectories" -> ioScope.launch { safe(call, result, ::getInaccessibleDirectories) }
-            "getRestrictedDirectories" -> ioScope.launch { safe(call, result, ::getRestrictedDirectories) }
-            "revokeDirectoryAccess" -> safe(call, result, ::revokeDirectoryAccess)
             "deleteEmptyDirectories" -> ioScope.launch { safe(call, result, ::deleteEmptyDirectories) }
             "deleteTempDirectory" -> ioScope.launch { safe(call, result, ::deleteTempDirectory) }
             "deleteExternalCache" -> ioScope.launch { safe(call, result, ::deleteExternalCache) }
-            "canRequestMediaFileBulkAccess" -> safe(call, result, ::canRequestMediaFileBulkAccess)
-            "canInsertMedia" -> safe(call, result, ::canInsertMedia)
             else -> result.notImplemented()
         }
     }
@@ -50,10 +39,9 @@ class StorageHandler(private val context: Context) : MethodCallHandler {
     private fun getDataUsage(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
         var internalCache = getFolderSize(context.cacheDir)
         internalCache += getFolderSize(context.codeCacheDir)
-        val externalCache = context.externalCacheDirs.sumOf(::getFolderSize)
-        val externalFilesDirs = context.getExternalFilesDirs(null)
-
-        val dataDir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) context.dataDir else File(context.applicationInfo.dataDir)
+        val externalCache = context.externalCacheDirs.filterNotNull().sumOf(::getFolderSize)
+        val externalFilesDirs = context.getExternalFilesDirs(null).filterNotNull()
+        val dataDir = context.dataDir
 
         val database = getFolderSize(File(dataDir, "databases"))
         val flutter = getFolderSize(File(PathUtils.getDataDirectory(context)))
@@ -78,49 +66,44 @@ class StorageHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun getStorageVolumes(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        val volumes = ArrayList<Map<String, Any>>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val sm = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
-            if (sm != null) {
-                for (volumePath in getVolumePaths(context)) {
-                    try {
-                        sm.getStorageVolume(File(volumePath))?.let {
-                            volumes.add(
-                                hashMapOf(
-                                    "path" to volumePath,
-                                    "description" to it.getDescription(context),
-                                    "isPrimary" to it.isPrimary,
-                                    "isRemovable" to it.isRemovable,
-                                    "state" to it.state,
-                                )
-                            )
-                        }
-                    } catch (_: Exception) {
-                        // ignore
-                    }
+        val volumeFields = StorageUtils.getVolumesWithPaths(context).map { [volume, volumePath] ->
+            val primary = volume.isPrimary
+
+            var description = volume.getDescription(context)
+            if (primary) {
+                val userId = PermissionManager.getVolumeUserId(volumePath)
+                if (userId == PermissionManager.USER_ID_DUAL_MESSENGER) {
+                    description += " (Dual Messenger)"
+                } else if (userId != PermissionManager.getAppUserId(context)) {
+                    description += " (user $userId)"
                 }
             }
-        } else {
-            val primaryVolumePath = getPrimaryVolumePath(context)
-            for (volumePath in getVolumePaths(context)) {
-                val volumeFile = File(volumePath)
-                try {
-                    val isPrimary = volumePath == primaryVolumePath
-                    val isRemovable = Environment.isExternalStorageRemovable(volumeFile)
-                    volumes.add(
-                        hashMapOf(
-                            "path" to volumePath,
-                            "isPrimary" to isPrimary,
-                            "isRemovable" to isRemovable,
-                            "state" to EnvironmentCompat.getStorageState(volumeFile)
-                        )
-                    )
-                } catch (_: Exception) {
-                    // ignore
-                }
-            }
+
+            val mediaStoreVolumeName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                MediaStoreUriHelper.getMediaStoreVolumeName(context, volumePath)
+            } else null
+            val owner = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                volume.owner.toString()
+            } else null
+            val storageUuid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                volume.storageUuid.toString()
+            } else null
+
+            hashMapOf<String, Any?>(
+                "description" to description,
+                "isEmulated" to volume.isEmulated,
+                "isPrimary" to primary,
+                "isRemovable" to volume.isRemovable,
+                "mediaStoreVolumeName" to mediaStoreVolumeName,
+                "owner" to owner,
+                "path" to volumePath,
+                "state" to volume.state,
+                "storageUuid" to storageUuid,
+                "uuid" to volume.uuid,
+            )
         }
-        result.success(volumes)
+
+        result.success(volumeFields)
     }
 
     private fun getCacheDirectory(call: MethodCall, result: MethodChannel.Result) {
@@ -131,7 +114,12 @@ class StorageHandler(private val context: Context) : MethodCallHandler {
         }
 
         val dir = (if (external) context.externalCacheDir else context.cacheDir)
-        result.success(dir!!.path)
+        if (dir == null) {
+            result.error("getCacheDirectory-null", "context cache dir is null", null)
+            return
+        }
+
+        result.success(dir.path)
     }
 
 
@@ -175,43 +163,11 @@ class StorageHandler(private val context: Context) : MethodCallHandler {
             return
         }
 
-        // `StorageStatsManager` `getFreeBytes()` is only available from API 26,
-        // and non-primary volume UUIDs cannot be used with it
-        val file = File(path)
         try {
-            result.success(file.freeSpace)
-        } catch (e: SecurityException) {
-            result.error("getFreeSpace-security", "failed because of missing access", e.message)
+            result.success(StorageUtils.getVolumeFreeSpace(path))
+        } catch (ex: SecurityException) {
+            result.error("getFreeSpace-security", "failed because of missing access", ex.message)
         }
-    }
-
-    private fun getGrantedDirectories(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        result.success(ArrayList(PermissionManager.getGrantedDirs(context)))
-    }
-
-    private fun getInaccessibleDirectories(call: MethodCall, result: MethodChannel.Result) {
-        val dirPaths = call.argument<List<String>>("dirPaths")
-        if (dirPaths == null) {
-            result.error("getInaccessibleDirectories-args", "missing arguments", null)
-            return
-        }
-
-        result.success(PermissionManager.getInaccessibleDirectories(context, dirPaths))
-    }
-
-    private fun getRestrictedDirectories(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        result.success(PermissionManager.getRestrictedDirectories(context))
-    }
-
-    private fun revokeDirectoryAccess(call: MethodCall, result: MethodChannel.Result) {
-        val path = call.argument<String>("path")
-        if (path == null) {
-            result.error("revokeDirectoryAccess-args", "missing arguments", null)
-            return
-        }
-
-        val success = PermissionManager.revokeDirectoryAccess(context, path)
-        result.success(success)
     }
 
     private fun deleteEmptyDirectories(call: MethodCall, result: MethodChannel.Result) {
@@ -240,22 +196,8 @@ class StorageHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun deleteExternalCache(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        context.externalCacheDirs.filter { it.exists() }.forEach { it.deleteRecursively() }
+        context.externalCacheDirs.filterNotNull().filter { it.exists() }.forEach { it.deleteRecursively() }
         result.success(true)
-    }
-
-    private fun canRequestMediaFileBulkAccess(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-    }
-
-    private fun canInsertMedia(call: MethodCall, result: MethodChannel.Result) {
-        val directories = call.argument<List<FieldMap>>("directories")
-        if (directories == null) {
-            result.error("canInsertMedia-args", "missing arguments", null)
-            return
-        }
-
-        result.success(PermissionManager.canInsertByMediaStore(directories))
     }
 
     companion object {

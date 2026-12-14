@@ -1,11 +1,11 @@
 enum EntrySetAction {
   // general
-  configureView,
+  changeLayout,
   select,
-  selectAll,
-  selectNone,
+  selectAllNone,
   // browsing
   searchCollection,
+  toggleLayoutBar,
   toggleTitleSearch,
   addDynamicAlbum,
   addShortcut,
@@ -15,16 +15,20 @@ enum EntrySetAction {
   map,
   slideshow,
   stats,
-  rescan,
   // selecting
+  rescan,
   share,
   delete,
   restore,
   copy,
   move,
   rename,
-  convert,
   toggleFavourite,
+  // selecting / export
+  convert,
+  copyToClipboard,
+  exportGpx,
+  // selecting / edit
   rotateCCW,
   rotateCW,
   flip,
@@ -34,96 +38,115 @@ enum EntrySetAction {
   editRating,
   editTags,
   removeMetadata,
+  // fab
+  pickCollectionFilters,
+  pickMultipleMedia,
 }
 
 class EntrySetActions {
-  static const general = [
-    EntrySetAction.configureView,
-    EntrySetAction.select,
-    EntrySetAction.selectAll,
-    EntrySetAction.selectNone,
+  static const appBarGeneral = <EntrySetAction>[
+    .changeLayout,
+    .select,
+    .selectAllNone,
   ];
 
   // `null` items are converted to dividers
-  static const pageBrowsing = [
-    EntrySetAction.searchCollection,
-    EntrySetAction.toggleTitleSearch,
-    EntrySetAction.addDynamicAlbum,
-    EntrySetAction.addShortcut,
-    EntrySetAction.setHome,
+  static const appBarItemBrowsing = <EntrySetAction?>[
+    .toggleLayoutBar,
+    .toggleTitleSearch,
+    .searchCollection,
     null,
-    EntrySetAction.map,
-    EntrySetAction.slideshow,
-    EntrySetAction.stats,
+    ..._contextBrowsing,
     null,
-    EntrySetAction.rescan,
-    EntrySetAction.emptyBin,
+    ..._filterExport,
+    .emptyBin,
   ];
 
+  // `null` items are converted to dividers
+  static const appBarTvItemSelecting = <EntrySetAction?>[
+    .share,
+    .toggleFavourite,
+    null,
+    ..._contextBrowsing,
+  ];
+
+  // `null` items are converted to dividers
+  static const bottomBarSelecting = <EntrySetAction?>[
+    .share,
+    .toggleFavourite,
+    .move,
+    .copy,
+    .delete,
+    .rename,
+    .rescan,
+    .restore,
+    // export and editing actions are in their subsections
+  ];
+
+  static const _contextBrowsing = <EntrySetAction>[
+    .map,
+    .slideshow,
+    .stats,
+  ];
+
+  static const _filterExport = <EntrySetAction>[
+    .addDynamicAlbum,
+    .addShortcut,
+    .setHome,
+  ];
+
+  static const _orientationEdition = <EntrySetAction>[
+    .rotateCCW,
+    .rotateCW,
+    .flip,
+  ];
+
+  static const metadataEdition = <EntrySetAction>[
+    .editDate,
+    .editLocation,
+    .editTitleDescription,
+    .editRating,
+    .editTags,
+    .removeMetadata,
+  ];
+
+  static const mediaExport = <EntrySetAction>[
+    .convert,
+    .copyToClipboard,
+    .exportGpx,
+  ];
+
+  static const fab = <EntrySetAction>[
+    .pickCollectionFilters,
+    .pickMultipleMedia,
+  ];
+
+  // quick action editor options
+
   // exclude bin related actions
-  static const collectionEditorBrowsing = [
-    EntrySetAction.searchCollection,
-    EntrySetAction.toggleTitleSearch,
-    EntrySetAction.map,
-    EntrySetAction.slideshow,
-    EntrySetAction.stats,
+  static const collectionEditorBrowsing = <EntrySetAction>[
     // only available as a quick action
-    EntrySetAction.selectAll,
-  ];
-
-  // `null` items are converted to dividers
-  static const pageSelection = [
-    EntrySetAction.share,
-    EntrySetAction.delete,
-    EntrySetAction.restore,
-    EntrySetAction.copy,
-    EntrySetAction.move,
-    EntrySetAction.rename,
-    EntrySetAction.convert,
-    EntrySetAction.toggleFavourite,
-    null,
-    EntrySetAction.map,
-    EntrySetAction.slideshow,
-    EntrySetAction.stats,
-    null,
-    EntrySetAction.rescan,
-    // editing actions are in their subsection
+    .selectAllNone,
+    .toggleLayoutBar,
+    .toggleTitleSearch,
+    .searchCollection,
+    ..._contextBrowsing,
   ];
 
   // exclude bin related actions
-  static const collectionEditorSelectionRegular = [
-    EntrySetAction.share,
-    EntrySetAction.delete,
-    EntrySetAction.copy,
-    EntrySetAction.move,
-    EntrySetAction.rename,
-    EntrySetAction.convert,
-    EntrySetAction.toggleFavourite,
-    EntrySetAction.map,
-    EntrySetAction.slideshow,
-    EntrySetAction.stats,
-    EntrySetAction.selectAll,
+  static const collectionEditorSelectionRegular = <EntrySetAction>[
+    .share,
+    .toggleFavourite,
+    .move,
+    .copy,
+    .delete,
+    .rename,
+    ...mediaExport,
     // editing actions are in their subsection
   ];
 
-  static const collectionEditorSelectionEdit = [
-    EntrySetAction.rotateCCW,
-    EntrySetAction.rotateCW,
-    EntrySetAction.flip,
-    EntrySetAction.editDate,
-    EntrySetAction.editLocation,
-    EntrySetAction.editTitleDescription,
-    EntrySetAction.editRating,
-    EntrySetAction.editTags,
-    EntrySetAction.removeMetadata,
-  ];
-
-  static const edit = [
-    EntrySetAction.editDate,
-    EntrySetAction.editLocation,
-    EntrySetAction.editTitleDescription,
-    EntrySetAction.editRating,
-    EntrySetAction.editTags,
-    EntrySetAction.removeMetadata,
+  static const collectionEditorSelectionEdit = <EntrySetAction>[
+    ..._orientationEdition,
+    ...metadataEdition,
   ];
 }

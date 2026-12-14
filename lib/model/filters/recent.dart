@@ -23,20 +23,20 @@ class RecentlyAddedFilter extends CollectionFilter {
   @override
   List<Object?> get props => [reversed];
 
-  RecentlyAddedFilter._private({super.reversed = false}) {
+  new _private({super.reversed = false}) {
     updateNow();
   }
 
-  factory RecentlyAddedFilter.fromMap(Map<String, dynamic> json) {
-    final reversed = json['reversed'] ?? false;
+  factory fromMap(Map<String, Object?> json) {
+    final reversed = json['reversed'] as bool? ?? false;
     return reversed ? instanceReversed : instance;
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
   EntryPredicate get positiveTest => _test;

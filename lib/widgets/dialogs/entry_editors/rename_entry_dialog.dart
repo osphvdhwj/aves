@@ -5,17 +5,13 @@ import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class RenameEntryDialog extends StatefulWidget {
+class const RenameEntryDialog({
+  super.key,
+  required final AvesEntry entry,
+}) extends StatefulWidget {
   static const routeName = '/dialog/rename_entry';
-
-  final AvesEntry entry;
-
-  const RenameEntryDialog({
-    super.key,
-    required this.entry,
-  });
 
   @override
   State<RenameEntryDialog> createState() => _RenameEntryDialogState();
@@ -30,7 +26,7 @@ class _RenameEntryDialogState extends State<RenameEntryDialog> {
   @override
   void initState() {
     super.initState();
-    _nameController.text = entry.filenameWithoutExtension ?? entry.sourceTitle ?? '';
+    _nameController.text = entry.fileNameWithoutExtension ?? entry.sourceTitle ?? '';
     _validate();
   }
 
@@ -45,7 +41,7 @@ class _RenameEntryDialogState extends State<RenameEntryDialog> {
   Widget build(BuildContext context) {
     return AvesDialog(
       content: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: .end,
         children: [
           Expanded(
             child: TextField(
@@ -53,7 +49,10 @@ class _RenameEntryDialogState extends State<RenameEntryDialog> {
               decoration: InputDecoration(
                 labelText: context.l10n.renameEntryDialogLabel,
               ),
+              // prevent multiline input caused by `maxLines: null`
+              keyboardType: .text,
               autofocus: true,
+              // allow field height to grow to show the full name
               maxLines: null,
               onChanged: (_) => _validate(),
               onSubmitted: (_) => _submit(context),
@@ -99,7 +98,7 @@ class _RenameEntryDialogState extends State<RenameEntryDialog> {
 
   void _submit(BuildContext context) {
     if (_isValidNotifier.value) {
-      Navigator.maybeOf(context)?.pop(newName);
+      Navigator.maybeOf(context)?.pop<String>(newName);
     }
   }
 }

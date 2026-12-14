@@ -1,5 +1,5 @@
 import 'package:aves/services/common/services.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ReportingRouteTracker extends NavigatorObserver {
   @override
@@ -14,5 +14,5 @@ class ReportingRouteTracker extends NavigatorObserver {
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => reportService.log('Nav replace to ${_name(newRoute)}');
 
-  String _name(Route<dynamic>? route) => route?.settings.name ?? 'unnamed ${route?.runtimeType}';
+  String _name(Route<Object?>? route) => route?.settings.name ?? 'unnamed ${route?.runtimeType}';
 }

@@ -6,26 +6,18 @@ import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/buttons/overlay_button.dart';
 import 'package:aves/widgets/editor/transform/control_panel.dart';
 import 'package:aves/widgets/editor/transform/controller.dart';
-import 'package:aves/widgets/viewer/overlay/viewer_buttons.dart';
+import 'package:aves/widgets/viewer/overlay/bottom/viewer_buttons.dart';
 import 'package:aves_magnifier/aves_magnifier.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class EditorControlPanel extends StatelessWidget {
-  final AvesEntry entry;
-  final ValueNotifier<EditorAction?> actionNotifier;
-
+class const EditorControlPanel({
+  super.key,
+  required final AvesEntry entry,
+  required final ValueNotifier<EditorAction?> actionNotifier,
+}) extends StatelessWidget {
   static const padding = ViewerButtonRowContent.padding;
-  static const actions = [
-    EditorAction.transform,
-  ];
-
-  const EditorControlPanel({
-    super.key,
-    required this.entry,
-    required this.actionNotifier,
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +39,7 @@ class EditorControlPanel extends StatelessWidget {
             builder: (context, action, child) {
               return MultiCrossFader(
                 duration: context.select<DurationsData, Duration>((v) => v.formTransition),
-                alignment: Alignment.bottomCenter,
+                alignment: .bottomCenter,
                 layoutBuilder: (topChild, topChildKey, bottomChild, bottomChildKey) {
                   return Stack(
                     clipBehavior: Clip.none,
@@ -66,7 +58,13 @@ class EditorControlPanel extends StatelessWidget {
                     ],
                   );
                 },
-                child: action == null ? _buildTopLevelPanel(context) : _buildActionPanel(context, action),
+                child: BackdropGroup(
+                  child: action == null
+                      ? _TopLevelPanel(
+                          actionNotifier: actionNotifier,
+                        )
+                      : _buildActionPanel(context, action),
+                ),
               );
             },
           ),
@@ -75,12 +73,48 @@ class EditorControlPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildTopLevelPanel(BuildContext context) {
+  Widget _buildActionPanel(BuildContext context, EditorAction action) {
+    switch (action) {
+      case .transform:
+        return TransformControlPanel(
+          entry: entry,
+          onCancel: () => _cancelAction(context),
+          onApply: (transformation) => _applyAction(context),
+        );
+    }
+  }
+
+  void _cancelAction(BuildContext context) {
+    actionNotifier.value = null;
+    context.read<AvesMagnifierController>().reset();
+    context.read<TransformController>().reset();
+  }
+
+  void _applyAction(BuildContext context) {
+    actionNotifier.value = null;
+    context.read<TransformController>().reset();
+  }
+}
+
+class _TopLevelPanel extends StatelessWidget {
+  final ValueNotifier<EditorAction?> actionNotifier;
+
+  static const padding = ViewerButtonRowContent.padding;
+  static const actions = [
+    EditorAction.transform,
+  ];
+
+  const new({
+    required this.actionNotifier,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisSize: .min,
       children: [
         Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: .min,
           children: [
             ...actions.map(
               (action) => Padding(
@@ -111,27 +145,5 @@ class EditorControlPanel extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  Widget _buildActionPanel(BuildContext context, EditorAction action) {
-    switch (action) {
-      case EditorAction.transform:
-        return TransformControlPanel(
-          entry: entry,
-          onCancel: () => _cancelAction(context),
-          onApply: (transformation) => _applyAction(context),
-        );
-    }
-  }
-
-  void _cancelAction(BuildContext context) {
-    actionNotifier.value = null;
-    context.read<AvesMagnifierController>().reset();
-    context.read<TransformController>().reset();
-  }
-
-  void _applyAction(BuildContext context) {
-    actionNotifier.value = null;
-    context.read<TransformController>().reset();
   }
 }

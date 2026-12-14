@@ -25,6 +25,7 @@ import 'package:aves/widgets/common/providers/filter_group_provider.dart';
 import 'package:aves/widgets/common/providers/query_provider.dart';
 import 'package:aves/widgets/common/providers/selection_provider.dart';
 import 'package:aves/widgets/dialogs/aves_confirmation_dialog.dart';
+import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/dialogs/filter_editors/create_group_dialog.dart';
 import 'package:aves/widgets/dialogs/filter_editors/create_stored_album_dialog.dart';
 import 'package:aves/widgets/dialogs/filter_editors/edit_vault_dialog.dart';
@@ -34,15 +35,16 @@ import 'package:aves/widgets/filter_grids/common/app_bar.dart';
 import 'package:aves/widgets/filter_grids/common/enums.dart';
 import 'package:aves/widgets/filter_grids/common/filter_grid_page.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 Future<AlbumBaseFilter?> pickAlbum({
   required BuildContext context,
   required MoveType? moveType,
-  required Iterable<AlbumChipType> chipTypes,
+  required Set<AlbumChipType> chipTypes,
   required Uri? initialGroup,
+  GroupUriPredicate? isValidGroupPick,
 }) async {
   final source = context.read<CollectionSource>();
   if (source.targetScope != CollectionSource.fullScope) {
@@ -51,33 +53,28 @@ Future<AlbumBaseFilter?> pickAlbum({
     source.canAnalyze = true;
     await source.init(scope: CollectionSource.fullScope);
   }
-  return await Navigator.maybeOf(context)?.push(
-    MaterialPageRoute<AlbumBaseFilter>(
+  return await Navigator.maybeOf(context)?.push<AlbumBaseFilter>(
+    MaterialPageRoute(
       settings: const RouteSettings(name: _AlbumPickPage.routeName),
       builder: (context) => _AlbumPickPage(
         source: source,
         moveType: moveType,
         chipTypes: chipTypes,
         initialGroup: initialGroup,
+        isValidGroupPick: isValidGroupPick,
       ),
     ),
   );
 }
 
-class _AlbumPickPage extends StatefulWidget {
+class const _AlbumPickPage({
+  required final CollectionSource source,
+  required final MoveType? moveType,
+  required final Set<AlbumChipType> chipTypes,
+  required final Uri? initialGroup,
+  required final GroupUriPredicate? isValidGroupPick,
+}) extends StatefulWidget {
   static const routeName = '/album_pick';
-
-  final CollectionSource source;
-  final MoveType? moveType;
-  final Iterable<AlbumChipType> chipTypes;
-  final Uri? initialGroup;
-
-  const _AlbumPickPage({
-    required this.source,
-    required this.moveType,
-    required this.chipTypes,
-    required this.initialGroup,
-  });
 
   @override
   State<_AlbumPickPage> createState() => _AlbumPickPageState();
@@ -85,13 +82,15 @@ class _AlbumPickPage extends StatefulWidget {
 
 class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, VaultAwareMixin {
   final ValueNotifier<double> _appBarHeightNotifier = ValueNotifier(0);
-  final ValueNotifier<AppMode> _appModeNotifier = ValueNotifier(AppMode.pickFilterInternal);
+  final ValueNotifier<AppMode> _appModeNotifier = ValueNotifier(.pickFilterInternal);
 
   CollectionSource get source => widget.source;
 
-  Iterable<AlbumChipType> get albumChipTypes => widget.chipTypes;
+  Set<AlbumChipType> get albumChipTypes => widget.chipTypes;
 
   bool get isPickingGroup => albumChipTypes.length == 1 && albumChipTypes.contains(AlbumChipType.group);
+
+  bool get canPickGroupFromCrumbLine => albumChipTypes.length == AlbumChipType.values.length;
 
   String get title {
     final l10n = context.l10n;
@@ -126,35 +125,37 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
         child: Builder(
           // to access filter group provider from subtree context
           builder: (context) {
-            return Selector<Settings, (AlbumChipSectionFactor, ChipSortFactor)>(
+            return Selector<Settings, (ChipSectionFactor, SortFactor)>(
               selector: (context, s) => (s.albumSectionFactor, s.albumSortFactor),
-              builder: (context, s, child) {
-                return StreamBuilder(
+              builder: (context, _, child) {
+                return StreamBuilder<AlbumsChangedEvent>(
                   stream: source.eventBus.on<AlbumsChangedEvent>(),
-                  builder: (context, snapshot) {
+                  builder: (context, _) {
                     final groupUri = context.watch<FilterGroupNotifier>().value;
                     final gridItems = AlbumListPage.getGridItems(context, source, albumChipTypes, groupUri);
                     final scrollController = PrimaryScrollController.of(context);
+                    final actionDelegate = AlbumChipSetActionDelegate(gridItems);
                     return SelectionProvider<FilterGridItem<AlbumBaseFilter>>(
                       child: QueryProvider(
                         startEnabled: settings.getShowTitleQuery(context.currentRouteName!),
-                        child: FilterGridPage<AlbumBaseFilter>(
+                        child: FilterGridPage<AlbumBaseFilter, AlbumChipSetActionDelegate>(
                           settingsRouteKey: AlbumListPage.routeName,
+                          actionDelegate: actionDelegate,
                           appBar: FilterGridAppBar(
                             source: source,
                             title: title,
-                            actionDelegate: AlbumChipSetActionDelegate(gridItems),
+                            actionDelegate: actionDelegate,
                             actionsBuilder: _buildActions,
-                            isEmpty: false,
                             appBarHeightNotifier: _appBarHeightNotifier,
                             scrollController: scrollController,
+                            onGroupCrumbTap: canPickGroupFromCrumbLine ? _pickFilter : null,
                           ),
                           appBarHeightNotifier: _appBarHeightNotifier,
                           scrollController: scrollController,
                           sections: AlbumListPage.groupToSections(context, source, gridItems),
                           newFilters: source.getNewAlbumFilters(context),
                           sortFactor: settings.albumSortFactor,
-                          showHeaders: settings.albumSectionFactor != AlbumChipSectionFactor.none,
+                          showHeaders: settings.albumSectionFactor != ChipSectionFactor.none,
                           selectable: false,
                           emptyBuilder: () => isPickingGroup
                               ? EmptyContent(
@@ -193,16 +194,24 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
 
   Widget? _buildFab(BuildContext context) {
     return isPickingGroup
-        ? FloatingActionButton.extended(
-            onPressed: () {
-              final groupUri = context.read<FilterGroupNotifier>().value;
-              final filter = groupUri != null ? albumGrouping.uriToFilter(groupUri) : AlbumGroupFilter.root;
-              if (filter is AlbumBaseFilter) {
-                _pickFilter(context, filter);
-              }
+        ? Selector<FilterGroupNotifier, Uri?>(
+            selector: (context, v) => v.value,
+            builder: (context, groupUri, child) {
+              final isValid = widget.isValidGroupPick?.call(groupUri) ?? true;
+              return FloatingActionButton.extended(
+                onPressed: isValid
+                    ? () {
+                        final filter = groupUri != null ? albumGrouping.uriToFilter(groupUri) : AlbumGroupFilter.root;
+                        if (filter is AlbumBaseFilter) {
+                          _pickFilter(context, filter);
+                        }
+                      }
+                    : null,
+                backgroundColor: isValid ? null : Theme.of(context).disabledColor,
+                icon: const Icon(AIcons.apply),
+                label: Text(context.l10n.groupPickerUseThisGroupButton),
+              );
             },
-            icon: const Icon(AIcons.apply),
-            label: Text(context.l10n.groupPickerUseThisGroupButton),
           )
         : null;
   }
@@ -213,27 +222,24 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
     Selection<FilterGridItem<AlbumBaseFilter>> selection,
     AlbumChipSetActionDelegate actionDelegate,
   ) {
-    final itemCount = actionDelegate.allItems.length;
     final isSelecting = selection.isSelecting;
-    final selectedItems = selection.selectedItems;
-    final selectedFilters = selectedItems.map((v) => v.filter).toSet();
+    final selectedFilters = selection.selectedItems.map((v) => v.filter).toSet();
 
     bool isVisible(ChipSetAction action) => actionDelegate.isVisible(
-          action,
-          appMode: appMode,
-          isSelecting: isSelecting,
-          itemCount: itemCount,
-          selectedFilters: selectedFilters,
-        );
+      action,
+      appMode: appMode,
+      isSelecting: isSelecting,
+      selectedFilters: selectedFilters,
+    );
 
     void onActionSelected(ChipSetAction action) {
       switch (action) {
-        case ChipSetAction.createGroup:
+        case .createGroup:
           final parentGroupUri = context.read<FilterGroupNotifier>().value;
           _createGroup(parentGroupUri);
-        case ChipSetAction.createAlbum:
+        case .createAlbum:
           _createAlbum();
-        case ChipSetAction.createVault:
+        case .createVault:
           _createVault();
         default:
           actionDelegate.onActionSelected(context, action);
@@ -248,6 +254,7 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
           )
         : _buildMobileActions(
             context: context,
+            selectableItemCount: actionDelegate.allItems.length,
             isVisible: isVisible,
             onActionSelected: onActionSelected,
           );
@@ -259,7 +266,7 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
     required void Function(ChipSetAction action) onActionSelected,
   }) {
     return [
-      ...ChipSetActions.general,
+      ...ChipSetActions.appBarGeneral,
     ].where(isVisible).map((action) {
       return CaptionedButton(
         icon: action.getIcon(),
@@ -271,30 +278,33 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
 
   List<Widget> _buildMobileActions({
     required BuildContext context,
+    required int selectableItemCount,
     required bool Function(ChipSetAction action) isVisible,
     required void Function(ChipSetAction action) onActionSelected,
   }) {
     final animations = context.select<Settings, AccessibilityAnimations>((v) => v.accessibilityAnimations);
 
     final canCreateStoredAlbums = widget.moveType != null;
-    final quickActions = [
-      if (isPickingGroup) ChipSetAction.createGroup,
-      if (canCreateStoredAlbums) ChipSetAction.createAlbum,
+    final quickActions = <ChipSetAction>[
+      if (isPickingGroup) .createGroup,
+      if (canCreateStoredAlbums) .createAlbum,
     ];
 
     // `null` items are converted to dividers
-    final menuActions = [
-      ...ChipSetActions.general,
+    final menuActions = <ChipSetAction?>[
+      ...ChipSetActions.appBarGeneral,
       null,
-      ChipSetAction.toggleTitleSearch,
+      .toggleTitleSearch,
       if (canCreateStoredAlbums) ...[
         null,
-        ChipSetAction.createVault,
-      ]
+        .createVault,
+      ],
     ];
 
     return [
-      ...quickActions.where(isVisible).map(
+      ...quickActions
+          .where(isVisible)
+          .map(
             (action) => IconButton(
               icon: action.getIcon(),
               onPressed: () => onActionSelected(action),
@@ -305,7 +315,12 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
         itemBuilder: (context) {
           return menuActions.where((v) => v == null || isVisible(v)).map((action) {
             if (action == null) return const PopupMenuDivider();
-            return FilterGridAppBar.toMenuItem(context, action, enabled: true);
+            return FilterGridAppBar.toMenuItem<AlbumBaseFilter>(
+              context,
+              action,
+              enabled: true,
+              selectableItemCount: selectableItemCount,
+            );
           }).toList();
         },
         onSelected: (action) async {
@@ -314,7 +329,7 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
           FocusManager.instance.primaryFocus?.unfocus();
 
           // wait for the popup menu to hide before proceeding with the action
-          await Future.delayed(animations.popUpAnimationDelay * timeDilation);
+          await Future.pause(animations.popUpAnimationDelay * timeDilation);
           onActionSelected(action);
         },
         popUpAnimationStyle: animations.popUpAnimationStyle,
@@ -323,7 +338,7 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
   }
 
   Future<void> _createGroup(Uri? parentGroupUri) async {
-    final uri = await showDialog<Uri>(
+    final uri = await showAvesDialog<Uri>(
       context: context,
       builder: (context) => CreateGroupDialog(grouping: albumGrouping, parentGroupUri: parentGroupUri),
       routeSettings: const RouteSettings(name: CreateGroupDialog.routeName),
@@ -331,13 +346,13 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
     if (uri == null) return;
 
     // wait for the dialog to hide
-    await Future.delayed(ADurations.dialogTransitionLoose * timeDilation);
+    await Future.pause(ADurations.dialogTransitionLoose * timeDilation);
 
     _pickFilter(context, AlbumGroupFilter.empty(uri));
   }
 
   Future<void> _createAlbum() async {
-    final directory = await showDialog<String>(
+    final directory = await showAvesDialog<String>(
       context: context,
       builder: (context) => const CreateStoredAlbumDialog(),
       routeSettings: const RouteSettings(name: CreateStoredAlbumDialog.routeName),
@@ -345,7 +360,7 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
     if (directory == null) return;
 
     // wait for the dialog to hide
-    await Future.delayed(ADurations.dialogTransitionLoose * timeDilation);
+    await Future.pause(ADurations.dialogTransitionLoose * timeDilation);
 
     _pickStoredAlbum(context, directory);
   }
@@ -361,7 +376,7 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
       return;
     }
 
-    final details = await showDialog<VaultDetails>(
+    final details = await showAvesDialog<VaultDetails>(
       context: context,
       builder: (context) => const EditVaultDialog(),
       routeSettings: const RouteSettings(name: EditVaultDialog.routeName),
@@ -369,7 +384,7 @@ class _AlbumPickPageState extends State<_AlbumPickPage> with FeedbackMixin, Vaul
     if (details == null) return;
 
     // wait for the dialog to hide
-    await Future.delayed(ADurations.dialogTransitionLoose * timeDilation);
+    await Future.pause(ADurations.dialogTransitionLoose * timeDilation);
 
     await vaults.create(details);
     _pickStoredAlbum(context, details.path);

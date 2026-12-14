@@ -5,8 +5,10 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.util.Log
 import deckers.thibault.aves.channel.calls.Coresult.Companion.safe
 import deckers.thibault.aves.model.provider.MediaStoreImageProvider
+import deckers.thibault.aves.utils.LogUtils
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
@@ -23,7 +25,7 @@ class MediaStoreHandler(private val context: Context) : MethodCallHandler {
             "checkObsoleteContentIds" -> ioScope.launch { safe(call, result, ::checkObsoleteContentIds) }
             "checkObsoletePaths" -> ioScope.launch { safe(call, result, ::checkObsoletePaths) }
             "getChangedUris" -> ioScope.launch { safe(call, result, ::getChangedUris) }
-            "getGeneration" -> ioScope.launch { safe(call, result, ::getGeneration) }
+            "getGenerationByVolume" -> ioScope.launch { safe(call, result, ::getGenerationByVolume) }
             "scanFile" -> ioScope.launch { safe(call, result, ::scanFile) }
             else -> result.notImplemented()
         }
@@ -48,38 +50,43 @@ class MediaStoreHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun getChangedUris(call: MethodCall, result: MethodChannel.Result) {
-        val sinceGeneration = call.argument<Int>("sinceGeneration")
-        if (sinceGeneration == null) {
+        val sinceGenerationByVolume: Map<String, Long?>? = call.argument<Map<String, Number?>>("sinceGenerationByVolume")?.mapValues { kv -> kv.value?.toLong() }
+        if (sinceGenerationByVolume == null) {
             result.error("getChangedUris-args", "missing arguments", null)
             return
         }
-        val uris = MediaStoreImageProvider().getChangedUris(context, sinceGeneration)
+        val uris = MediaStoreImageProvider().getChangedUris(context, sinceGenerationByVolume)
         result.success(uris)
     }
 
-    private fun getGeneration(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        val generation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                MediaStore.getGeneration(context, MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            } catch (e: Exception) {
-                // may yield `IllegalArgumentException: Volume external_primary not found`
-                val volumes = MediaStore.getExternalVolumeNames(context).joinToString(", ")
-                result.error("getGeneration-primary", e.message + " (available volumes are [$volumes])", e)
-                return
+    private fun getGenerationByVolume(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+        val generationByVolume: Map<String, Long?>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            MediaStore.getExternalVolumeNames(context).associateWith { volumeName ->
+                try {
+                    MediaStore.getGeneration(context, volumeName)
+                } catch (ex: Exception) {
+                    if (ex is IllegalArgumentException || ex is IllegalStateException) {
+                        Log.w(LOG_TAG, "failed to get generation for volume=$volumeName", ex)
+                        null
+                    } else {
+                        throw ex
+                    }
+                }
             }
         } else {
             null
         }
-        result.success(generation)
+        result.success(generationByVolume)
     }
 
     private fun scanFile(call: MethodCall, result: MethodChannel.Result) {
-        val path = call.argument<String>("path")
         val mimeType = call.argument<String>("mimeType")
+        val path = call.argument<String>("path")
         MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(mimeType)) { _, uri: Uri? -> result.success(uri?.toString()) }
     }
 
     companion object {
+        private val LOG_TAG = LogUtils.createTag<MediaStoreHandler>()
         const val CHANNEL = "deckers.thibault/aves/media_store"
     }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/aves_expansion_tile.dart';
 import 'package:flutter/widgets.dart';
 
@@ -10,11 +11,11 @@ abstract class SettingsSection {
 
   String title(BuildContext context);
 
-  FutureOr<List<SettingsTile>> tiles(BuildContext context);
+  Future<List<SettingsTile>> tiles(BuildContext context);
 
   Widget build(BuildContext sectionContext, ValueNotifier<String?> expandedNotifier) {
     return FutureBuilder<List<SettingsTile>>(
-      future: Future.value(tiles(sectionContext)),
+      future: tiles(sectionContext),
       builder: (tileContext, snapshot) {
         final tiles = snapshot.data;
         if (tiles == null) return const SizedBox();
@@ -27,6 +28,7 @@ abstract class SettingsSection {
           value: key,
           leading: icon(tileContext),
           title: title(tileContext),
+          locale: tileContext.knownLocale,
           expandedNotifier: expandedNotifier,
           showHighlight: false,
           // reuse section context so that dialogs opened from tiles have the right text theme
@@ -38,6 +40,8 @@ abstract class SettingsSection {
 }
 
 abstract class SettingsTile {
+  List<String> get settingKeys;
+
   String title(BuildContext context);
 
   Widget build(BuildContext context);

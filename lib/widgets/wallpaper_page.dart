@@ -13,8 +13,8 @@ import 'package:aves/widgets/viewer/controls/controller.dart';
 import 'package:aves/widgets/viewer/controls/notifications.dart';
 import 'package:aves/widgets/viewer/entry_horizontal_pager.dart';
 import 'package:aves/widgets/viewer/multipage/conductor.dart';
-import 'package:aves/widgets/viewer/overlay/bottom.dart';
-import 'package:aves/widgets/viewer/overlay/video/video.dart';
+import 'package:aves/widgets/viewer/overlay/bottom/bottom.dart';
+import 'package:aves/widgets/viewer/overlay/bottom/video/video.dart';
 import 'package:aves/widgets/viewer/page_entry_builder.dart';
 import 'package:aves/widgets/viewer/providers.dart';
 import 'package:aves/widgets/viewer/video/conductor.dart';
@@ -22,7 +22,7 @@ import 'package:aves/widgets/viewer/visual/controller_mixin.dart';
 import 'package:aves_magnifier/aves_magnifier.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:aves_video/aves_video.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class WallpaperPage extends StatelessWidget {
@@ -30,7 +30,7 @@ class WallpaperPage extends StatelessWidget {
 
   final AvesEntry? entry;
 
-  const WallpaperPage({
+  const new({
     super.key,
     required this.entry,
   });
@@ -59,7 +59,7 @@ class WallpaperPage extends StatelessWidget {
 class EntryEditor extends StatefulWidget {
   final AvesEntry entry;
 
-  const EntryEditor({
+  const new({
     super.key,
     required this.entry,
   });
@@ -90,7 +90,7 @@ class _EntryEditorState extends State<EntryEditor> with EntryViewControllerMixin
     if (settings.maxBrightness == MaxBrightness.viewerOnly) {
       AvesApp.screenBrightness?.setApplicationScreenBrightness(1);
     }
-    if (settings.keepScreenOn == KeepScreenOn.viewerOnly) {
+    if (settings.keepScreenOn == .viewerOnly) {
       windowService.keepScreenOn(true);
     }
 
@@ -130,19 +130,7 @@ class _EntryEditorState extends State<EntryEditor> with EntryViewControllerMixin
   @override
   Widget build(BuildContext context) {
     return NotificationListener(
-      onNotification: (dynamic notification) {
-        if (notification is ToggleOverlayNotification) {
-          _overlayVisible.value = notification.visible ?? !_overlayVisible.value;
-        } else if (notification is VideoActionNotification) {
-          _onVideoAction(
-            context: context,
-            entry: notification.entry,
-            controller: notification.controller,
-            action: notification.action,
-          );
-        }
-        return true;
-      },
+      onNotification: _handleNotification,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final viewSize = Size(constraints.maxWidth, constraints.maxHeight);
@@ -164,6 +152,20 @@ class _EntryEditorState extends State<EntryEditor> with EntryViewControllerMixin
         },
       ),
     );
+  }
+
+  bool _handleNotification(Notification notification) {
+    if (notification is ToggleOverlayNotification) {
+      _overlayVisible.value = notification.visible ?? !_overlayVisible.value;
+    } else if (notification is VideoActionNotification) {
+      _onVideoAction(
+        context: context,
+        entry: notification.entry,
+        controller: notification.controller,
+        action: notification.action,
+      );
+    }
+    return true;
   }
 
   Widget _buildBottomOverlay(Size viewSize) {
@@ -212,7 +214,7 @@ class _EntryEditorState extends State<EntryEditor> with EntryViewControllerMixin
       ),
       child: Column(
         children: [
-          if (extraBottomOverlay != null) extraBottomOverlay,
+          ?extraBottomOverlay,
           ViewerBottomOverlay(
             entries: [widget.entry],
             index: 0,
@@ -254,8 +256,7 @@ class _EntryEditorState extends State<EntryEditor> with EntryViewControllerMixin
 
   Future<void> _onOverlayVisibleChanged({bool animate = true}) async {
     if (_overlayVisible.value) {
-      await AvesApp.showSystemUI();
-      AvesApp.setSystemUIStyle(Theme.of(context));
+      await AvesApp.showSystemUI(true);
       if (animate) {
         await _overlayAnimationController.forward();
       } else {
@@ -267,7 +268,7 @@ class _EntryEditorState extends State<EntryEditor> with EntryViewControllerMixin
         _frozenViewInsets = mediaQuery.viewInsets;
         _frozenViewPadding = mediaQuery.viewPadding;
       });
-      await AvesApp.hideSystemUI();
+      await AvesApp.showSystemUI(false);
       if (animate) {
         await _overlayAnimationController.reverse();
       } else {

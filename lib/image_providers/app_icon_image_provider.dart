@@ -6,24 +6,21 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-class AppIconImage extends ImageProvider<AppIconImageKey> {
-  const AppIconImage({
-    required this.packageName,
-    required this.size,
-    this.scale = 1.0,
-  });
-
-  final String packageName;
-  final double size;
-  final double scale;
-
+@immutable
+class const AppIconImage({
+  required final String packageName,
+  required final double size,
+  final double scale = 1.0,
+}) extends ImageProvider<AppIconImageKey> {
   @override
   Future<AppIconImageKey> obtainKey(ImageConfiguration configuration) {
-    return SynchronousFuture<AppIconImageKey>(AppIconImageKey(
-      packageName: packageName,
-      size: size,
-      scale: scale,
-    ));
+    return SynchronousFuture<AppIconImageKey>(
+      AppIconImageKey(
+        packageName: packageName,
+        size: size,
+        scale: scale,
+      ),
+    );
   }
 
   @override
@@ -43,7 +40,7 @@ class AppIconImage extends ImageProvider<AppIconImageKey> {
       if (descriptor == null) {
         throw UnreportedStateError('$packageName app icon decoding failed');
       }
-      return descriptor.instantiateCodec();
+      return await descriptor.instantiateCodec();
     } catch (error) {
       debugPrint('$runtimeType _loadAsync failed with packageName=$packageName, error=$error');
       throw UnreportedStateError('$packageName app icon decoding failed');
@@ -52,17 +49,11 @@ class AppIconImage extends ImageProvider<AppIconImageKey> {
 }
 
 @immutable
-class AppIconImageKey extends Equatable {
-  final String packageName;
-  final double size;
-  final double scale;
-
+class const AppIconImageKey({
+  required final String packageName,
+  required final double size,
+  final double scale = 1.0,
+}) extends Equatable {
   @override
   List<Object?> get props => [packageName, size, scale];
-
-  const AppIconImageKey({
-    required this.packageName,
-    required this.size,
-    this.scale = 1.0,
-  });
 }

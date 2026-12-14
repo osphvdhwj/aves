@@ -58,13 +58,22 @@ class ActivityWindowHandler(private val activity: Activity) : WindowHandler(acti
     }
 
     override fun isInMultiWindowMode(call: MethodCall, result: MethodChannel.Result) {
-        val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) activity.isInMultiWindowMode else false
-        result.success(enabled)
+        result.success(activity.isInMultiWindowMode)
+    }
+
+    override fun isCrossWindowBlurEnabled(call: MethodCall, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val windowManager = activity.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            if (windowManager != null) {
+                result.success(windowManager.isCrossWindowBlurEnabled)
+                return
+            }
+        }
+        result.success(false)
     }
 
     override fun isInPictureInPictureMode(call: MethodCall, result: MethodChannel.Result) {
-        val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) activity.isInPictureInPictureMode else false
-        result.success(enabled)
+        result.success(activity.isInPictureInPictureMode)
     }
 
     // display orientation in degrees
@@ -72,9 +81,9 @@ class ActivityWindowHandler(private val activity: Activity) : WindowHandler(acti
         val displayRotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             activity.display.rotation
         } else {
-            val windowService = activity.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-            @Suppress("deprecation")
-            windowService.defaultDisplay.rotation
+            val windowManager = activity.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            @Suppress("DEPRECATION")
+            windowManager?.defaultDisplay?.rotation ?: 0
         }
         result.success(displayRotation * 90)
     }
@@ -94,24 +103,13 @@ class ActivityWindowHandler(private val activity: Activity) : WindowHandler(acti
     }
 
     override fun getCutoutInsets(call: MethodCall, result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            result.error("getCutoutInsets-sdk", "unsupported SDK version=${Build.VERSION.SDK_INT}", null)
-            return
-        }
-
-        val cutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            activity.getDisplayCompat()?.cutout
-        } else {
-            activity.window.decorView.rootWindowInsets.displayCutout
-        }
-
-        val density = activity.devicePixelRatio()
+        val safeInsetsDpi = getCutoutInsetsDpi(activity)
         result.success(
             hashMapOf(
-                "left" to (cutout?.safeInsetLeft ?: 0) / density,
-                "top" to (cutout?.safeInsetTop ?: 0) / density,
-                "right" to (cutout?.safeInsetRight ?: 0) / density,
-                "bottom" to (cutout?.safeInsetBottom ?: 0) / density,
+                "left" to safeInsetsDpi.left,
+                "top" to safeInsetsDpi.top,
+                "right" to safeInsetsDpi.right,
+                "bottom" to safeInsetsDpi.bottom,
             )
         )
     }
@@ -124,9 +122,44 @@ class ActivityWindowHandler(private val activity: Activity) : WindowHandler(acti
         result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activity.resources.configuration.isScreenHdr)
     }
 
+    override fun isInWideColorGamutMode(call: MethodCall, result: MethodChannel.Result) {
+        result.success(
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && activity.window.colorMode == ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+                    && activity.resources.configuration.isScreenWideColorGamut
+        )
+    }
+
+    override fun isInHdrMode(call: MethodCall, result: MethodChannel.Result) {
+        result.success(
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && activity.window.colorMode == ActivityInfo.COLOR_MODE_HDR
+                    && activity.resources.configuration.isScreenHdr
+        )
+    }
+
+    override fun getDisplayHdrSdrRatio(call: MethodCall, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            result.success(activity.display.hdrSdrRatio)
+            return
+        }
+
+        result.success(null)
+    }
+
+    override fun getDesiredHdrHeadroom(call: MethodCall, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            result.success(activity.window.desiredHdrHeadroom)
+            return
+        }
+
+        result.success(null)
+    }
+
     override fun setColorMode(call: MethodCall, result: MethodChannel.Result) {
         val wideColorGamut = call.argument<Boolean>("wideColorGamut")
         val hdr = call.argument<Boolean>("hdr")
+        val desiredHdrHeadroom = call.argument<Number>("desiredHdrHeadroom")?.toFloat()
         if (wideColorGamut == null || hdr == null) {
             result.error("setColorMode-args", "missing arguments", null)
             return
@@ -141,6 +174,14 @@ class ActivityWindowHandler(private val activity: Activity) : WindowHandler(acti
                 ActivityInfo.COLOR_MODE_DEFAULT
             }
         }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+            && activity.window.colorMode == ActivityInfo.COLOR_MODE_HDR
+            && desiredHdrHeadroom != null
+        ) {
+            activity.window.desiredHdrHeadroom = desiredHdrHeadroom
+        }
+
         result.success(null)
     }
 
@@ -168,7 +209,7 @@ class ActivityWindowHandler(private val activity: Activity) : WindowHandler(acti
             }
 
             val scaleToFit = Matrix()
-            val src = RectF(0f, 0f, bitmap.getWidth().toFloat(), bitmap.getHeight().toFloat())
+            val src = RectF(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
             val dst = RectF(0f, 0f, heightPx.toFloat(), heightPx.toFloat())
             scaleToFit.setRectToRect(src, dst, ScaleToFit.CENTER)
 
@@ -187,17 +228,36 @@ class ActivityWindowHandler(private val activity: Activity) : WindowHandler(acti
             View.DragShadowBuilder()
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            activity.window.decorView.startDragAndDrop(
-                clip,
-                shadowBuilder,
-                null,
-                View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ
-            )
-        }
+        activity.window.decorView.startDragAndDrop(
+            clip,
+            shadowBuilder,
+            null,
+            View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ
+        )
     }
 
     companion object {
         private val LOG_TAG = LogUtils.createTag<ActivityWindowHandler>()
+
+        fun getCutoutInsetsDpi(activity: Activity): RectF {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val cutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    activity.getDisplayCompat()?.cutout
+                } else {
+                    activity.window.decorView.rootWindowInsets?.displayCutout
+                }
+
+                if (cutout != null) {
+                    val density = activity.devicePixelRatio()
+                    return RectF(
+                        cutout.safeInsetLeft / density,
+                        cutout.safeInsetTop / density,
+                        cutout.safeInsetRight / density,
+                        cutout.safeInsetBottom / density
+                    )
+                }
+            }
+            return RectF()
+        }
     }
 }

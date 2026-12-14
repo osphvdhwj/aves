@@ -1,3 +1,4 @@
+import 'package:aves/locale/calendar/calendar_utils.dart';
 import 'package:aves/model/dynamic_albums.dart';
 import 'package:aves/model/filters/aspect_ratio.dart';
 import 'package:aves/model/filters/container/dynamic_album.dart';
@@ -5,6 +6,7 @@ import 'package:aves/model/filters/container/set_and.dart';
 import 'package:aves/model/filters/covered/location.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/covered/tag.dart';
+import 'package:aves/model/filters/credentials.dart';
 import 'package:aves/model/filters/date.dart';
 import 'package:aves/model/filters/favourite.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -23,6 +25,7 @@ import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/source/location/country.dart';
 import 'package:aves/model/source/location/place.dart';
 import 'package:aves/model/source/tag.dart';
+import 'package:aves/services/media/enums.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/action_mixins/vault_aware.dart';
@@ -33,7 +36,7 @@ import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves/widgets/common/search/delegate.dart';
 import 'package:aves/widgets/common/search/page.dart';
 import 'package:aves/widgets/viewer/controls/notifications.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, VaultAwareMixin {
@@ -61,14 +64,13 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
     AspectRatioFilter.landscape,
     TypeFilter.panorama,
     TypeFilter.sphericalVideo,
+    TypeFilter.slowMotion,
     TypeFilter.geotiff,
     TypeFilter.hdr,
     TypeFilter.raw,
   ];
 
-  static final _monthFilters = List.generate(12, (i) => DateFilter(DateLevel.m, DateTime(1, i + 1)));
-
-  CollectionSearchDelegate({
+  new({
     required super.searchFieldLabel,
     required super.searchFieldStyle,
     required this.source,
@@ -76,8 +78,8 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
     super.canPop,
     String? initialQuery,
   }) : super(
-          routeName: SearchPage.routeName,
-        ) {
+         routeName: SearchPage.routeName,
+       ) {
     query = initialQuery ?? '';
     _mimeTypeFilters = source.visibleEntries.map((entry) => entry.mimeType).toSet().map(MimeFilter.new).toList()..sort();
   }
@@ -160,6 +162,7 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
                     _buildTagFilters(isVisible),
                     _buildRatingFilters(context, isVisible),
                     _buildMetadataFilters(context, isVisible),
+                    _buildCredentialsFilters(context, isVisible),
                   ],
                 );
               },
@@ -176,7 +179,8 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
     required List<CollectionFilter> filters,
     HeroType Function(CollectionFilter filter)? heroTypeBuilder,
   }) {
-    void onTap(filter) => _select(context, {filter is QueryFilter ? QueryFilter(filter.query) : filter});
+    final calendar = settings.avesLocale.calendar;
+    void onTap(filter) => _select(context, {filter is QueryFilter ? QueryFilter(filter.query, calendar) : filter});
     const onLongPress = AvesFilterChip.showDefaultLongPressMenu;
     return title != null
         ? TitledExpandableFilterRow(
@@ -197,8 +201,12 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
   }
 
   Widget _buildDateFilters(BuildContext context, CollectionFilterPredicate containQuery) {
+    final calendar = settings.avesLocale.calendar;
+    final calOps = calendar.ops;
+
     final firstDayOfWeekIndex = MaterialLocalizations.of(context).firstDayOfWeekIndex;
     const daysPerWeek = DateTime.daysPerWeek;
+    final _monthFilters = List.generate(calOps.monthsPerYear, (i) => DateFilter(calendar, DateLevel.m, DateTime(1, i + 1)));
     final _weekdayFilters = List.generate(daysPerWeek, (i) => WeekDayFilter((i + firstDayOfWeekIndex - 1) % daysPerWeek + 1));
 
     final filters = [
@@ -225,20 +233,21 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
   }
 
   Widget _buildAlbumFilters(CollectionFilterPredicate containQuery) {
-    return AnimatedBuilder(
-      animation: dynamicAlbums,
-      builder: (context, child) => StreamBuilder(
+    return ListenableBuilder(
+      listenable: dynamicAlbums,
+      builder: (context, child) => StreamBuilder<AlbumsChangedEvent>(
         stream: source.eventBus.on<AlbumsChangedEvent>(),
-        builder: (context, snapshot) {
+        builder: (context, _) {
           final filters = [
             ...albumGrouping.getGroups().map(albumGrouping.uriToFilter),
-            ...source.rawAlbums.map((album) => StoredAlbumFilter(
-                  album,
-                  source.getStoredAlbumDisplayName(context, album),
-                )),
+            ...source.rawAlbums.map(
+              (album) => StoredAlbumFilter(
+                album,
+                source.getStoredAlbumDisplayName(context, album),
+              ),
+            ),
             ...dynamicAlbums.all,
-          ].nonNulls.where(containQuery).toList()
-            ..sort();
+          ].nonNulls.where(containQuery).toList()..sort();
           return _buildFilterRow(
             context: context,
             title: context.l10n.searchAlbumsSectionTitle,
@@ -250,9 +259,9 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
   }
 
   Widget _buildCountryFilters(CollectionFilterPredicate containQuery) {
-    return StreamBuilder(
+    return StreamBuilder<CountriesChangedEvent>(
       stream: source.eventBus.on<CountriesChangedEvent>(),
-      builder: (context, snapshot) {
+      builder: (context, _) {
         return _buildFilterRow(
           context: context,
           title: context.l10n.searchCountriesSectionTitle,
@@ -263,9 +272,9 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
   }
 
   Widget _buildStateFilters(CollectionFilterPredicate containQuery) {
-    return StreamBuilder(
+    return StreamBuilder<PlacesChangedEvent>(
       stream: source.eventBus.on<PlacesChangedEvent>(),
-      builder: (context, snapshot) {
+      builder: (context, _) {
         return _buildFilterRow(
           context: context,
           title: context.l10n.searchStatesSectionTitle,
@@ -276,9 +285,9 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
   }
 
   Widget _buildPlaceFilters(CollectionFilterPredicate containQuery) {
-    return StreamBuilder(
+    return StreamBuilder<PlacesChangedEvent>(
       stream: source.eventBus.on<PlacesChangedEvent>(),
-      builder: (context, snapshot) {
+      builder: (context, _) {
         return _buildFilterRow(
           context: context,
           title: context.l10n.searchPlacesSectionTitle,
@@ -289,14 +298,13 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
   }
 
   Widget _buildTagFilters(CollectionFilterPredicate containQuery) {
-    return StreamBuilder(
+    return StreamBuilder<TagsChangedEvent>(
       stream: source.eventBus.on<TagsChangedEvent>(),
-      builder: (context, snapshot) {
+      builder: (context, _) {
         final filters = [
           ...tagGrouping.getGroups().map(tagGrouping.uriToFilter),
           ...source.sortedTags.map(TagFilter.new),
-        ].nonNulls.where(containQuery).toList()
-          ..sort();
+        ].nonNulls.where(containQuery).toList()..sort();
         return _buildFilterRow(
           context: context,
           title: context.l10n.searchTagsSectionTitle,
@@ -329,6 +337,14 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
     );
   }
 
+  Widget _buildCredentialsFilters(BuildContext context, CollectionFilterPredicate containQuery) {
+    return _buildFilterRow(
+      context: context,
+      title: context.l10n.searchCredentialsSectionTitle,
+      filters: C2paValidity.values.map(ContentCredentialsFilter.new).where(containQuery).toList(),
+    );
+  }
+
   var _selectingFromQuery = false;
 
   @override
@@ -347,8 +363,9 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
   }
 
   QueryFilter? _buildQueryFilter(bool colorful) {
+    final calendar = settings.avesLocale.calendar;
     final cleanQuery = query.trim();
-    return cleanQuery.isNotEmpty ? QueryFilter(cleanQuery, colorful: colorful) : null;
+    return cleanQuery.isNotEmpty ? QueryFilter(cleanQuery, calendar, colorful: colorful) : null;
   }
 
   Future<void> _select(BuildContext context, Set<CollectionFilter?> filters) async {
@@ -392,15 +409,10 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
 
   void _jumpToCollectionPage(BuildContext context, Set<CollectionFilter> filters) {
     clean();
-    Navigator.maybeOf(context)?.pushAndRemoveUntil(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: CollectionPage.routeName),
-        builder: (context) => CollectionPage(
-          source: source,
-          filters: filters,
-        ),
-      ),
-      (route) => false,
+    CollectionPage.goToTopLevel(
+      context: context,
+      source: source,
+      filters: filters,
     );
   }
 }

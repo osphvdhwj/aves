@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/aves_app.dart';
-import 'package:decorated_icon/decorated_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:volume_controller/volume_controller.dart';
 
 enum SwipeAction { brightness, volume }
@@ -11,18 +10,18 @@ enum SwipeAction { brightness, volume }
 extension ExtraSwipeAction on SwipeAction {
   Future<double> get() {
     switch (this) {
-      case SwipeAction.brightness:
+      case .brightness:
         return AvesApp.screenBrightness?.application ?? Future.value(1);
-      case SwipeAction.volume:
+      case .volume:
         return VolumeController.instance.getVolume();
     }
   }
 
   Future<void> set(double value) async {
     switch (this) {
-      case SwipeAction.brightness:
+      case .brightness:
         await AvesApp.screenBrightness?.setApplicationScreenBrightness(value);
-      case SwipeAction.volume:
+      case .volume:
         VolumeController.instance.showSystemUI = false;
         await VolumeController.instance.setVolume(value);
     }
@@ -33,7 +32,7 @@ class SwipeActionFeedback extends StatelessWidget {
   final SwipeAction action;
   final ValueNotifier<double?> valueNotifier;
 
-  const SwipeActionFeedback({
+  const new({
     super.key,
     required this.action,
     required this.valueNotifier,
@@ -59,7 +58,7 @@ class SwipeActionFeedback extends StatelessWidget {
           if (value == null) return const SizedBox();
 
           return Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             children: [
               _buildIcon(_getMaxIcon()),
               Container(
@@ -83,7 +82,7 @@ class SwipeActionFeedback extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: const BorderRadius.all(radius),
                   child: Align(
-                    alignment: Alignment.bottomCenter,
+                    alignment: .bottomCenter,
                     child: Container(
                       color: fillColor,
                       width: width,
@@ -103,7 +102,7 @@ class SwipeActionFeedback extends StatelessWidget {
   Widget _buildIcon(IconData icon) {
     return Padding(
       padding: const EdgeInsets.all(16),
-      child: DecoratedIcon(
+      child: Icon(
         icon,
         size: width,
         color: iconColor,
@@ -111,7 +110,7 @@ class SwipeActionFeedback extends StatelessWidget {
           Shadow(
             color: shadowColor,
             blurRadius: 4,
-          )
+          ),
         ],
       ),
     );
@@ -119,18 +118,18 @@ class SwipeActionFeedback extends StatelessWidget {
 
   IconData _getMinIcon() {
     switch (action) {
-      case SwipeAction.brightness:
+      case .brightness:
         return AIcons.brightnessMin;
-      case SwipeAction.volume:
+      case .volume:
         return AIcons.volumeMin;
     }
   }
 
   IconData _getMaxIcon() {
     switch (action) {
-      case SwipeAction.brightness:
+      case .brightness:
         return AIcons.brightnessMax;
-      case SwipeAction.volume:
+      case .volume:
         return AIcons.volumeMax;
     }
   }

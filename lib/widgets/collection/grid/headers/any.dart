@@ -1,30 +1,19 @@
-import 'dart:math';
-
+import 'package:aves/locale/calendar/calendar_utils.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/source/collection_lens.dart';
-import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/source/section_keys.dart';
 import 'package:aves/widgets/collection/grid/headers/album.dart';
 import 'package:aves/widgets/collection/grid/headers/date.dart';
 import 'package:aves/widgets/collection/grid/headers/rating.dart';
-import 'package:aves/widgets/common/grid/header.dart';
-import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class CollectionSectionHeader extends StatelessWidget {
-  final CollectionLens collection;
-  final SectionKey sectionKey;
-  final double height;
-  final bool selectable;
-
-  const CollectionSectionHeader({
-    super.key,
-    required this.collection,
-    required this.sectionKey,
-    required this.height,
-    required this.selectable,
-  });
-
+class const CollectionSectionHeader({
+  super.key,
+  required final CollectionLens collection,
+  required final SectionKey sectionKey,
+  required final double height,
+  required final bool selectable,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final header = _buildHeader(context);
@@ -38,37 +27,50 @@ class CollectionSectionHeader extends StatelessWidget {
 
   Widget? _buildHeader(BuildContext context) {
     switch (collection.sortFactor) {
-      case EntrySortFactor.date:
+      case .date:
         switch (collection.sectionFactor) {
-          case EntrySectionFactor.album:
+          case .album:
             return _buildAlbumHeader(context);
-          case EntrySectionFactor.month:
+          case .month:
+            var k = sectionKey as EntryDateSectionKey;
+            final date = collection.calendar.ops.fromYearMonthDay(k.year, k.month, k.day);
             return MonthSectionHeader<AvesEntry>(
               key: ValueKey(sectionKey),
-              date: (sectionKey as EntryDateSectionKey).date,
+              sectionKey: sectionKey,
+              date: date,
               selectable: selectable,
             );
-          case EntrySectionFactor.day:
+          case .day:
+            var k = sectionKey as EntryDateSectionKey;
+            final date = collection.calendar.ops.fromYearMonthDay(k.year, k.month, k.day);
             return DaySectionHeader<AvesEntry>(
               key: ValueKey(sectionKey),
-              date: (sectionKey as EntryDateSectionKey).date,
+              sectionKey: sectionKey,
+              date: date,
               selectable: selectable,
             );
-          case EntrySectionFactor.none:
+          case .none:
             break;
+          case .name:
+          case .rating:
+            throw UnimplementedError();
         }
-      case EntrySortFactor.name:
-      case EntrySortFactor.path:
+      case .albumItemName:
+      case .path:
         return _buildAlbumHeader(context);
-      case EntrySortFactor.rating:
+      case .rating:
         return RatingSectionHeader<AvesEntry>(
           key: ValueKey(sectionKey),
           rating: (sectionKey as EntryRatingSectionKey).rating,
           selectable: selectable,
         );
-      case EntrySortFactor.size:
-      case EntrySortFactor.duration:
+      case .size:
+      case .duration:
+      case .random:
         break;
+      case .chipName:
+      case .count:
+        throw UnimplementedError();
     }
     return null;
   }
@@ -82,17 +84,5 @@ class CollectionSectionHeader extends StatelessWidget {
       albumName: directory != null ? source.getStoredAlbumDisplayName(context, directory) : null,
       selectable: selectable,
     );
-  }
-
-  static double getPreferredHeight(BuildContext context, double maxWidth, CollectionSource source, SectionKey sectionKey) {
-    var headerExtent = 0.0;
-    if (sectionKey is EntryAlbumSectionKey) {
-      // only compute height for album headers, as they're the only likely ones to split on multiple lines
-      headerExtent = AlbumSectionHeader.getPreferredHeight(context, maxWidth, source, sectionKey);
-    }
-
-    final textScaler = MediaQuery.textScalerOf(context);
-    headerExtent = max(headerExtent, textScaler.scale(SectionHeader.leadingSize.height)) + SectionHeader.padding.vertical + SectionHeader.margin.vertical;
-    return headerExtent;
   }
 }

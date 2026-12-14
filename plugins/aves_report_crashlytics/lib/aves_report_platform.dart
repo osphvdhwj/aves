@@ -58,7 +58,10 @@ class PlatformReportService extends ReportService {
   }
 
   @override
-  Future<void> setCustomKey(String key, Object value) async => _instance?.setCustomKey(key, value);
+  Future<void> setCustomKey(String key, Object value) async {
+    debugPrint('Report set key $key=$value');
+    await _instance?.setCustomKey(key, value);
+  }
 
   @override
   Future<void> setCustomKeys(Map<String, Object> map) {
@@ -66,13 +69,13 @@ class PlatformReportService extends ReportService {
   }
 
   @override
-  Future<void> recordError(dynamic exception, [StackTrace? stack]) async {
+  Future<void> recordError(Object exception, [StackTrace? stack]) async {
     if (exception is PlatformException && stack != null) {
       stack = ReportService.buildReportStack(stack, level: 2);
     }
     if (exception is! UnreportedStateError) {
       stack ??= ReportService.buildReportStack(Trace.current(), level: 1);
-      return _instance?.recordError(exception, stack);
+      return _instance?.recordError(exception, stack, printDetails: true);
     }
   }
 

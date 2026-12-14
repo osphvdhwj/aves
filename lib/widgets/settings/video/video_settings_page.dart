@@ -1,16 +1,14 @@
-import 'dart:async';
-
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/settings/settings_definition.dart';
 import 'package:aves/widgets/settings/video/video.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class VideoSettingsPage extends StatefulWidget {
   static const routeName = '/settings/video';
 
-  const VideoSettingsPage({super.key});
+  const new({super.key});
 
   @override
   State<VideoSettingsPage> createState() => _VideoSettingsPageState();
@@ -34,7 +32,7 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
         ),
         child: SafeArea(
           child: FutureBuilder<List<SettingsTile>>(
-            future: Future.value(VideoSection(standalonePage: true).tiles(context)),
+            future: VideoSection(standalonePage: true).tiles(context),
             builder: (context, snapshot) {
               final tiles = snapshot.data;
               if (tiles == null) return const SizedBox();

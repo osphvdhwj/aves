@@ -7,7 +7,7 @@ import 'package:aves/widgets/common/providers/media_query_data_provider.dart';
 import 'package:aves/widgets/dialogs/item_picker.dart';
 import 'package:aves/widgets/dialogs/pick_dialogs/item_pick_page.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'aves_dialog.dart';
 
@@ -17,7 +17,7 @@ class AddShortcutDialog extends StatefulWidget {
   final CollectionLens? collection;
   final String defaultName;
 
-  const AddShortcutDialog({
+  const new({
     super.key,
     required this.defaultName,
     this.collection,
@@ -39,7 +39,7 @@ class _AddShortcutDialogState extends State<AddShortcutDialog> {
     if (_collection != null) {
       final entries = _collection.sortedEntries;
       if (entries.isNotEmpty) {
-        final coverEntries = _collection.filters.map((filter) => covers.of(filter)?.$1).nonNulls.map((id) => entries.firstWhereOrNull((entry) => entry.id == id)).nonNulls;
+        final coverEntries = _collection.filters.map((filter) => covers.of(filter)?.entryId).nonNulls.map((id) => entries.firstWhereOrNull((entry) => entry.id == id)).nonNulls;
         _coverEntry = coverEntries.firstOrNull ?? entries.first;
       }
     }
@@ -65,7 +65,7 @@ class _AddShortcutDialogState extends State<AddShortcutDialog> {
             scrollableContent: [
               if (_coverEntry != null)
                 Container(
-                  alignment: Alignment.center,
+                  alignment: .center,
                   padding: const EdgeInsets.only(top: 16),
                   child: ItemPicker(
                     extent: extent,
@@ -97,7 +97,7 @@ class _AddShortcutDialogState extends State<AddShortcutDialog> {
                     child: Text(context.l10n.addShortcutButtonLabel),
                   );
                 },
-              )
+              ),
             ],
           );
         },
@@ -117,7 +117,7 @@ class _AddShortcutDialogState extends State<AddShortcutDialog> {
           final liveFilters = pickFilters.whereType<QueryFilter>().where((v) => v.live).toSet();
           liveFilters.forEach((filter) {
             pickFilters.remove(filter);
-            pickFilters.add(QueryFilter(filter.query));
+            pickFilters.add(QueryFilter(filter.query, _collection.calendar));
           });
           return ItemPickPage(
             collection: CollectionLens(

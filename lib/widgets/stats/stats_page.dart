@@ -23,6 +23,7 @@ import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/basic/tv_edge_focus.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/empty.dart';
+import 'package:aves/widgets/dialogs/export_collection_stats_page.dart';
 import 'package:aves/widgets/stats/date/histogram.dart';
 import 'package:aves/widgets/stats/filter_table.dart';
 import 'package:aves/widgets/stats/mime_donut.dart';
@@ -30,25 +31,19 @@ import 'package:aves/widgets/stats/percent_text.dart';
 import 'package:aves/widgets/stats/top_page.dart';
 import 'package:aves/widgets/viewer/controls/notifications.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:provider/provider.dart';
 
-class StatsPage extends StatefulWidget {
+class const StatsPage({
+  super.key,
+  required final Set<AvesEntry> entries,
+  required final CollectionSource source,
+  final CollectionLens? parentCollection,
+}) extends StatefulWidget {
   static const routeName = '/collection/stats';
-
-  final Set<AvesEntry> entries;
-  final CollectionSource source;
-  final CollectionLens? parentCollection;
-
-  const StatsPage({
-    super.key,
-    required this.entries,
-    required this.source,
-    this.parentCollection,
-  });
 
   @override
   State<StatsPage> createState() => _StatsPageState();
@@ -69,7 +64,7 @@ class _StatsPageState extends State<StatsPage> with FeedbackMixin, VaultAwareMix
     super.initState();
 
     _isPageAnimatingNotifier = ValueNotifier(true);
-    Future.delayed(ADurations.pageTransitionLoose * timeDilation).then((_) {
+    Future.delayed(ADurations.pageTransitionLoose * timeDilation, () {
       if (!mounted) return;
       _isPageAnimatingNotifier.value = false;
     });
@@ -141,8 +136,8 @@ class _StatsPageState extends State<StatsPage> with FeedbackMixin, VaultAwareMix
             final imagesByMimeTypes = Map.fromEntries(byMimeTypes.entries.where((kv) => kv.key.startsWith('image')));
             final videoByMimeTypes = Map.fromEntries(byMimeTypes.entries.where((kv) => kv.key.startsWith('video')));
             final mimeDonuts = Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: .center,
+              crossAxisAlignment: .center,
               children: [
                 MimeDonut(
                   icon: AIcons.image,
@@ -211,6 +206,14 @@ class _StatsPageState extends State<StatsPage> with FeedbackMixin, VaultAwareMix
           appBar: AppBar(
             automaticallyImplyLeading: !useTvLayout,
             title: Text(l10n.statsPageTitle),
+            actions: [
+              if (!settings.isReadOnly)
+                IconButton(
+                  icon: const Icon(AIcons.fileExport),
+                  onPressed: () => _export(context),
+                  tooltip: context.l10n.settingsActionExport,
+                ),
+            ],
           ),
           body: GestureAreaProtectorStack(
             child: SafeArea(
@@ -232,12 +235,12 @@ class _StatsPageState extends State<StatsPage> with FeedbackMixin, VaultAwareMix
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: .min,
         children: [
           const Icon(AIcons.size),
           const SizedBox(width: 16),
           Expanded(
-            child: Text(formatFileSize(context.locale, _totalSizeBytes)),
+            child: Text(formatFileSize(settings.avesLocale, _totalSizeBytes)),
           ),
         ],
       ),
@@ -248,7 +251,7 @@ class _StatsPageState extends State<StatsPage> with FeedbackMixin, VaultAwareMix
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: .min,
         children: [
           const Icon(AIcons.videoPlay),
           const SizedBox(width: 16),
@@ -274,28 +277,28 @@ class _StatsPageState extends State<StatsPage> with FeedbackMixin, VaultAwareMix
     final hasMore = maxRowCount != null && entryCountMap.length > maxRowCount;
     final onHeaderPressed = hasMore
         ? () => Navigator.maybeOf(context)?.push(
-              MaterialPageRoute(
-                settings: const RouteSettings(name: StatsTopPage.routeName),
-                builder: (context) => StatsTopPage(
-                  title: title,
-                  totalEntryCount: totalEntryCount,
-                  entryCountMap: entryCountMap,
-                  filterBuilder: filterBuilder,
-                  sortByCount: sortByCount,
-                  onFilterSelection: (filter) => _onFilterSelection(context, filter),
-                ),
+            MaterialPageRoute(
+              settings: const RouteSettings(name: StatsTopPage.routeName),
+              builder: (context) => StatsTopPage(
+                title: title,
+                totalEntryCount: totalEntryCount,
+                entryCountMap: entryCountMap,
+                filterBuilder: filterBuilder,
+                sortByCount: sortByCount,
+                onFilterSelection: (filter) => _onFilterSelection(context, filter),
               ),
-            )
+            ),
+          )
         : null;
     Widget header = Text(
       title,
-      style: AStyles.knownTitleText,
+      style: AStyles.sectionTitleStyle(context.knownLocale),
     );
     if (settings.useTvLayout) {
       header = Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: .min,
           children: [
             header,
             const SizedBox(width: 16),
@@ -305,7 +308,7 @@ class _StatsPageState extends State<StatsPage> with FeedbackMixin, VaultAwareMix
       );
       header = Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        alignment: AlignmentDirectional.centerStart,
+        alignment: .centerStart,
         // prevent ink response when tapping the header does nothing,
         // because otherwise Play Store reviewers think it is broken navigation
         child: onHeaderPressed != null
@@ -363,28 +366,30 @@ class _StatsPageState extends State<StatsPage> with FeedbackMixin, VaultAwareMix
     // even when the target is a child of an `AnimatedList`.
     // Do not use `WidgetsBinding.instance.addPostFrameCallback`,
     // as it may not trigger if there is no subsequent build.
-    Future.delayed(const Duration(milliseconds: 100), () => Navigator.maybeOf(context)?.popUntil((route) => route.settings.name == CollectionPage.routeName));
+    Future.delayed(const Duration(milliseconds: 100), () {
+      Navigator.maybeOf(context)?.popUntil((route) => route.settings.name == CollectionPage.routeName);
+    });
   }
 
   void _jumpToCollectionPage(BuildContext context, CollectionFilter filter) {
-    Navigator.maybeOf(context)?.pushAndRemoveUntil(
+    CollectionPage.goToTopLevel(
+      context: context,
+      source: widget.source,
+      filters: {filter},
+    );
+  }
+
+  void _export(BuildContext context) {
+    Navigator.maybeOf(context)?.push(
       MaterialPageRoute(
-        settings: const RouteSettings(name: CollectionPage.routeName),
-        builder: (context) => CollectionPage(
-          source: widget.source,
-          filters: {filter},
-        ),
+        settings: const RouteSettings(name: ExportCollectionStatsPage.routeName),
+        builder: (context) => ExportCollectionStatsPage(entries: entries),
       ),
-      (route) => false,
     );
   }
 }
 
-class _LocationIndicator extends StatelessWidget {
-  final Set<AvesEntry> entries;
-
-  const _LocationIndicator({required this.entries});
-
+class const _LocationIndicator({required final Set<AvesEntry> entries}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -400,14 +405,14 @@ class _LocationIndicator extends StatelessWidget {
       child: Column(
         children: [
           Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             children: [
               const Icon(AIcons.location),
               Expanded(
                 child: Stack(
                   // use a stack instead of `center` field, so that the widgets
                   // are centered even when the center child has larger height
-                  alignment: Alignment.center,
+                  alignment: .center,
                   children: [
                     LinearPercentIndicator(
                       percent: withGpsPercent,
@@ -430,7 +435,7 @@ class _LocationIndicator extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             context.l10n.statsWithGps(withGpsCount),
-            textAlign: TextAlign.center,
+            textAlign: .center,
           ),
         ],
       ),

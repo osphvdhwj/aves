@@ -15,37 +15,27 @@ class PlaceholderFilter extends CollectionFilter {
   static const _place = 'place';
 
   final String placeholder;
-  late final IconData _icon;
 
-  static final country = PlaceholderFilter._private(_country);
-  static final state = PlaceholderFilter._private(_state);
-  static final place = PlaceholderFilter._private(_place);
+  static const country = PlaceholderFilter._private(_country);
+  static const state = PlaceholderFilter._private(_state);
+  static const place = PlaceholderFilter._private(_place);
 
   @override
   List<Object?> get props => [placeholder];
 
-  PlaceholderFilter._private(this.placeholder) : super(reversed: false) {
-    switch (placeholder) {
-      case _country:
-        _icon = AIcons.country;
-      case _state:
-        _icon = AIcons.state;
-      case _place:
-        _icon = AIcons.place;
-    }
-  }
+  const new _private(this.placeholder) : super(reversed: false);
 
-  factory PlaceholderFilter.fromMap(Map<String, dynamic> json) {
+  factory fromMap(Map<String, Object?> json) {
     return PlaceholderFilter._private(
-      json['placeholder'],
+      json['placeholder'] as String,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'placeholder': placeholder,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'placeholder': placeholder,
+  };
 
   Future<String?> toTag(AvesEntry entry) async {
     switch (placeholder) {
@@ -53,12 +43,16 @@ class PlaceholderFilter extends CollectionFilter {
       case _state:
       case _place:
         if (!entry.isCatalogued) {
-          await entry.catalog(background: false, force: false, persist: true);
+          await entry.catalog(background: false, force: false, persistSourceFields: false);
         }
         if (!entry.hasGps) return null;
 
         if (!entry.hasFineAddress) {
-          await entry.locate(background: false, force: false, geocoderLocale: settings.appliedLocale);
+          await entry.locate(
+            background: false,
+            force: false,
+            geocoderLocale: settings.avesLocale,
+          );
         }
         final address = entry.addressDetails;
         if (address == null) return null;
@@ -76,7 +70,8 @@ class PlaceholderFilter extends CollectionFilter {
   }
 
   @override
-  EntryPredicate get positiveTest => (entry) => throw Exception('this is not a test');
+  EntryPredicate get positiveTest =>
+      (entry) => throw Exception('this is not a test');
 
   @override
   bool get exclusiveProp => false;
@@ -95,8 +90,20 @@ class PlaceholderFilter extends CollectionFilter {
     };
   }
 
+  IconData? getIcon() {
+    switch (placeholder) {
+      case _country:
+        return AIcons.country;
+      case _state:
+        return AIcons.state;
+      case _place:
+        return AIcons.place;
+    }
+    return null;
+  }
+
   @override
-  Widget? iconBuilder(BuildContext context, double size, {bool allowGenericIcon = true}) => Icon(_icon, size: size);
+  Widget? iconBuilder(BuildContext context, double size, {bool allowGenericIcon = true}) => Icon(getIcon(), size: size);
 
   @override
   String get category => type;

@@ -1,15 +1,14 @@
 import 'package:aves/services/common/services.dart';
-import 'package:device_info_plus/device_info_plus.dart';
-import 'package:local_auth/local_auth.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 final Device device = Device._private();
 
-class Device {
+class Device._private() {
   late final String _packageName, _packageVersion, _userAgent;
-  late final bool _canAuthenticateUser, _canPinShortcut;
-  late final bool _canRenderFlagEmojis, _canRenderSubdivisionFlagEmojis, _canRequestManageMedia, _canSetLockScreenWallpaper;
-  late final bool _hasGeocoder, _isDynamicColorAvailable, _isTelevision, _showPinShortcutFeedback, _supportEdgeToEdgeUIMode, _supportPictureInPicture;
+  late final int? _availableProcessors;
+  late final bool _canAuthenticateUser, _canPinShortcut, _showPinShortcutFeedback;
+  late final bool _canRenderSubdivisionFlagEmojis, _canRequestMediaManagementPermission, _canRequestNotificationPermission;
+  late final bool _hasGeocoder, _hasStrongBox, _isDynamicColorAvailable, _supportC2pa, _supportEdgeToEdgeUIMode, _supportPictureInPicture;
+  late final bool _isPhysicalDevice, _isTelevision;
 
   String get packageName => _packageName;
 
@@ -17,54 +16,60 @@ class Device {
 
   String get userAgent => _userAgent;
 
+  int? get availableProcessors => _availableProcessors;
+
   bool get canAuthenticateUser => _canAuthenticateUser;
 
   bool get canPinShortcut => _canPinShortcut;
 
-  bool get canRenderFlagEmojis => _canRenderFlagEmojis;
-
   bool get canRenderSubdivisionFlagEmojis => _canRenderSubdivisionFlagEmojis;
 
-  bool get canRequestManageMedia => _canRequestManageMedia;
+  bool get canRequestMediaManagementPermission => _canRequestMediaManagementPermission;
 
-  bool get canSetLockScreenWallpaper => _canSetLockScreenWallpaper;
+  bool get canRequestNotificationPermission => _canRequestNotificationPermission;
 
   bool get hasGeocoder => _hasGeocoder;
 
+  bool get hasStrongBox => _hasStrongBox;
+
   bool get isDynamicColorAvailable => _isDynamicColorAvailable;
+
+  bool get isPhysicalDevice => _isPhysicalDevice;
 
   bool get isTelevision => _isTelevision;
 
   bool get showPinShortcutFeedback => _showPinShortcutFeedback;
 
+  bool get supportC2pa => _supportC2pa;
+
   bool get supportEdgeToEdgeUIMode => _supportEdgeToEdgeUIMode;
 
   bool get supportPictureInPicture => _supportPictureInPicture;
 
-  Device._private();
-
   Future<void> init() async {
-    final packageInfo = await PackageInfo.fromPlatform();
+    final packageInfo = await deviceService.getPackageInfo();
     _packageName = packageInfo.packageName;
     _packageVersion = packageInfo.version;
     _userAgent = '$_packageName/$_packageVersion';
 
-    final androidInfo = await DeviceInfoPlugin().androidInfo;
+    final androidInfo = await deviceService.getAndroidInfo();
+    _isPhysicalDevice = androidInfo.isPhysicalDevice;
     _isTelevision = androidInfo.systemFeatures.contains('android.software.leanback');
 
-    final auth = LocalAuthentication();
-    _canAuthenticateUser = await auth.canCheckBiometrics || await auth.isDeviceSupported();
+    _canAuthenticateUser = await deviceService.canAuthenticateUser();
+    _availableProcessors = await deviceService.getAvailableProcessors();
 
     final capabilities = await deviceService.getCapabilities();
-    _canPinShortcut = capabilities['canPinShortcut'] ?? false;
-    _canRenderFlagEmojis = capabilities['canRenderFlagEmojis'] ?? false;
-    _canRenderSubdivisionFlagEmojis = capabilities['canRenderSubdivisionFlagEmojis'] ?? false;
-    _canRequestManageMedia = capabilities['canRequestManageMedia'] ?? false;
-    _canSetLockScreenWallpaper = capabilities['canSetLockScreenWallpaper'] ?? false;
-    _hasGeocoder = capabilities['hasGeocoder'] ?? false;
-    _isDynamicColorAvailable = capabilities['isDynamicColorAvailable'] ?? false;
-    _showPinShortcutFeedback = capabilities['showPinShortcutFeedback'] ?? false;
-    _supportEdgeToEdgeUIMode = capabilities['supportEdgeToEdgeUIMode'] ?? false;
-    _supportPictureInPicture = capabilities['supportPictureInPicture'] ?? false;
+    _canPinShortcut = capabilities['canPinShortcut'] as bool? ?? false;
+    _canRenderSubdivisionFlagEmojis = capabilities['canRenderSubdivisionFlagEmojis'] as bool? ?? false;
+    _canRequestMediaManagementPermission = capabilities['canRequestMediaManagementPermission'] as bool? ?? false;
+    _canRequestNotificationPermission = capabilities['canRequestNotificationPermission'] as bool? ?? false;
+    _hasGeocoder = capabilities['hasGeocoder'] as bool? ?? false;
+    _hasStrongBox = capabilities['hasStrongBox'] as bool? ?? false;
+    _isDynamicColorAvailable = capabilities['isDynamicColorAvailable'] as bool? ?? false;
+    _showPinShortcutFeedback = capabilities['showPinShortcutFeedback'] as bool? ?? false;
+    _supportC2pa = capabilities['supportC2pa'] as bool? ?? false;
+    _supportEdgeToEdgeUIMode = capabilities['supportEdgeToEdgeUIMode'] as bool? ?? false;
+    _supportPictureInPicture = capabilities['supportPictureInPicture'] as bool? ?? false;
   }
 }

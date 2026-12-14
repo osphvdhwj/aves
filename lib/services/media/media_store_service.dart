@@ -1,18 +1,18 @@
 import 'dart:async';
 
 import 'package:aves/model/entry/entry.dart';
+import 'package:aves/services/common/channel.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:flutter/services.dart';
-import 'package:streams_channel/streams_channel.dart';
 
 abstract class MediaStoreService {
   Future<List<int>> checkObsoleteContentIds(List<int?> knownContentIds);
 
   Future<List<int>> checkObsoletePaths(Map<int?, String?> knownPathById);
 
-  Future<List<String>> getChangedUris(int sinceGeneration);
+  Future<List<String>> getChangedUris(Map<String, int?> sinceGenerationByVolume);
 
-  Future<int?> getGeneration();
+  Future<Map<String, int>?> getGenerationByVolume();
 
   // knownEntries: map of contentId -> dateModifiedMillis
   Stream<AvesEntry> getEntries(Map<int?, int?> knownEntries, {String? directory});
@@ -22,13 +22,13 @@ abstract class MediaStoreService {
 }
 
 class PlatformMediaStoreService implements MediaStoreService {
-  static const _platform = MethodChannel('deckers.thibault/aves/media_store');
-  static final _stream = StreamsChannel('deckers.thibault/aves/media_store_stream');
+  static const _platform = AvesMethodChannel('deckers.thibault/aves/media_store');
+  static final _stream = AvesStreamsChannel('deckers.thibault/aves/media_store_stream');
 
   @override
   Future<List<int>> checkObsoleteContentIds(List<int?> knownContentIds) async {
     try {
-      final result = await _platform.invokeMethod('checkObsoleteContentIds', <String, dynamic>{
+      final result = await _platform.invokeMethod('checkObsoleteContentIds', <String, Object?>{
         'knownContentIds': knownContentIds,
       });
       return (result as List).cast<int>();
@@ -41,7 +41,7 @@ class PlatformMediaStoreService implements MediaStoreService {
   @override
   Future<List<int>> checkObsoletePaths(Map<int?, String?> knownPathById) async {
     try {
-      final result = await _platform.invokeMethod('checkObsoletePaths', <String, dynamic>{
+      final result = await _platform.invokeMethod('checkObsoletePaths', <String, Object?>{
         'knownPathById': knownPathById,
       });
       return (result as List).cast<int>();
@@ -52,10 +52,10 @@ class PlatformMediaStoreService implements MediaStoreService {
   }
 
   @override
-  Future<List<String>> getChangedUris(int sinceGeneration) async {
+  Future<List<String>> getChangedUris(Map<String, int?> sinceGenerationByVolume) async {
     try {
-      final result = await _platform.invokeMethod('getChangedUris', <String, dynamic>{
-        'sinceGeneration': sinceGeneration,
+      final result = await _platform.invokeMethod('getChangedUris', <String, Object?>{
+        'sinceGenerationByVolume': sinceGenerationByVolume,
       });
       return (result as List).cast<String>();
     } on PlatformException catch (e, stack) {
@@ -65,13 +65,12 @@ class PlatformMediaStoreService implements MediaStoreService {
   }
 
   @override
-  Future<int?> getGeneration() async {
+  Future<Map<String, int>?> getGenerationByVolume() async {
     try {
-      return await _platform.invokeMethod('getGeneration');
+      var result = await _platform.invokeMethod('getGenerationByVolume');
+      if (result != null) return (result as Map).cast<String, int>();
     } on PlatformException catch (e, stack) {
-      if (e.code != 'getGeneration-primary') {
-        await reportService.recordError(e, stack);
-      }
+      await reportService.recordError(e, stack);
     }
     return null;
   }
@@ -80,7 +79,7 @@ class PlatformMediaStoreService implements MediaStoreService {
   Stream<AvesEntry> getEntries(Map<int?, int?> knownEntries, {String? directory}) {
     try {
       return _stream
-          .receiveBroadcastStream(<String, dynamic>{
+          .receiveBroadcastStream(<String, Object?>{
             'knownEntries': knownEntries,
             'directory': directory,
           })
@@ -100,9 +99,9 @@ class PlatformMediaStoreService implements MediaStoreService {
   @override
   Future<Uri?> scanFile(String path, String mimeType) async {
     try {
-      final result = await _platform.invokeMethod('scanFile', <String, dynamic>{
-        'path': path,
+      final result = await _platform.invokeMethod('scanFile', <String, Object?>{
         'mimeType': mimeType,
+        'path': path,
       });
       if (result != null) return Uri.tryParse(result);
     } on PlatformException catch (e, stack) {

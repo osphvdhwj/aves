@@ -1,23 +1,26 @@
 package deckers.thibault.aves.channel.calls
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.LocaleConfig
 import android.app.LocaleManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.Resources
-import android.location.Geocoder
 import android.os.Build
 import android.os.LocaleList
-import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.net.toUri
+import androidx.core.performance.DefaultDevicePerformance
 import androidx.core.text.util.LocalePreferences
 import com.google.android.material.color.DynamicColors
 import deckers.thibault.aves.channel.calls.Coresult.Companion.safe
 import deckers.thibault.aves.model.FieldMap
+import deckers.thibault.aves.storage.apis.MediaStorePermissions
+import deckers.thibault.aves.utils.DeviceFeatures
+import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MemoryUtils
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -33,48 +36,41 @@ class DeviceHandler(private val context: Context) : MethodCallHandler {
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "canManageMedia" -> safe(call, result, ::canManageMedia)
             "getCapabilities" -> defaultScope.launch { safe(call, result, ::getCapabilities) }
             "getLocales" -> safe(call, result, ::getLocales)
             "setLocaleConfig" -> safe(call, result, ::setLocaleConfig)
             "getFirstDayOfWeek" -> safe(call, result, ::getFirstDayOfWeek)
-            "getPerformanceClass" -> safe(call, result, ::getPerformanceClass)
+            "getMediaPerformanceClass" -> safe(call, result, ::getMediaPerformanceClass)
             "getWidgetCornerRadiusPx" -> safe(call, result, ::getWidgetCornerRadiusPx)
             "isLocked" -> safe(call, result, ::isLocked)
             "isSystemFilePickerEnabled" -> safe(call, result, ::isSystemFilePickerEnabled)
-            "requestMediaManagePermission" -> safe(call, result, ::requestMediaManagePermission)
-            "getAvailableHeapSize" -> safe(call, result, ::getAvailableHeapSize)
+            "isMediaManagementGranted" -> safe(call, result, ::isMediaManagementGranted)
+            "requestMediaManagementPermission" -> safe(call, result, ::requestMediaManagementPermission)
+            "getAvailableProcessors" -> safe(call, result, ::getAvailableProcessors)
+            "getHeapSizes" -> safe(call, result, ::getHeapSizes)
+            "getRamSizes" -> safe(call, result, ::getRamSizes)
+            "getMemoryClasses" -> safe(call, result, ::getMemoryClasses)
             "requestGarbageCollection" -> safe(call, result, ::requestGarbageCollection)
             else -> result.notImplemented()
         }
     }
 
-    private fun canManageMedia(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        result.success(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaStore.canManageMedia(context) else false)
-    }
-
     private fun getCapabilities(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        val sdkInt = Build.VERSION.SDK_INT
         result.success(
             hashMapOf(
                 "canPinShortcut" to ShortcutManagerCompat.isRequestPinShortcutSupported(context),
-                "canRenderFlagEmojis" to (sdkInt >= Build.VERSION_CODES.M),
-                "canRenderSubdivisionFlagEmojis" to (sdkInt >= Build.VERSION_CODES.O),
-                "canRequestManageMedia" to (sdkInt >= Build.VERSION_CODES.S),
-                "canSetLockScreenWallpaper" to (sdkInt >= Build.VERSION_CODES.N),
-                "hasGeocoder" to Geocoder.isPresent(),
+                "canRenderSubdivisionFlagEmojis" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O),
+                "canRequestMediaManagementPermission" to MediaStorePermissions.canRequestMediaManagement(),
+                "canRequestNotificationPermission" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU),
+                "hasGeocoder" to DeviceFeatures.hasGeocoder(),
+                "hasStrongBox" to DeviceFeatures.hasStrongBox(context),
                 "isDynamicColorAvailable" to DynamicColors.isDynamicColorAvailable(),
-                "showPinShortcutFeedback" to (sdkInt >= Build.VERSION_CODES.O),
-                "supportEdgeToEdgeUIMode" to (sdkInt >= Build.VERSION_CODES.Q),
-                "supportPictureInPicture" to supportPictureInPicture(),
+                "showPinShortcutFeedback" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O),
+                "supportC2pa" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P),
+                "supportEdgeToEdgeUIMode" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q),
+                "supportPictureInPicture" to DeviceFeatures.supportPictureInPicture(context),
             )
         )
-    }
-
-    private fun supportPictureInPicture(): Boolean {
-        // minimum version for `PictureInPictureParams.Builder#setAutoEnterEnabled`
-        val supportPipOnLeave = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        return supportPipOnLeave && context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
 
     private fun getLocales(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
@@ -84,16 +80,12 @@ class DeviceHandler(private val context: Context) : MethodCallHandler {
             "script" to locale.script,
         )
 
+        // when called from a window-less service, locales from `context.resources`
+        // do not reflect the current system settings, so we use `Resources.getSystem()` instead
+        val list = Resources.getSystem().configuration.locales
         val locales = ArrayList<FieldMap>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            // when called from a window-less service, locales from `context.resources`
-            // do not reflect the current system settings, so we use `Resources.getSystem()` instead
-            val list = Resources.getSystem().configuration.locales
-            for (i in 0 until list.size()) {
-                locales.add(toMap(list.get(i)))
-            }
-        } else {
-            locales.add(toMap(Locale.getDefault()))
+        for (i in 0..<list.size()) {
+            locales.add(toMap(list.get(i)))
         }
         result.success(locales)
     }
@@ -107,8 +99,8 @@ class DeviceHandler(private val context: Context) : MethodCallHandler {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             @SuppressLint("WrongConstant")
-            val lm = context.getSystemService(Context.LOCALE_SERVICE) as? LocaleManager
-            lm?.overrideLocaleConfig = LocaleConfig(LocaleList.forLanguageTags(locales.joinToString(",")))
+            val localeManager = context.getSystemService(Context.LOCALE_SERVICE) as? LocaleManager
+            localeManager?.overrideLocaleConfig = LocaleConfig(LocaleList.forLanguageTags(locales.joinToString(",")))
         }
 
         result.success(true)
@@ -118,18 +110,16 @@ class DeviceHandler(private val context: Context) : MethodCallHandler {
         result.success(LocalePreferences.getFirstDayOfWeek())
     }
 
-    private fun getPerformanceClass(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val performanceClass = Build.VERSION.MEDIA_PERFORMANCE_CLASS
-            if (performanceClass > 0) {
-                result.success(performanceClass)
-                return
-            }
+    private fun getMediaPerformanceClass(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+        val performanceClass = DefaultDevicePerformance().mediaPerformanceClass
+        if (performanceClass > 0) {
+            result.success(performanceClass)
+        } else {
+            result.success(Build.VERSION.SDK_INT)
         }
-        result.success(Build.VERSION.SDK_INT)
     }
 
-    private fun getWidgetCornerRadiusPx(@Suppress("unused_parameter") methodCall: MethodCall, result: MethodChannel.Result) {
+    private fun getWidgetCornerRadiusPx(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             result.success(context.resources.getDimension(android.R.dimen.system_app_widget_background_radius))
         } else {
@@ -138,8 +128,11 @@ class DeviceHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun isLocked(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
-        val isLocked = keyguardManager.isKeyguardLocked
+        val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (keyguardManager == null) {
+            Log.w(LOG_TAG, "keyguard service unavailable")
+        }
+        val isLocked = keyguardManager?.isKeyguardLocked ?: true
         result.success(isLocked)
     }
 
@@ -148,27 +141,61 @@ class DeviceHandler(private val context: Context) : MethodCallHandler {
         result.success(enabled)
     }
 
-    private fun requestMediaManagePermission(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+    private fun isMediaManagementGranted(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+        result.success(MediaStorePermissions.isMediaManagementGranted(context))
+    }
+
+    private fun requestMediaManagementPermission(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            result.error("requestMediaManagePermission-unsupported", "media management permission is not available before Android 12", null)
+            result.error("requestMediaManagementPermission-unsupported", "media management permission is not available before Android 12", null)
             return
         }
 
         val intent = Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, "package:${context.packageName}".toUri())
+        if (intent.resolveActivity(context.packageManager) == null) {
+            result.error("requestMediaManagementPermission-resolve", "cannot resolve activity, intent=$intent", null)
+            return
+        }
+
         context.startActivity(intent)
         result.success(true)
     }
 
-    private fun getAvailableHeapSize(@Suppress("unused_parameter") methodCall: MethodCall, result: MethodChannel.Result) {
-        result.success(MemoryUtils.getAvailableHeapSize())
+    private fun getAvailableProcessors(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+        result.success(Runtime.getRuntime().availableProcessors())
+    }
+
+    private fun getHeapSizes(call: MethodCall, result: MethodChannel.Result) {
+        val types = call.argument<List<String>>("types")
+        if (types.isNullOrEmpty()) {
+            result.error("getHeapSizes-args", "missing arguments", null)
+            return
+        }
+
+        result.success(MemoryUtils.getHeapSizes(types))
+    }
+
+    private fun getRamSizes(call: MethodCall, result: MethodChannel.Result) {
+        val types = call.argument<List<String>>("types")
+        if (types.isNullOrEmpty()) {
+            result.error("getRamSizes-args", "missing arguments", null)
+            return
+        }
+
+        result.success(MemoryUtils.getRamSizes(context, types))
+    }
+
+    private fun getMemoryClasses(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+        result.success(MemoryUtils.getMemoryClasses(context))
     }
 
     private fun requestGarbageCollection(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
-        Runtime.getRuntime().gc()
+        MemoryUtils.requestGarbageCollection()
         result.success(true)
     }
 
     companion object {
+        private val LOG_TAG = LogUtils.createTag<DeviceHandler>()
         const val CHANNEL = "deckers.thibault/aves/device"
     }
 }

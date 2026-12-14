@@ -1,7 +1,6 @@
 package deckers.thibault.aves.glide
 
 import android.content.Context
-import android.net.Uri
 import android.text.format.Formatter
 import android.util.Log
 import com.bumptech.glide.Glide
@@ -21,11 +20,12 @@ import com.bumptech.glide.load.engine.cache.MemorySizeCalculator
 import com.bumptech.glide.load.resource.bitmap.ExifInterfaceImageHeaderParser
 import com.bumptech.glide.module.AppGlideModule
 import com.bumptech.glide.request.RequestOptions
+import deckers.thibault.aves.model.ContentAddress
+import deckers.thibault.aves.model.VideoThumbnailMethod
+import deckers.thibault.aves.storage.StorageUtils
 import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MimeTypes
 import deckers.thibault.aves.utils.MimeTypes.isVideo
-import deckers.thibault.aves.utils.StorageUtils
-import deckers.thibault.aves.utils.compatRemoveIf
 
 @GlideModule
 class AvesAppGlideModule : AppGlideModule() {
@@ -33,7 +33,19 @@ class AvesAppGlideModule : AppGlideModule() {
         // hide noisy warning (e.g. for images that can't be decoded)
         builder.setLogLevel(Log.ERROR)
 
-        // sizing
+        applyImageDecoderOptions(builder)
+        applySizingOptions(context, builder)
+    }
+
+    // cf https://github.com/bumptech/glide/releases/tag/v5.0.8
+    private fun applyImageDecoderOptions(builder: GlideBuilder) {
+        builder.setImageDecoderEnabledForBitmaps(true)
+        builder.setUriImageDecoderEnabled(true)
+        builder.setUseArrayPoolForImageDecoderByteBufferAllocation(true)
+        builder.setUseHeapBufferForImageDecoderWithInputStream(true)
+    }
+
+    private fun applySizingOptions(context: Context, builder: GlideBuilder) {
         val memorySizeCalculator = MemorySizeCalculator.Builder(context).build()
         builder.setMemorySizeCalculator(memorySizeCalculator)
         val size: Int = memorySizeCalculator.bitmapPoolSize
@@ -59,9 +71,9 @@ class AvesAppGlideModule : AppGlideModule() {
     }
 
     override fun registerComponents(context: Context, glide: Glide, registry: Registry) {
-        // prevent ExifInterface error logs
+        // prevent `ExifInterface` error logs
         // cf https://github.com/bumptech/glide/issues/3383
-        registry.imageHeaderParsers.compatRemoveIf { parser: ImageHeaderParser? -> parser is ExifInterfaceImageHeaderParser }
+        registry.imageHeaderParsers.removeIf { parser: ImageHeaderParser? -> parser is ExifInterfaceImageHeaderParser }
     }
 
     override fun isManifestParsingEnabled(): Boolean = false
@@ -75,17 +87,25 @@ class AvesAppGlideModule : AppGlideModule() {
             .diskCacheStrategy(DiskCacheStrategy.NONE)
             .skipMemoryCache(true)
 
-        fun getModel(context: Context, uri: Uri, mimeType: String, pageId: Int?, sizeBytes: Long? = null): Any {
+        fun getModel(
+            context: Context,
+            contentAddress: ContentAddress,
+            sizeBytes: Long? = null,
+            videoMethods: List<VideoThumbnailMethod>? = null,
+        ): Any {
+            val mimeType = contentAddress.mimeType
+            val pageId = contentAddress.pageId
+
             return if (pageId != null && MultiPageImage.isSupported(mimeType)) {
-                MultiPageImage(context, uri, mimeType, pageId)
+                MultiPageImage(context, contentAddress)
             } else if (mimeType == MimeTypes.TIFF) {
-                TiffImage(context, uri, pageId)
+                TiffImage(context, contentAddress)
             } else if (mimeType == MimeTypes.SVG) {
-                SvgImage(context, uri)
+                SvgImage(context, contentAddress)
             } else if (isVideo(mimeType)) {
-                VideoThumbnail(context, uri)
+                VideoThumbnail(context, contentAddress, videoMethods ?: listOf())
             } else {
-                StorageUtils.getGlideSafeUri(context, uri, mimeType, sizeBytes)
+                StorageUtils.getGlideSafeUri(context, contentAddress, sizeBytes = sizeBytes)
             }
         }
     }

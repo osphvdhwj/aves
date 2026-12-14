@@ -1,17 +1,18 @@
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves/view/view.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SelectStorageDialog extends StatefulWidget {
   static const routeName = '/dialog/select_storage';
 
   final StorageVolume? initialVolume;
 
-  const SelectStorageDialog({super.key, this.initialVolume});
+  const new({super.key, this.initialVolume});
 
   @override
   State<SelectStorageDialog> createState() => _SelectStorageDialogState();
@@ -39,13 +40,25 @@ class _SelectStorageDialogState extends State<SelectStorageDialog> {
     return AvesDialog(
       title: context.l10n.selectStorageVolumeDialogTitle,
       scrollableContent: [
-        ...primaryVolumes.map((volume) => _buildVolumeTile(context, volume)),
-        ...otherVolumes.map((volume) => _buildVolumeTile(context, volume)),
+        RadioGroup(
+          groupValue: _selectedVolume,
+          onChanged: (volume) {
+            _selectedVolume = volume!;
+            setState(() {});
+          },
+          child: Column(
+            crossAxisAlignment: .start,
+            children: [
+              ...primaryVolumes.map((volume) => _buildVolumeTile(context, volume)),
+              ...otherVolumes.map((volume) => _buildVolumeTile(context, volume)),
+            ],
+          ),
+        ),
       ],
       actions: [
         const CancelButton(),
         TextButton(
-          onPressed: () => Navigator.maybeOf(context)?.pop(_selectedVolume),
+          onPressed: () => Navigator.maybeOf(context)?.pop<StorageVolume>(_selectedVolume),
           child: Text(context.l10n.applyButtonLabel),
         ),
       ],
@@ -53,23 +66,8 @@ class _SelectStorageDialogState extends State<SelectStorageDialog> {
   }
 
   Widget _buildVolumeTile(BuildContext context, StorageVolume volume) => RadioListTile<StorageVolume>(
-        value: volume,
-        groupValue: _selectedVolume,
-        onChanged: (volume) {
-          _selectedVolume = volume!;
-          setState(() {});
-        },
-        title: Text(
-          volume.getDescription(context),
-          softWrap: false,
-          overflow: TextOverflow.fade,
-          maxLines: 1,
-        ),
-        subtitle: Text(
-          volume.path,
-          softWrap: false,
-          overflow: TextOverflow.fade,
-          maxLines: 1,
-        ),
-      );
+    value: volume,
+    title: FadingLine(volume.getDescription(context)),
+    subtitle: FadingLine(volume.path),
+  );
 }

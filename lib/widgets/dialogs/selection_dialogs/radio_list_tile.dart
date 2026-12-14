@@ -1,59 +1,44 @@
 import 'package:aves/widgets/common/basic/list_tiles/reselectable_radio.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/dialogs/selection_dialogs/common.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class SelectionRadioListTile<T> extends StatelessWidget {
-  final T value;
-  final String title;
-  final TextBuilder<T>? optionSubtitleBuilder;
-  final bool needConfirmation;
-  final bool? dense;
-  final Widget? secondary;
-  final T Function() getGroupValue;
-  final void Function(T value) setGroupValue;
-
-  const SelectionRadioListTile({
-    super.key,
-    required this.value,
-    required this.title,
-    this.optionSubtitleBuilder,
-    required this.needConfirmation,
-    this.dense,
-    this.secondary,
-    required this.getGroupValue,
-    required this.setGroupValue,
-  });
-
+class const SelectionRadioListTile<T>({
+  super.key,
+  required final T value,
+  final Widget? leading,
+  required final String title,
+  final IconBuilder<T>? optionIconBuilder,
+  final TextBuilder<T>? optionSubtitleBuilder,
+  final bool? dense,
+  final Widget? secondary,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final icon = optionIconBuilder?.call(value);
     final subtitle = optionSubtitleBuilder?.call(value);
     return ReselectableRadioListTile<T>(
       // key is expected by test driver
       key: Key('$value'),
       value: value,
-      groupValue: getGroupValue(),
-      onChanged: (v) {
-        // always update the group value even when popping afterwards,
-        // so that the group value can be used in pop handlers
-        // as well as the regular return value from navigation
-        setGroupValue(v as T);
-        if (!needConfirmation) {
-          Navigator.maybeOf(context)?.pop(v);
-        }
-      },
       reselectable: true,
-      title: Text(
-        title,
-        overflow: TextOverflow.ellipsis,
-        maxLines: 2,
+      title: Row(
+        children: [
+          if (icon != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 12),
+              child: Icon(icon),
+            ),
+          Expanded(
+            child: Text(
+              title,
+              overflow: .ellipsis,
+              maxLines: 2,
+            ),
+          ),
+        ],
       ),
-      subtitle: subtitle != null
-          ? Text(
-              subtitle,
-              softWrap: false,
-              overflow: TextOverflow.fade,
-            )
-          : null,
+      subtitle: subtitle != null ? FadingLine(subtitle) : null,
       dense: dense,
       secondary: secondary,
     );

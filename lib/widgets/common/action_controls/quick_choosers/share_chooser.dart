@@ -5,31 +5,23 @@ import 'package:aves/view/view.dart';
 import 'package:aves/widgets/common/action_controls/quick_choosers/common/menu.dart';
 import 'package:aves/widgets/common/basic/popup/menu_row.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
-class ShareQuickChooser extends StatelessWidget {
-  final ValueNotifier<ShareAction?> valueNotifier;
-  final List<ShareAction> options;
-  final bool blurred;
-  final PopupMenuPosition chooserPosition;
-  final Stream<Offset> pointerGlobalPosition;
-
+class const ShareQuickChooser({
+  super.key,
+  required final ValueNotifier<Set<ShareAction>> valuesNotifier,
+  required final List<ShareAction> options,
+  required final bool blurred,
+  required final PopupMenuPosition chooserPosition,
+  required final Stream<Offset> pointerGlobalPosition,
+}) extends StatelessWidget {
   static const _itemPadding = EdgeInsetsDirectional.only(end: 8);
-
-  const ShareQuickChooser({
-    super.key,
-    required this.valueNotifier,
-    required this.options,
-    required this.blurred,
-    required this.chooserPosition,
-    required this.pointerGlobalPosition,
-  });
 
   @override
   Widget build(BuildContext context) {
     return MenuQuickChooser<ShareAction>(
-      valueNotifier: valueNotifier,
+      selectedValuesNotifier: valuesNotifier,
       options: options,
       autoReverse: false,
       blurred: blurred,
@@ -55,15 +47,20 @@ class ShareQuickChooser extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     final iconSize = IconTheme.of(context).size ?? 24;
 
-    return options.map((action) {
-      final text = action.getText(context);
-      final paragraph = RenderParagraph(
-        TextSpan(text: text, style: textStyle),
-        textDirection: textDirection,
-        textScaler: textScaler,
-      )..layout(const BoxConstraints(), parentUsesSize: true);
-      final labelWidth = paragraph.getMaxIntrinsicWidth(double.infinity);
-      return iconSize + MenuRow.leadingPadding.horizontal + labelWidth + _itemPadding.horizontal;
-    }).reduce(max);
+    return options
+        .map((action) {
+          final text = action.getText(context);
+
+          final paragraph = RenderParagraph(
+            TextSpan(text: text, style: textStyle),
+            textDirection: textDirection,
+            textScaler: textScaler,
+          )..layout(const BoxConstraints(), parentUsesSize: true);
+          final labelWidth = paragraph.getMaxIntrinsicWidth(double.infinity);
+          paragraph.dispose();
+
+          return iconSize + MenuRow.leadingPadding.horizontal + labelWidth + _itemPadding.horizontal;
+        })
+        .reduce(max);
   }
 }

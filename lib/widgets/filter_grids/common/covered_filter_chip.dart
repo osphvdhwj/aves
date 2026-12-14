@@ -10,6 +10,7 @@ import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/covered/tag.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/grouping/common.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/album.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/source/location/country.dart';
@@ -19,11 +20,10 @@ import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/theme/text.dart';
 import 'package:aves/utils/android_file_utils.dart';
-import 'package:aves/widgets/common/extensions/build_context.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves/widgets/common/thumbnail/image.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class CoveredFilterChip<T extends CollectionFilter> extends StatelessWidget {
@@ -34,7 +34,7 @@ class CoveredFilterChip<T extends CollectionFilter> extends StatelessWidget {
   final AFilterCallback? onTap;
   final HeroType heroType;
 
-  const CoveredFilterChip({
+  const new({
     super.key,
     required this.filter,
     required this.extent,
@@ -74,7 +74,7 @@ class CoveredFilterChip<T extends CollectionFilter> extends StatelessWidget {
   Widget build(BuildContext context) {
     return StreamBuilder<Set<CollectionFilter>?>(
       stream: covers.entryChangeStream.where((event) => event == null || event.contains(filter)),
-      builder: (context, snapshot) => Consumer<CollectionSource>(
+      builder: (context, _) => Consumer<CollectionSource>(
         builder: (context, source, child) {
           switch (filter) {
             case StoredAlbumFilter filter:
@@ -82,28 +82,28 @@ class CoveredFilterChip<T extends CollectionFilter> extends StatelessWidget {
                 final album = filter.album;
                 return StreamBuilder<StoredAlbumSummaryInvalidatedEvent>(
                   stream: source.eventBus.on<StoredAlbumSummaryInvalidatedEvent>().where((event) => event.directories == null || event.directories!.contains(album)),
-                  builder: (context, snapshot) => _buildChip(context, source),
+                  builder: (context, _) => _buildChip(context, source),
                 );
               }
             case DynamicAlbumFilter _:
               {
                 return StreamBuilder<DynamicAlbumSummaryInvalidatedEvent>(
                   stream: source.eventBus.on<DynamicAlbumSummaryInvalidatedEvent>(),
-                  builder: (context, snapshot) => _buildChip(context, source),
+                  builder: (context, _) => _buildChip(context, source),
                 );
               }
             case AlbumGroupFilter _:
               {
                 return StreamBuilder<AlbumGroupSummaryInvalidatedEvent>(
                   stream: source.eventBus.on<AlbumGroupSummaryInvalidatedEvent>(),
-                  builder: (context, snapshot) => _buildChip(context, source),
+                  builder: (context, _) => _buildChip(context, source),
                 );
               }
             case TagGroupFilter _:
               {
                 return StreamBuilder<TagGroupSummaryInvalidatedEvent>(
                   stream: source.eventBus.on<TagGroupSummaryInvalidatedEvent>(),
-                  builder: (context, snapshot) => _buildChip(context, source),
+                  builder: (context, _) => _buildChip(context, source),
                 );
               }
             case LocationFilter filter:
@@ -111,7 +111,7 @@ class CoveredFilterChip<T extends CollectionFilter> extends StatelessWidget {
                 final countryCode = filter.code;
                 return StreamBuilder<CountrySummaryInvalidatedEvent>(
                   stream: source.eventBus.on<CountrySummaryInvalidatedEvent>().where((event) => event.countryCodes == null || event.countryCodes!.contains(countryCode)),
-                  builder: (context, snapshot) => _buildChip(context, source),
+                  builder: (context, _) => _buildChip(context, source),
                 );
               }
             case TagFilter filter:
@@ -119,7 +119,7 @@ class CoveredFilterChip<T extends CollectionFilter> extends StatelessWidget {
                 final tag = filter.tag;
                 return StreamBuilder<TagSummaryInvalidatedEvent>(
                   stream: source.eventBus.on<TagSummaryInvalidatedEvent>().where((event) => event.tags == null || event.tags!.contains(tag)),
-                  builder: (context, snapshot) => _buildChip(context, source),
+                  builder: (context, _) => _buildChip(context, source),
                 );
               }
             default:
@@ -160,21 +160,18 @@ class CoveredFilterChip<T extends CollectionFilter> extends StatelessWidget {
           child: entry == null
               ? StreamBuilder<Set<CollectionFilter>?>(
                   stream: covers.colorChangeStream.where((event) => event == null || event.contains(_filter)),
-                  builder: (context, snapshot) {
+                  builder: (context, _) {
                     return FutureBuilder<Color>(
                       future: _filter.color(context),
                       builder: (context, snapshot) {
-                        final color = snapshot.data;
                         const neutral = Colors.white;
+                        final color = snapshot.data ?? neutral;
                         return Container(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                neutral,
-                                color ?? neutral,
-                              ],
+                              begin: .topLeft,
+                              end: .bottomRight,
+                              colors: [neutral, color],
                             ),
                           ),
                         );
@@ -205,8 +202,9 @@ class CoveredFilterChip<T extends CollectionFilter> extends StatelessWidget {
       color: _detailColor(context),
       fontSize: detailFontSize(extent),
     );
+    final itemCountFormatter = settings.avesLocale.decimalNumberFormat();
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisSize: .min,
       children: [
         if (pinned) _buildDetailIcon(context, AIcons.pin),
         if (filter is StoredAlbumFilter && androidFileUtils.isOnRemovableStorage(filter.album)) _buildDetailIcon(context, AIcons.storageCard),
@@ -215,24 +213,21 @@ class CoveredFilterChip<T extends CollectionFilter> extends StatelessWidget {
         if (filter is AlbumGroupFilter) ...[
           _buildDetailIcon(context, AIcons.album, padding: detailIconTextPadding(extent)),
           Text(
-            '${NumberFormat.decimalPattern(context.locale).format(albumGrouping.countLeaves(filter.uri))}${AText.separator}',
+            '${itemCountFormatter.format(albumGrouping.countLeaves(filter.uri))}${AText.separator}',
             style: textStyle,
           ),
         ],
         if (filter is TagGroupFilter) ...[
           _buildDetailIcon(context, AIcons.tag, padding: detailIconTextPadding(extent)),
           Text(
-            '${NumberFormat.decimalPattern(context.locale).format(tagGrouping.countLeaves(filter.uri))}${AText.separator}',
+            '${itemCountFormatter.format(tagGrouping.countLeaves(filter.uri))}${AText.separator}',
             style: textStyle,
           ),
         ],
         Flexible(
-          child: Text(
-            locked ? AText.valueNotAvailable : NumberFormat.decimalPattern(context.locale).format(source.count(filter)),
+          child: FadingLine(
+            locked ? AText.valueNotAvailable : itemCountFormatter.format(source.count(filter)),
             style: textStyle,
-            softWrap: false,
-            overflow: TextOverflow.fade,
-            maxLines: 1,
           ),
         ),
       ],

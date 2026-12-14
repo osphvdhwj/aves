@@ -6,12 +6,10 @@ import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/fx/borders.dart';
 import 'package:aves/widgets/viewer/visual/video/subtitle/subtitle.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class SubtitleSample extends StatelessWidget {
-  const SubtitleSample({super.key});
-
+class const SubtitleSample({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textSpans = [
@@ -33,8 +31,8 @@ class SubtitleSample extends StatelessWidget {
         return Container(
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              begin: AlignmentDirectional.bottomStart,
-              end: AlignmentDirectional.topEnd,
+              begin: .bottomStart,
+              end: .topEnd,
               colors: AColors.boraBoraGradient,
             ),
             border: AvesBorder.border(context),
@@ -59,8 +57,8 @@ class SubtitleSample extends StatelessWidget {
                   builder: (context) => TextBackgroundPainter(
                     spans: textSpans,
                     style: DefaultTextStyle.of(context).style.copyWith(
-                          backgroundColor: settings.subtitleBackgroundColor,
-                        ),
+                      backgroundColor: settings.subtitleBackgroundColor,
+                    ),
                     textAlign: textAlign,
                     child: OutlinedText(
                       textSpans: textSpans,
@@ -79,25 +77,25 @@ class SubtitleSample extends StatelessWidget {
 
   Alignment _getAlignment(TextAlign textAlign, SubtitlePosition textPosition) {
     switch (textPosition) {
-      case SubtitlePosition.top:
+      case .top:
         switch (textAlign) {
-          case TextAlign.left:
-            return Alignment.topLeft;
-          case TextAlign.right:
-            return Alignment.topRight;
-          case TextAlign.center:
+          case .left:
+            return .topLeft;
+          case .right:
+            return .topRight;
+          case .center:
           default:
-            return Alignment.topCenter;
+            return .topCenter;
         }
-      case SubtitlePosition.bottom:
+      case .bottom:
         switch (textAlign) {
-          case TextAlign.left:
-            return Alignment.bottomLeft;
-          case TextAlign.right:
-            return Alignment.bottomRight;
-          case TextAlign.center:
+          case .left:
+            return .bottomLeft;
+          case .right:
+            return .bottomRight;
+          case .center:
           default:
-            return Alignment.bottomCenter;
+            return .bottomCenter;
         }
     }
   }

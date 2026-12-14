@@ -115,7 +115,7 @@ class Contributors {
     Contributor('Hasan Kara', 'hasanbeytullahkara@gmail.com'),
     Contributor('Thomas Di Cristofaro', 'hostedweblate.8347@tdc.akamail.it'),
     Contributor('Petrov', 'i_v_c@mail.ru'),
-    Contributor('தமிழ்நேரம்', 'anishprabu.t@gmail.com'),
+    Contributor('தமிழ்நேரம்', 'anishprabu.t@gmail.com'), // tamilneram247@gmail.com
     Contributor('bovirus', 'roberto.boriotti@canon.it'),
     Contributor('Максим Горпиніч', 'maksimgorpinic2005a@gmail.com'),
     Contributor('Priit Jõerüüt', 'hwlate@joeruut.com'),
@@ -154,39 +154,83 @@ class Contributors {
     Contributor('Åzze', 'laitinen.jere222@gmail.com'),
     Contributor('Olli', 'ollinen@ollit.dev'),
     Contributor('Ricky Tigg', 'ricky.tigg@gmail.com'),
-    Contributor('Oris5', 'otso.karttunen@gmail.com'),
+    Contributor('Oris5', 'otso.karttunen@gmail.com'), // full name: "-", username: @Oris5, language: Finnish
     Contributor('nullspace', 'jxhchina@gmail.com'),
+    Contributor('dcre', 'realdcre@users.noreply.hosted.weblate.org'),
+    Contributor('AUGANOS', 'giannoskai@proton.me'),
+    Contributor('H@di', 'hadi@hadisafari.ir'),
+    Contributor('Kachelkaiser', 'kachelkaiser@htpst.de'),
+    Contributor('Kiril Panayotov', 'eccyboo@protonmail.com'),
+    Contributor('Xusi Fons', 'xusi@keemail.me'),
+    Contributor('abc0922001', 'abc0922001@hotmail.com'),
+    Contributor('Morkovka21Vek', 'morkovka21vek@gmail.com'),
+    Contributor('Valentin Ljuba', '7fnndt50@anonaddy.me'),
+    Contributor('Ghost of Sparta', 'makesocialfoss32@keemail.me'),
+    Contributor('Víctor Humet Salado', 'ressaguer@proton.me'),
+    Contributor('traaduttore', 'traaduttore@users.noreply.hosted.weblate.org'),
+    Contributor('sgchr', 'pr3dali3n@gmail.com'),
+    Contributor('Zhafran Galeel', 'zhafgaleel@gmail.com'),
+    Contributor('BoneNI', 'bounkirdni@gmail.com'),
+    Contributor('kheno', 'kheno@go9.be'),
+    Contributor('Francisco Serrador', 'fserrador@gmail.com'),
+    Contributor('Remy Rose', 'rem.klajis@gmail.com'),
+    Contributor('Lorenzio', 'translator.1oh72@silomails.com'),
+    Contributor('vcodesai', 'vcodesai@users.noreply.hosted.weblate.org'),
+    Contributor('CYAXXX', 'cyaxxx@vivaldi.net'),
+    Contributor('Guzleon', 'guzleon@yahoo.es'),
+    Contributor('lczipqgr', 'lczipqgr@anonaddy238.anonaddy.com'), // full name: "-", username: @hosted-weblate-user, language: Russian
+    Contributor('那個呆萌在山外', '5h1n38r16h7.d14m0nd@users.noreply.hosted.weblate.org'),
+    Contributor('Nattapong K', 'mixer5056@gmail.com'),
+    Contributor('Jozef Gaal', 'preklady@mayday.sk'),
+    Contributor('Matěj Bagar', 'matej.bjgar@atlas.cz'),
+    Contributor('PONYATIN', 'nikolay-delete@yandex.ru'),
+    Contributor('agguser', 'agguser@gmail.com'),
+    Contributor('Ikko Eltociear Ashimine', 'eltociear@gmail.com'),
+    Contributor('Stysusss', '158248053+stysus@users.noreply.github.com'),
+    Contributor('chriz', 'chriz_dev@proton.me'),
+    Contributor('카츠', 'chae0218@gmail.com'),
+    Contributor('Adrien Cordonnier', 'adrien.cordonnier@gmail.com'),
+    Contributor('Bouzid Zeroug', 'bouzidzeroug98@gmail.com'),
+    Contributor('Feliks-WR', 'aq.1428@tuta.io'),
+    Contributor('Jani Buni', 'alejandrolage@outlook.com'),
+    Contributor('Checon56', 'checon56@users.noreply.hosted.weblate.org'),
+    Contributor('Belkin Fahri', 'belfah@users.noreply.hosted.weblate.org'),
+    Contributor('Kanok', 'triplepilot@tutamail.com'),
+    Contributor('xincrement', 'xincrement@users.noreply.hosted.weblate.org'),
+
+    // * pending
     // Contributor('Femini', 'nizamismidov4@gmail.com'), // Azerbaijani
     // Contributor('Jamil Farajov', 'jamilfarajov@gmail.com'), // Azerbaijani
     // Contributor('Alvi Khan', 'aveenalvi@gmail.com'), // Bengali
     // Contributor('Htet Oo Hlaing', 'htetoh2006@outlook.com'), // Burmese
     // Contributor('Khant', 'khant@users.noreply.hosted.weblate.org'), // Burmese
     // Contributor('Thit Lwin', 'thitlwincoder@gmail.com'), // Burmese
+    // Contributor('s2W', 'dmrmarketingemail@yahoo.com'), // Croatian
     // Contributor('Idj', 'joneltmp+goahn@gmail.com'), // Hebrew
     // Contributor('elid', 'shopisrael12@gmail.com'), // Hebrew
+    // Contributor('Omer I.S.', 'omeritzicschwartz@gmail.com'), // Hebrew
     // Contributor('Rohit Burman', 'rohitburman31p@rediffmail.com'), // Hindi
     // Contributor('AJ07', 'ajaykumarmeena676@gmail.com'), // Hindi
     // Contributor('Sartaj', 'ssaarrttaajj111@gmail.com'), // Hindi
     // Contributor('Anurag Samota', 'anuragsamotasamota@gmail.com'), // Hindi
-    // Contributor('GoRaN', 'gorangharib.909@gmail.com'), // Kurdish (Central)
-    // Contributor('Rasti K5', 'rasti.khdhr@gmail.com'), // Kurdish (Central)
-    // Contributor('CYAXXX', 'ferhad.hasan9624@gmail.com'), // Kurdish (Northern)
-    // Contributor('Cx', 'cyax1@proton.me'), // Kurdish (Northern)
+    // Contributor('GoRaN', 'gorangharib.909@gmail.com'), // Kurdish (Sorani, Central)
+    // Contributor('Rasti K5', 'rasti.khdhr@gmail.com'), // Kurdish (Sorani, Central)
     // Contributor('Raman', 'xysed@tutanota.com'), // Malayalam
     // Contributor('Akhil Raj', 'akhilakae07@gmail.com'), // Malayalam
+    // Contributor('rithin', '1among2us@gmail.com'), // Malayalam
     // Contributor('Over Barrow', 'rawixo6748@insfou.com'), // Nepali
     // Contributor('Subham Jena', 'subhamjena8465@gmail.com'), // Odia
     // Contributor('Prasanta-Hembram', 'Prasantahembram720@gmail.com'), // Santali
     // Contributor('Enenra', 'nnra2210@gmail.com'), // Serbian
+    // Contributor('Nikola Perović', 'nikolaperovicccc@gmail.com'), // Serbian
+    // Contributor('Nevena', 'kontakt.nc@outlook.com'), // Serbian
     // Contributor('mytja', 'mamnju21@gmail.com'), // Slovenian
-    // Contributor('Nattapong K', 'mixer5056@gmail.com'), // Thai
-    // Contributor('Feliks-WR', 'aq.1428@tuta.io'), // Urdu
+    // Contributor('jakobkreft', 'jk6684@student.uni-lj.si'), // Slovenian
+    // Contributor('Primozz', 'primoz@users.noreply.hosted.weblate.org'), // Slovenian
+
+    // * blocked
+    // Contributor('Mireli5656', 'miraliseyidli5656@gmail.com'), // Azerbaijani
   };
 }
 
-class Contributor {
-  final String name;
-  final String? weblateEmail;
-
-  const Contributor(this.name, this.weblateEmail);
-}
+class const Contributor(final String name, final String? email);

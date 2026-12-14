@@ -16,7 +16,7 @@ abstract class GroupBaseFilter extends CollectionFilter with ContainerFilter, Co
   @override
   List<Object?> get props => [uri.toString(), reversed];
 
-  GroupBaseFilter(this.uri, this.filter, {super.reversed = false}) {
+  new(this.uri, this.filter, {super.reversed = false}) {
     _name = FilterGrouping.getGroupName(uri) ?? '';
   }
 
@@ -44,7 +44,7 @@ abstract class GroupBaseFilter extends CollectionFilter with ContainerFilter, Co
 
   // serialization
 
-  static (Uri, SetOrFilter, bool)? fromMap(Map<String, dynamic> json) {
+  static (Uri, SetOrFilter, bool)? fromMap(Map<String, Object?> json) {
     final filter = CollectionFilter.fromJson(json['filter']);
     if (filter == null || filter is! SetOrFilter) return null;
 
@@ -52,15 +52,15 @@ abstract class GroupBaseFilter extends CollectionFilter with ContainerFilter, Co
     final uri = uriString is String ? Uri.tryParse(uriString) : null;
     if (uri == null) return null;
 
-    final reversed = json['reversed'] ?? false;
+    final reversed = json['reversed'] as bool? ?? false;
     return (uri, filter, reversed);
   }
 
   @override
-  Map<String, dynamic> toMap() => {
+  Map<String, Object?> toJsonMap() => {
     'type': category,
     'uri': uri.toString(),
-    'filter': filter.toJson(),
-    'reversed': reversed,
+    'filter': filter.toJsonMap(),
+    if (reversed) 'reversed': reversed,
   };
 }

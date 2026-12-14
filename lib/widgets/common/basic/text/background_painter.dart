@@ -1,8 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 // as of Flutter v3.3.7, text style background does not have consistent height
 // when rendering multi-script text, so we paint the background behind via a stack instead
@@ -12,7 +12,7 @@ class TextBackgroundPainter extends StatelessWidget {
   final TextAlign textAlign;
   final Widget child;
 
-  const TextBackgroundPainter({
+  const new({
     super.key,
     required this.spans,
     required this.style,

@@ -3,17 +3,17 @@ import 'package:aves/model/entry/extensions/location.dart';
 import 'package:aves/model/settings/enums/coordinate_format.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/services/common/services.dart';
-import 'package:aves/services/geocoding_service.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/theme/text.dart';
-import 'package:flutter/material.dart';
+import 'package:aves/widgets/common/basic/text/icon_span.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'info_row.dart';
 
 class MapAddressRow extends StatefulWidget {
   final AvesEntry? entry;
 
-  const MapAddressRow({
+  const new({
     super.key,
     required this.entry,
   });
@@ -49,7 +49,7 @@ class _MapAddressRowState extends State<MapAddressRow> {
   Widget build(BuildContext context) {
     final textScaler = MediaQuery.textScalerOf(context);
     return Container(
-      alignment: AlignmentDirectional.centerStart,
+      alignment: .centerStart,
       // addresses can include non-latin scripts with inconsistent line height,
       // which is especially an issue for relayout/painting of heavy Google map,
       // so we give extra height to give breathing room to the text and stabilize layout
@@ -58,27 +58,26 @@ class _MapAddressRowState extends State<MapAddressRow> {
         valueListenable: _addressLineNotifier,
         builder: (context, addressLine, child) {
           final entry = widget.entry;
-          final location = addressLine ??
+          final location =
+              addressLine ??
               (entry == null
                   ? AText.valueNotAvailable
                   : entry.hasAddress
-                      ? entry.shortAddress
-                      : settings.coordinateFormat.format(context, entry.latLng!));
+                  ? entry.shortAddress
+                  : settings.coordinateFormat.format(context, entry.latLng!));
           return Text.rich(
             TextSpan(
               children: [
-                WidgetSpan(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: MapInfoRow.iconPadding),
-                    child: Icon(AIcons.location, size: MapInfoRow.getIconSize(context)),
-                  ),
-                  alignment: PlaceholderAlignment.middle,
+                IconSpan(
+                  icon: AIcons.location,
+                  size: MapInfoRow.getIconSize(context),
+                  padding: const EdgeInsets.symmetric(horizontal: MapInfoRow.iconPadding),
                 ),
                 TextSpan(text: location),
               ],
             ),
             softWrap: false,
-            overflow: TextOverflow.fade,
+            overflow: .fade,
             maxLines: 1,
           );
         },
@@ -97,7 +96,7 @@ class _MapAddressRowState extends State<MapAddressRow> {
 
   Future<String?> _getAddressLine(AvesEntry? entry) async {
     if (entry != null && await availability.canLocatePlaces) {
-      final addresses = await GeocodingService.getAddress(entry.latLng!, settings.appliedLocale);
+      final addresses = await geocodingService.getAddress(entry.latLng!, settings.avesLocale);
       if (addresses.isNotEmpty) {
         final address = addresses.first;
         return address.addressLine;

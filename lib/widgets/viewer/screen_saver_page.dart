@@ -11,7 +11,7 @@ import 'package:aves/widgets/viewer/entry_viewer_stack.dart';
 import 'package:aves/widgets/viewer/providers.dart';
 import 'package:aves_magnifier/aves_magnifier.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ScreenSaverPage extends StatefulWidget {
@@ -19,7 +19,7 @@ class ScreenSaverPage extends StatefulWidget {
 
   final CollectionSource source;
 
-  const ScreenSaverPage({
+  const new({
     super.key,
     required this.source,
   });
@@ -60,7 +60,7 @@ class _ScreenSaverPageState extends State<ScreenSaverPage> with WidgetsBindingOb
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == .resumed) {
       _viewerController.autopilot = true;
     }
   }
@@ -78,7 +78,7 @@ class _ScreenSaverPageState extends State<ScreenSaverPage> with WidgetsBindingOb
         child = EmptyContent(
           icon: AIcons.image,
           text: context.l10n.collectionEmptyImages,
-          alignment: Alignment.center,
+          alignment: .center,
         );
       } else {
         child = MultiProvider(
@@ -117,7 +117,7 @@ class _ScreenSaverPageState extends State<ScreenSaverPage> with WidgetsBindingOb
       source: source,
       filters: settings.screenSaverCollectionFilters,
     );
-    var entries = originalCollection.sortedEntries;
+    var entries = List.of(originalCollection.sortedEntries);
     if (settings.screenSaverVideoPlayback == SlideshowVideoPlayback.skip) {
       entries = entries.where((entry) => !MimeFilter.video.test(entry)).toList();
     }
@@ -125,6 +125,8 @@ class _ScreenSaverPageState extends State<ScreenSaverPage> with WidgetsBindingOb
     _slideshowCollection = CollectionLens(
       source: originalCollection.source,
       listenToSource: false,
+      // do not stack, so that all entries are part of the slideshow
+      allowStacks: false,
       fixedSort: true,
       fixedSelection: entries,
     );

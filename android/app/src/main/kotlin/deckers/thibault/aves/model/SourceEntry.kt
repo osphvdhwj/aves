@@ -1,8 +1,6 @@
 package deckers.thibault.aves.model
 
-import android.content.ContentResolver
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.core.net.toUri
@@ -12,6 +10,7 @@ import com.drew.metadata.jpeg.JpegDirectory
 import com.drew.metadata.mp4.Mp4Directory
 import com.drew.metadata.mp4.media.Mp4VideoDirectory
 import com.drew.metadata.photoshop.PsdHeaderDirectory
+import deckers.thibault.aves.channel.calls.MetadataFetchHandler
 import deckers.thibault.aves.metadata.ExifInterfaceHelper.getSafeDateMillis
 import deckers.thibault.aves.metadata.ExifInterfaceHelper.getSafeInt
 import deckers.thibault.aves.metadata.MediaMetadataRetrieverHelper.getSafeDateMillis
@@ -20,26 +19,25 @@ import deckers.thibault.aves.metadata.MediaMetadataRetrieverHelper.getSafeLong
 import deckers.thibault.aves.metadata.MediaMetadataRetrieverHelper.getSafeString
 import deckers.thibault.aves.metadata.Metadata
 import deckers.thibault.aves.metadata.Metadata.getRotationDegreesForExifCode
-import deckers.thibault.aves.metadata.metadataextractor.Helper
-import deckers.thibault.aves.metadata.metadataextractor.Helper.getSafeDateMillis
-import deckers.thibault.aves.metadata.metadataextractor.Helper.getSafeInt
-import deckers.thibault.aves.metadata.metadataextractor.Helper.getSafeLong
+import deckers.thibault.aves.metadata.metadataextractor.MetadataExtractorHelper
+import deckers.thibault.aves.metadata.metadataextractor.MetadataExtractorHelper.getSafeDateMillis
+import deckers.thibault.aves.metadata.metadataextractor.MetadataExtractorHelper.getSafeInt
+import deckers.thibault.aves.metadata.metadataextractor.MetadataExtractorHelper.getSafeLong
+import deckers.thibault.aves.metadata.metadataextractor.SafeXmpReader
+import deckers.thibault.aves.storage.MediaStoreUriHelper
+import deckers.thibault.aves.storage.StorageUtils
 import deckers.thibault.aves.utils.MimeTypes
-import deckers.thibault.aves.utils.StorageUtils
-import deckers.thibault.aves.utils.UriUtils.tryParseId
-import org.beyka.tiffbitmapfactory.TiffBitmapFactory
-import java.io.IOException
 import androidx.exifinterface.media.ExifInterfaceFork as ExifInterface
 
 class SourceEntry {
     private val origin: Int
     val uri: Uri // content or file URI
     var path: String? = null // best effort to get local path
-    private val sourceMimeType: String
+    private val mimeType: String
     private var title: String? = null
     var width: Int? = null
     var height: Int? = null
-    private var sourceRotationDegrees: Int? = null
+    private var rotationDegrees: Int? = null
     private var sizeBytes: Long? = null
     private var dateAddedSecs: Long? = null
     private var dateModifiedMillis: Long? = null
@@ -48,20 +46,20 @@ class SourceEntry {
 
     private var foundExif: Boolean = false
 
-    constructor(origin: Int, uri: Uri, sourceMimeType: String) {
+    constructor(origin: Int, uri: Uri, mimeType: String) {
         this.origin = origin
         this.uri = uri
-        this.sourceMimeType = sourceMimeType
+        this.mimeType = mimeType
     }
 
     constructor(map: FieldMap) {
         origin = map[EntryFields.ORIGIN] as Int
         uri = (map[EntryFields.URI] as String).toUri()
         path = map[EntryFields.PATH] as String?
-        sourceMimeType = map[EntryFields.SOURCE_MIME_TYPE] as String
+        mimeType = map[EntryFields.MIME_TYPE] as String
         width = map[EntryFields.WIDTH] as Int?
         height = map[EntryFields.HEIGHT] as Int?
-        sourceRotationDegrees = map[EntryFields.SOURCE_ROTATION_DEGREES] as Int?
+        rotationDegrees = map[EntryFields.ROTATION_DEGREES] as Int?
         sizeBytes = toLong(map[EntryFields.SIZE_BYTES])
         title = map[EntryFields.TITLE] as String?
         dateAddedSecs = toLong(map[EntryFields.DATE_ADDED_SECS])
@@ -82,10 +80,10 @@ class SourceEntry {
             EntryFields.ORIGIN to origin,
             EntryFields.URI to uri.toString(),
             EntryFields.PATH to path,
-            EntryFields.SOURCE_MIME_TYPE to sourceMimeType,
+            EntryFields.MIME_TYPE to mimeType,
             EntryFields.WIDTH to width,
             EntryFields.HEIGHT to height,
-            EntryFields.SOURCE_ROTATION_DEGREES to (sourceRotationDegrees ?: 0),
+            EntryFields.ROTATION_DEGREES to (rotationDegrees ?: 0),
             EntryFields.SIZE_BYTES to sizeBytes,
             EntryFields.TITLE to title,
             EntryFields.DATE_ADDED_SECS to dateAddedSecs,
@@ -100,7 +98,7 @@ class SourceEntry {
     // ignore when the ID is not a number
     // e.g. content://com.sec.android.app.myfiles.FileProvider/device_storage/20200109_162621.jpg
     private val contentId: Long?
-        get() = if (uri.scheme == ContentResolver.SCHEME_CONTENT) uri.tryParseId() else null
+        get() = MediaStoreUriHelper.tryParseId(uri)
 
     val isSized: Boolean
         get() = (width ?: 0) > 0 && (height ?: 0) > 0
@@ -109,44 +107,46 @@ class SourceEntry {
         get() = (durationMillis ?: 0) > 0
 
     val isVideo: Boolean
-        get() = MimeTypes.isVideo(sourceMimeType)
+        get() = MimeTypes.isVideo(mimeType)
 
     val isSvg: Boolean
-        get() = sourceMimeType == MimeTypes.SVG
+        get() = mimeType == MimeTypes.SVG
 
     // metadata retrieval
     // expects entry with: uri, mimeType
     // finds: width, height, orientation/rotation, date, title, duration
     fun fillPreCatalogMetadata(context: Context): SourceEntry {
+        val contentAddress = ContentAddress(mimeType = mimeType, uri = uri, path = path, pageId = null)
+
         if (isSvg) return this
         if (isVideo) {
-            fillVideoByMediaMetadataRetriever(context)
+            fillVideoByMediaMetadataRetriever(context, contentAddress)
             if (isSized && hasDuration) return this
-            fillByMetadataExtractor(context)
+            fillByMetadataExtractor(context, contentAddress)
         } else {
-            fillByMetadataExtractor(context)
+            fillByMetadataExtractor(context, contentAddress)
             if (isSized && foundExif) return this
-            fillByExifInterface(context)
+            fillByExifInterface(context, contentAddress)
         }
         if (!isSized) {
-            when (sourceMimeType) {
-                MimeTypes.TIFF -> fillByTiffDecode(context)
-                else -> fillByBitmapDecode(context)
+            when (mimeType) {
+                MimeTypes.TIFF -> fillByTiffDecode(context, contentAddress)
+                else -> fillByBitmapDecode(context, contentAddress)
             }
         }
         return this
     }
 
     // finds: width, height, orientation, date, duration, title
-    private fun fillVideoByMediaMetadataRetriever(context: Context) {
-        val retriever = StorageUtils.openMetadataRetriever(context, uri) ?: return
+    private fun fillVideoByMediaMetadataRetriever(context: Context, contentAddress: ContentAddress) {
+        val retriever = StorageUtils.openMetadataRetriever(context, contentAddress) ?: return
         try {
             retriever.getSafeInt(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) { width = it }
             retriever.getSafeInt(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) { height = it }
             retriever.getSafeLong(MediaMetadataRetriever.METADATA_KEY_DURATION) { durationMillis = it }
-            retriever.getSafeDateMillis(MediaMetadataRetriever.METADATA_KEY_DATE) { sourceDateTakenMillis = it }
+            retriever.getSafeDateMillis(MediaMetadataRetriever.METADATA_KEY_DATE) { date, _ -> sourceDateTakenMillis = date }
             retriever.getSafeString(MediaMetadataRetriever.METADATA_KEY_TITLE) { title = it }
-            retriever.getSafeInt(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) { sourceRotationDegrees = it }
+            retriever.getSafeInt(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) { rotationDegrees = it }
         } catch (_: Exception) {
             // ignore
         } finally {
@@ -156,15 +156,15 @@ class SourceEntry {
     }
 
     // finds: width, height, orientation, date, duration
-    private fun fillByMetadataExtractor(context: Context) {
+    private fun fillByMetadataExtractor(context: Context, contentAddress: ContentAddress) {
         // skip raw images because `metadata-extractor` reports the decoded dimensions instead of the raw dimensions
-        if (!MimeTypes.canReadWithMetadataExtractor(sourceMimeType)
-            || MimeTypes.isRaw(sourceMimeType)
+        if (!MimeTypes.canReadWithMetadataExtractor(mimeType)
+            || MimeTypes.isRaw(mimeType)
         ) return
 
         try {
-            Metadata.openSafeInputStream(context, uri, sourceMimeType, sizeBytes)?.use { input ->
-                val metadata = Helper.safeRead(input, sizeBytes)
+            Metadata.openSafeInputStream(context, contentAddress, sizeBytes)?.use { input ->
+                val metadata = MetadataExtractorHelper.safeRead(input, sizeBytes, contentAddress.path, SafeXmpReader.MINIMAL_PARSE_OPTIONS)
 
                 // do not switch on specific MIME types, as the reported MIME type could be wrong
                 // (e.g. PNG registered as JPG)
@@ -179,7 +179,7 @@ class SourceEntry {
                         dir.getSafeInt(Mp4VideoDirectory.TAG_HEIGHT) { height = it }
                     }
                     for (dir in metadata.getDirectoriesOfType(Mp4Directory::class.java)) {
-                        dir.getSafeInt(Mp4Directory.TAG_ROTATION) { sourceRotationDegrees = it }
+                        dir.getSafeInt(Mp4Directory.TAG_ROTATION) { rotationDegrees = it }
                         dir.getSafeLong(Mp4Directory.TAG_DURATION) { durationMillis = it }
                     }
                 } else {
@@ -187,8 +187,8 @@ class SourceEntry {
                         foundExif = true
                         dir.getSafeInt(ExifIFD0Directory.TAG_IMAGE_WIDTH) { width = it }
                         dir.getSafeInt(ExifIFD0Directory.TAG_IMAGE_HEIGHT) { height = it }
-                        dir.getSafeInt(ExifIFD0Directory.TAG_ORIENTATION) { sourceRotationDegrees = getRotationDegreesForExifCode(it) }
-                        dir.getSafeDateMillis(ExifIFD0Directory.TAG_DATETIME, null)?.let { sourceDateTakenMillis = it }
+                        dir.getSafeInt(ExifIFD0Directory.TAG_ORIENTATION) { rotationDegrees = getRotationDegreesForExifCode(it) }
+                        dir.getSafeDateMillis(ExifIFD0Directory.TAG_DATETIME, null, isUtc = false)?.let { sourceDateTakenMillis = it }
                     }
 
                     // dimensions reported in EXIF do not always match the image
@@ -213,53 +213,41 @@ class SourceEntry {
     }
 
     // finds: width, height, orientation, date
-    private fun fillByExifInterface(context: Context) {
-        if (!MimeTypes.canReadWithExifInterface(sourceMimeType)) return
+    private fun fillByExifInterface(context: Context, contentAddress: ContentAddress) {
+        if (!MimeTypes.canReadWithExifInterface(mimeType)) return
 
         try {
-            Metadata.openSafeInputStream(context, uri, sourceMimeType, sizeBytes)?.use { input ->
-                val exif = ExifInterface(input)
+            Metadata.openSafeInputStream(context, contentAddress, sizeBytes)?.use { input ->
+                val exifInterface = ExifInterface(input)
                 foundExif = true
-                exif.getSafeInt(ExifInterface.TAG_IMAGE_WIDTH, acceptZero = false) { width = it }
-                exif.getSafeInt(ExifInterface.TAG_IMAGE_LENGTH, acceptZero = false) { height = it }
-                exif.getSafeInt(ExifInterface.TAG_ORIENTATION, acceptZero = false) { sourceRotationDegrees = exif.rotationDegrees }
-                exif.getSafeDateMillis(ExifInterface.TAG_DATETIME, ExifInterface.TAG_SUBSEC_TIME) { sourceDateTakenMillis = it }
+                exifInterface.getSafeInt(ExifInterface.TAG_IMAGE_WIDTH, acceptZero = false) { width = it }
+                exifInterface.getSafeInt(ExifInterface.TAG_IMAGE_LENGTH, acceptZero = false) { height = it }
+                exifInterface.getSafeInt(ExifInterface.TAG_ORIENTATION, acceptZero = false) { rotationDegrees = exifInterface.rotationDegrees }
+                exifInterface.getSafeDateMillis(
+                    ExifInterface.TAG_DATETIME,
+                    ExifInterface.TAG_SUBSEC_TIME,
+                    ExifInterface.TAG_OFFSET_TIME,
+                ) { date, _ -> sourceDateTakenMillis = date }
             }
         } catch (_: Exception) {
-            // ExifInterface initialization can fail with a RuntimeException
+            // `ExifInterface` initialization can fail with a RuntimeException
             // caused by an internal MediaMetadataRetriever failure
         }
     }
 
     // finds: width, height
-    private fun fillByBitmapDecode(context: Context) {
-        try {
-            StorageUtils.openInputStream(context, uri)?.use { input ->
-                val options = BitmapFactory.Options().apply {
-                    inJustDecodeBounds = true
-                }
-                BitmapFactory.decodeStream(input, null, options)
-                width = options.outWidth
-                height = options.outHeight
-            }
-        } catch (_: IOException) {
-            // ignore
+    private fun fillByBitmapDecode(context: Context, contentAddress: ContentAddress) {
+        MetadataFetchHandler.getImageDimensionsByBitmapDecode(context, contentAddress)?.let { size ->
+            width = size.width
+            height = size.height
         }
     }
 
-    private fun fillByTiffDecode(context: Context) {
-        try {
-            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                val fd = pfd.detachFd()
-                val options = TiffBitmapFactory.Options().apply {
-                    inJustDecodeBounds = true
-                }
-                TiffBitmapFactory.decodeFileDescriptor(fd, options)
-                width = options.outWidth
-                height = options.outHeight
-            }
-        } catch (_: Exception) {
-            // ignore
+    // finds: width, height
+    private fun fillByTiffDecode(context: Context, contentAddress: ContentAddress) {
+        MetadataFetchHandler.getImageDimensionsByTiffDecode(context, contentAddress)?.let { size ->
+            width = size.width
+            height = size.height
         }
     }
 

@@ -1,5 +1,7 @@
 import 'package:aves/app_mode.dart';
 import 'package:aves/image_providers/app_icon_image_provider.dart';
+import 'package:aves/locale/aves_locale.dart';
+import 'package:aves/locale/calendar/calendar_utils.dart';
 import 'package:aves/model/app_inventory.dart';
 import 'package:aves/model/dynamic_albums.dart';
 import 'package:aves/model/entry/entry.dart';
@@ -21,8 +23,8 @@ import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/colors.dart';
 import 'package:aves/theme/format.dart';
+import 'package:aves/theme/text.dart';
 import 'package:aves/utils/file_utils.dart';
-import 'package:aves/utils/time_utils.dart';
 import 'package:aves/view/view.dart';
 import 'package:aves/widgets/common/action_controls/quick_choosers/rate_button.dart';
 import 'package:aves/widgets/common/action_controls/quick_choosers/tag_button.dart';
@@ -33,33 +35,23 @@ import 'package:aves/widgets/viewer/info/common.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class BasicSection extends StatefulWidget {
-  final AvesEntry entry;
-  final CollectionLens? collection;
-  final EntryInfoActionDelegate actionDelegate;
-  final ValueNotifier<bool> isScrollingNotifier;
-  final ValueNotifier<EntryAction?> isEditingMetadataNotifier;
-  final AFilterCallback onFilterSelection;
-
-  const BasicSection({
-    super.key,
-    required this.entry,
-    this.collection,
-    required this.actionDelegate,
-    required this.isScrollingNotifier,
-    required this.isEditingMetadataNotifier,
-    required this.onFilterSelection,
-  });
-
+class const BasicSection({
+  super.key,
+  required final AvesEntry entry,
+  final CollectionLens? collection,
+  required final EntryInfoActionDelegate actionDelegate,
+  required final ValueNotifier<bool> isScrollingNotifier,
+  required final ValueNotifier<EntryAction?> isEditingMetadataNotifier,
+  required final AFilterCallback onFilterSelection,
+}) extends StatefulWidget {
   @override
   State<BasicSection> createState() => _BasicSectionState();
 }
 
-class _BasicSectionState extends State<BasicSection> {
+class _BasicSectionState extends State<BasicSection> with AutomaticKeepAliveClientMixin {
   final FocusNode _chipFocusNode = FocusNode();
 
   CollectionLens? get collection => widget.collection;
@@ -88,42 +80,45 @@ class _BasicSectionState extends State<BasicSection> {
   }
 
   void _registerWidget(BasicSection widget) {
+    widget.entry.metadataChangeNotifier.addListener(_onMetadataChanged);
     widget.isScrollingNotifier.addListener(_onScrollingChanged);
   }
 
   void _unregisterWidget(BasicSection widget) {
+    widget.entry.metadataChangeNotifier.removeListener(_onMetadataChanged);
     widget.isScrollingNotifier.removeListener(_onScrollingChanged);
   }
 
   @override
   Widget build(BuildContext context) {
-    final entry = widget.entry;
-    return AnimatedBuilder(
-        animation: entry.metadataChangeNotifier,
-        builder: (context, child) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _BasicInfo(entry: entry),
-              Focus(
-                focusNode: _chipFocusNode,
-                skipTraversal: true,
-                canRequestFocus: false,
-                child: _buildChips(context),
-              ),
-              _buildEditButtons(context),
-            ],
-          );
-        });
+    super.build(context);
+    return Column(
+      crossAxisAlignment: .start,
+      children: [
+        _BasicInfo(entry: widget.entry),
+        Focus(
+          focusNode: _chipFocusNode,
+          skipTraversal: true,
+          canRequestFocus: false,
+          child: _buildChips(context),
+        ),
+        _buildEditButtons(context),
+      ],
+    );
   }
 
   Widget _buildChips(BuildContext context) {
+    final locale = settings.avesLocale;
+    final calendar = locale.calendar;
+    final calOps = calendar.ops;
+
     final entry = widget.entry;
-    final tags = entry.tags.toList()..sort(compareAsciiUpperCaseNatural);
     final dateTime = entry.bestDate;
     final album = entry.directory;
+    final tags = entry.tags.toList()..sort(compareAsciiUpperCaseNatural);
+
     final filters = {
-      MimeFilter(entry.mimeType),
+      if (entry.mimeType != MimeTypes.any) MimeFilter(entry.mimeType),
       if (entry.isAnimated) TypeFilter.animated,
       if (entry.isGeotiff) TypeFilter.geotiff,
       if (entry.isHdr) TypeFilter.hdr,
@@ -132,14 +127,15 @@ class _BasicSectionState extends State<BasicSection> {
       if (entry.isImage && entry.is360) TypeFilter.panorama,
       if (entry.isPureVideo && entry.is360) TypeFilter.sphericalVideo,
       if (entry.isPureVideo && !entry.is360) MimeFilter.video,
-      if (dateTime != null) ...[DateFilter(DateLevel.ymd, dateTime.date), WeekDayFilter(dateTime.weekday)],
+      if (entry.isSlowMotion) TypeFilter.slowMotion,
+      if (dateTime != null) ...[DateFilter(calendar, DateLevel.ymd, calOps.dateOnly(dateTime)), WeekDayFilter(dateTime.weekday)],
       if (album != null) StoredAlbumFilter(album, collection?.source.getStoredAlbumDisplayName(context, album)),
       ...dynamicAlbums.all.where((v) => v.test(entry)).toSet(),
       if (entry.rating != 0) RatingFilter(entry.rating),
       ...tags.map(TagFilter.new),
     };
-    return AnimatedBuilder(
-      animation: favourites,
+    return ListenableBuilder(
+      listenable: favourites,
       builder: (context, child) {
         final effectiveFilters = [
           ...filters,
@@ -152,10 +148,12 @@ class _BasicSectionState extends State<BasicSection> {
             spacing: 8,
             runSpacing: 8,
             children: effectiveFilters
-                .map((filter) => AvesFilterChip(
-                      filter: filter,
-                      onTap: widget.onFilterSelection,
-                    ))
+                .map(
+                  (filter) => AvesFilterChip(
+                    filter: filter,
+                    onTap: widget.onFilterSelection,
+                  ),
+                )
                 .toList(),
           ),
         );
@@ -166,18 +164,21 @@ class _BasicSectionState extends State<BasicSection> {
   Widget _buildEditButtons(BuildContext context) {
     final appMode = context.watch<ValueNotifier<AppMode>>().value;
     final entry = widget.entry;
-    final children = [
-      EntryAction.editRating,
-      EntryAction.editTags,
-    ]
-        .where((v) => actionDelegate.isVisible(
-              appMode: appMode,
-              targetEntry: entry,
-              action: v,
-            ))
-        .where((v) => actionDelegate.canApply(entry, v))
-        .map((v) => _buildEditMetadataButton(context, v))
-        .toList();
+    final children =
+        [
+              EntryAction.editRating,
+              EntryAction.editTags,
+            ]
+            .where(
+              (v) => actionDelegate.isVisible(
+                appMode: appMode,
+                targetEntry: entry,
+                action: v,
+              ),
+            )
+            .where((v) => actionDelegate.canApply(entry, v))
+            .map((v) => _buildEditMetadataButton(context, v))
+            .toList();
 
     return children.isEmpty
         ? const SizedBox()
@@ -205,16 +206,16 @@ class _BasicSectionState extends State<BasicSection> {
         final onPressed = isEditing ? null : () => actionDelegate.onActionSelected(context, entry, collection, action);
         Widget button;
         switch (action) {
-          case EntryAction.editRating:
+          case .editRating:
             button = RateButton(
               blurred: false,
-              onChooserValue: (rating) => actionDelegate.quickRate(context, entry, rating),
+              onChooserValues: (v) => actionDelegate.quickRate(context, entry, v.first),
               onPressed: onPressed,
             );
-          case EntryAction.editTags:
+          case .editTags:
             button = TagButton(
               blurred: false,
-              onChooserValue: (filter) => actionDelegate.quickTag(context, entry, filter),
+              onChooserValues: (v) => actionDelegate.quickTag(context, entry, v),
               onPressed: onPressed,
             );
           default:
@@ -228,10 +229,12 @@ class _BasicSectionState extends State<BasicSection> {
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
-                border: Border.fromBorderSide(BorderSide(
-                  color: isEditing ? Theme.of(context).disabledColor : context.select<AvesColorsData, Color>((v) => v.neutral),
-                  width: AvesFilterChip.outlineWidth,
-                )),
+                border: Border.fromBorderSide(
+                  BorderSide(
+                    color: isEditing ? Theme.of(context).disabledColor : context.select<AvesColorsData, Color>((v) => v.neutral),
+                    width: AvesFilterChip.outlineWidth,
+                  ),
+                ),
                 borderRadius: const BorderRadius.all(Radius.circular(AvesFilterChip.defaultRadius)),
               ),
               child: button,
@@ -253,6 +256,8 @@ class _BasicSectionState extends State<BasicSection> {
     );
   }
 
+  void _onMetadataChanged() => setState(() {});
+
   void _onScrollingChanged() {
     if (!widget.isScrollingNotifier.value) {
       if (settings.useTvLayout) {
@@ -262,15 +267,14 @@ class _BasicSectionState extends State<BasicSection> {
       }
     }
   }
+
+  @override
+  bool get wantKeepAlive => true;
 }
 
-class _BasicInfo extends StatefulWidget {
-  final AvesEntry entry;
-
-  const _BasicInfo({
-    required this.entry,
-  });
-
+class const _BasicInfo({
+  required final AvesEntry entry,
+}) extends StatefulWidget {
   @override
   State<_BasicInfo> createState() => _BasicInfoState();
 }
@@ -291,7 +295,7 @@ class _BasicInfoState extends State<_BasicInfo> {
       _ownerPackageLoader = metadataFetchService.hasContentResolverProp(ownerPackageNamePropKey).then((exists) {
         return exists ? metadataFetchService.getContentResolverProp(entry, ownerPackageNamePropKey) : SynchronousFuture(null);
       });
-      final isViewerMode = context.read<ValueNotifier<AppMode>>().value == AppMode.view;
+      final isViewerMode = context.read<ValueNotifier<AppMode>>().value == .view;
       if (isViewerMode && settings.isInstalledAppAccessAllowed) {
         _appNameLoader = appInventory.initAppNames();
       }
@@ -302,7 +306,7 @@ class _BasicInfoState extends State<_BasicInfo> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final infoUnknown = l10n.viewerInfoUnknown;
-    final locale = context.locale;
+    final locale = settings.avesLocale;
     final use24hour = MediaQuery.alwaysUse24HourFormatOf(context);
 
     // TODO TLAD line break on all characters for the following fields when this is fixed: https://github.com/flutter/flutter/issues/61081
@@ -329,10 +333,12 @@ class _BasicInfoState extends State<_BasicInfo> {
                 if (showResolution) l10n.viewerInfoLabelResolution: context.applyDirectionality(getRasterResolutionText(locale)),
                 l10n.viewerInfoLabelSize: context.applyDirectionality(sizeText),
                 if (!entry.trashed) l10n.viewerInfoLabelUri: entry.uri,
-                if (path != null) l10n.viewerInfoLabelPath: path,
-                if (ownerPackage != null) l10n.viewerInfoLabelOwner: ownerPackage,
+                l10n.viewerInfoLabelPath: ?path,
+                l10n.viewerInfoLabelOwner: ?ownerPackage,
               },
               spanBuilders: {
+                l10n.viewerInfoLabelTitle: _pathHandler(),
+                l10n.viewerInfoLabelPath: _pathHandler(),
                 l10n.viewerInfoLabelOwner: _ownerHandler(ownerPackage),
               },
             );
@@ -348,47 +354,61 @@ class _BasicInfoState extends State<_BasicInfo> {
     };
   }
 
+  InfoValueSpanBuilder _pathHandler() {
+    return (context, key, value) => AText.buildInvisibleCodeAwareTextSpans(
+      context: context,
+      text: value,
+      style: InfoRowGroup.valueStyle,
+    );
+  }
+
   InfoValueSpanBuilder _ownerHandler(String? ownerPackage) {
     if (ownerPackage == null) return (context, key, value) => [];
 
     final appName = appInventory.getCurrentAppName(ownerPackage) ?? ownerPackage;
     return (context, key, value) => [
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 2, end: 4),
-              child: ConstrainedBox(
-                // use constraints instead of sizing `Image`,
-                // so that it can collapse when handling an empty image
-                constraints: const BoxConstraints(
-                  maxWidth: iconSize,
-                  maxHeight: iconSize,
-                ),
-                child: Image(
-                  image: AppIconImage(
-                    packageName: ownerPackage,
-                    size: iconSize,
-                  ),
-                ),
+      WidgetSpan(
+        alignment: .middle,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 2, end: 4),
+          child: ConstrainedBox(
+            // use constraints instead of sizing `Image`,
+            // so that it can collapse when handling an empty image
+            constraints: const BoxConstraints(
+              maxWidth: iconSize,
+              maxHeight: iconSize,
+            ),
+            child: Image(
+              image: AppIconImage(
+                packageName: ownerPackage,
+                size: iconSize,
               ),
             ),
           ),
-          TextSpan(
-            text: appName,
-            style: InfoRowGroup.valueStyle,
-          ),
-        ];
+        ),
+      ),
+      TextSpan(
+        text: appName,
+        style: InfoRowGroup.valueStyle,
+      ),
+    ];
   }
 
-  String getRasterResolutionText(String locale) {
+  String getRasterResolutionText(AvesLocale locale) {
     var s = entry.getResolutionText(locale);
 
     // guess whether this is a photo, according to file type
-    final isPhoto = [MimeTypes.heic, MimeTypes.heif, MimeTypes.jpeg, MimeTypes.tiff].contains(entry.mimeType) || entry.isRaw;
+    final isPhoto =
+        [
+          ...MimeTypes.heicTypes,
+          MimeTypes.jpeg,
+          MimeTypes.tiff,
+        ].contains(entry.mimeType) ||
+        entry.isRaw;
     if (isPhoto) {
       final megaPixels = (entry.width * entry.height / 1000000).round();
       if (megaPixels > 0) {
-        s += ' • ${NumberFormat('0', locale).format(megaPixels)} MP';
+        s += '${AText.separator}${locale.numberFormat('0').format(megaPixels)} MP';
       }
     }
 

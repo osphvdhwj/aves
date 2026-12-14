@@ -6,25 +6,19 @@ import 'package:aves/model/entry/extensions/images.dart';
 import 'package:aves/model/settings/enums/entry_background.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/viewer/view_state.dart';
-import 'package:aves/utils/math_utils.dart';
 import 'package:aves/widgets/common/fx/checkered_decoration.dart';
 import 'package:aves/widgets/viewer/visual/entry_page_view.dart';
 import 'package:aves_model/aves_model.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class VectorImageView extends StatefulWidget {
-  final AvesEntry entry;
-  final ValueNotifier<ViewState> viewStateNotifier;
-  final ImageErrorWidgetBuilder errorBuilder;
-
-  const VectorImageView({
-    super.key,
-    required this.entry,
-    required this.viewStateNotifier,
-    required this.errorBuilder,
-  });
-
+class const VectorImageView({
+  super.key,
+  required final AvesEntry entry,
+  required final ValueNotifier<ViewState> viewStateNotifier,
+  required final ImageErrorWidgetBuilder errorBuilder,
+}) extends StatefulWidget {
   @override
   State<VectorImageView> createState() => _VectorImageViewState();
 }
@@ -120,7 +114,7 @@ class _VectorImageViewState extends State<VectorImageView> {
         return SizedBox.fromSize(
           size: _displaySize * viewState.scale!,
           child: Stack(
-            alignment: Alignment.center,
+            alignment: .center,
             children: [
               _buildLoading(),
               ..._getTiles(devicePixelRatio),
@@ -236,14 +230,16 @@ class _VectorImageViewState extends State<VectorImageView> {
           );
           if (rects != null) {
             final (tileRect, regionRect) = rects;
-            tiles.add(_RegionTile(
-              entry: entry,
-              tileRect: tileRect,
-              regionRect: regionRect,
-              scale: svgScale,
-              backgroundColor: backgroundColor,
-              backgroundFrameBuilder: backgroundFrameBuilder,
-            ));
+            tiles.add(
+              _RegionTile(
+                entry: entry,
+                tileRect: tileRect,
+                regionRect: regionRect,
+                scale: svgScale,
+                backgroundColor: backgroundColor,
+                backgroundFrameBuilder: backgroundFrameBuilder,
+              ),
+            );
           }
         }
       }
@@ -287,32 +283,21 @@ class _VectorImageViewState extends State<VectorImageView> {
   double _imageScaleForViewScale({
     required double scale,
     required double devicePixelRatio,
-  }) =>
-      smallestPowerOf2(scale * devicePixelRatio, allowNegativePower: true).toDouble();
+  }) => smallestPowerOf2(scale * devicePixelRatio, allowNegativePower: true).toDouble();
 }
 
 typedef _BackgroundFrameBuilder = Widget Function(Widget child, int? frame, Rect tileRect);
 
-class _RegionTile extends StatefulWidget {
-  final AvesEntry entry;
-
+class const _RegionTile({
+  required final AvesEntry entry,
   // `tileRect` uses Flutter view coordinates
+  required final Rect tileRect,
   // `regionRect` uses the raw image pixel coordinates
-  final Rect tileRect;
-  final Rectangle<double> regionRect;
-  final double scale;
-  final Color? backgroundColor;
-  final _BackgroundFrameBuilder? backgroundFrameBuilder;
-
-  const _RegionTile({
-    required this.entry,
-    required this.tileRect,
-    required this.regionRect,
-    required this.scale,
-    required this.backgroundColor,
-    required this.backgroundFrameBuilder,
-  });
-
+  required final Rectangle<double> regionRect,
+  required final double scale,
+  required final Color? backgroundColor,
+  required final _BackgroundFrameBuilder? backgroundFrameBuilder,
+}) extends StatefulWidget {
   @override
   State<_RegionTile> createState() => _RegionTileState();
 
@@ -376,7 +361,7 @@ class _RegionTileState extends State<_RegionTile> {
 
     Widget child = Image(
       image: _provider,
-      frameBuilder: (_, child, frame, __) => widget.backgroundFrameBuilder?.call(child, frame, tileRect) ?? child,
+      frameBuilder: (_, child, frame, _) => widget.backgroundFrameBuilder?.call(child, frame, tileRect) ?? child,
       width: tileRect.width,
       height: tileRect.height,
       color: widget.backgroundColor,
@@ -391,28 +376,21 @@ class _RegionTileState extends State<_RegionTile> {
   }
 }
 
-class _CheckeredBackgroundDecoration extends Decoration {
-  final Size viewportSize;
-  final double checkSize;
-  final Offset offset;
-
-  const _CheckeredBackgroundDecoration({
-    required this.viewportSize,
-    required this.checkSize,
-    required this.offset,
-  });
-
+class const _CheckeredBackgroundDecoration({
+  required final Size viewportSize,
+  required final double checkSize,
+  required final Offset offset,
+}) extends Decoration {
   @override
   _CheckeredBackgroundDecorationPainter createBoxPainter([VoidCallback? onChanged]) {
     return _CheckeredBackgroundDecorationPainter(this, onChanged);
   }
 }
 
-class _CheckeredBackgroundDecorationPainter extends BoxPainter {
-  final _CheckeredBackgroundDecoration decoration;
-
-  const _CheckeredBackgroundDecorationPainter(this.decoration, VoidCallback? onChanged) : super(onChanged);
-
+class const _CheckeredBackgroundDecorationPainter(
+  final _CheckeredBackgroundDecoration decoration,
+  super.onChanged,
+) extends BoxPainter {
   static const deflation = Offset(.5, .5);
 
   @override

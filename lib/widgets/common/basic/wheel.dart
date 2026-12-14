@@ -1,6 +1,6 @@
 import 'package:aves/theme/durations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class WheelSelector<T> extends StatefulWidget {
@@ -10,7 +10,7 @@ class WheelSelector<T> extends StatefulWidget {
   final TextAlign textAlign;
   final String Function(T v) format;
 
-  const WheelSelector({
+  const new({
     super.key,
     required this.valueNotifier,
     required this.values,
@@ -74,18 +74,19 @@ class _WheelSelectorState<T> extends State<WheelSelector<T>> {
               Positioned.fill(
                 child: Center(
                   child: ValueListenableBuilder<bool>(
-                      valueListenable: _focusedNotifier,
-                      builder: (context, focused, child) {
-                        return AnimatedContainer(
-                          width: itemSize.width,
-                          height: itemSize.height,
-                          duration: transitionDuration,
-                          decoration: BoxDecoration(
-                            color: foreground.withValues(alpha: focused ? .2 : 0),
-                            borderRadius: const BorderRadius.all(Radius.circular(8)),
-                          ),
-                        );
-                      }),
+                    valueListenable: _focusedNotifier,
+                    builder: (context, focused, child) {
+                      return AnimatedContainer(
+                        width: itemSize.width,
+                        height: itemSize.height,
+                        duration: transitionDuration,
+                        decoration: BoxDecoration(
+                          color: foreground.withValues(alpha: focused ? .2 : 0),
+                          borderRadius: const BorderRadius.all(Radius.circular(8)),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
               SizedBox(
@@ -93,8 +94,8 @@ class _WheelSelectorState<T> extends State<WheelSelector<T>> {
                 height: itemSize.height * 3,
                 child: ShaderMask(
                   shaderCallback: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+                    begin: .topCenter,
+                    end: .bottomCenter,
                     colors: [
                       background,
                       foreground,
@@ -116,14 +117,16 @@ class _WheelSelectorState<T> extends State<WheelSelector<T>> {
                       squeeze: 1.3,
                       onSelectedItemChanged: (i) => valueNotifier.value = values[i],
                       children: values
-                          .map((i) => SizedBox.fromSize(
-                                size: itemSize,
-                                child: Text(
-                                  widget.format(i),
-                                  textAlign: widget.textAlign,
-                                  style: widget.textStyle,
-                                ),
-                              ))
+                          .map(
+                            (i) => SizedBox.fromSize(
+                              size: itemSize,
+                              child: Text(
+                                widget.format(i),
+                                textAlign: widget.textAlign,
+                                style: widget.textStyle,
+                              ),
+                            ),
+                          )
                           .toList(),
                     ),
                   ),
@@ -139,9 +142,9 @@ class _WheelSelectorState<T> extends State<WheelSelector<T>> {
   void _onAdjustValueIntent(_AdjustValueIntent intent) {
     late int delta;
     switch (intent.type) {
-      case _ValueAdjustmentType.up:
+      case .up:
         delta = -1;
-      case _ValueAdjustmentType.down:
+      case .down:
         delta = 1;
     }
     final targetItem = _controller.selectedItem + delta;
@@ -155,13 +158,13 @@ class _WheelSelectorState<T> extends State<WheelSelector<T>> {
 }
 
 class _AdjustValueIntent extends Intent {
-  const _AdjustValueIntent({
+  const new({
     required this.type,
   });
 
-  const _AdjustValueIntent.up() : type = _ValueAdjustmentType.up;
+  const new up() : type = _ValueAdjustmentType.up;
 
-  const _AdjustValueIntent.down() : type = _ValueAdjustmentType.down;
+  const new down() : type = _ValueAdjustmentType.down;
 
   final _ValueAdjustmentType type;
 }

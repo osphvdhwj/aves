@@ -8,36 +8,30 @@ import 'package:flutter/foundation.dart';
 // Leaflet providers preview: https://leaflet-extras.github.io/leaflet-providers/preview/
 // OpenMapTiles styles: https://openmaptiles.org/styles/
 // Examples: https://github.com/deckerst/aves/wiki/Custom-maps
-class EntryMapStyle extends Equatable {
-  final String key;
-  final String? name;
-  final bool isRaster;
-  final String? url; // not strictly a `Uri` as it may contain templates like `{x}`
-  final List<String> subdomains;
-  final String? userAgent;
-  final bool needMobileService;
-  final bool isHeavy;
+class const EntryMapStyle({
+  required final String key,
+  final String? name,
+  final bool isRaster = true,
+  // not strictly a `Uri` as it may contain templates like `{x}`
+  final String? url,
+  List<String>? subdomains,
+  final String? userAgent,
+  final bool needMobileService = false,
+  final bool isHeavy = false,
+  final double minZoom = 2,
+  final double maxZoom = 22,
+}) extends Equatable {
+  final List<String> subdomains = subdomains ?? const ['a', 'b', 'c'];
 
   @override
   List<Object?> get props => [key, name, isRaster, url];
-
-  const EntryMapStyle({
-    required this.key,
-    this.name,
-    this.isRaster = true,
-    this.url,
-    List<String>? subdomains,
-    this.userAgent,
-    this.needMobileService = false,
-    this.isHeavy = false,
-  }) : subdomains = subdomains ?? const ['a', 'b', 'c'];
 
   static EntryMapStyle? fromJson(String? jsonString) {
     if (jsonString == null || jsonString.isEmpty) return null;
 
     try {
       final jsonMap = jsonDecode(jsonString);
-      if (jsonMap is Map<String, dynamic>) {
+      if (jsonMap is Map<String, Object?>) {
         return _fromMap(jsonMap);
       }
       debugPrint('failed to parse style from json=$jsonString');
@@ -50,20 +44,20 @@ class EntryMapStyle extends Equatable {
 
   String toJson() => jsonEncode(_toMap());
 
-  static EntryMapStyle _fromMap(Map<String, dynamic> jsonMap) {
+  static EntryMapStyle _fromMap(Map<String, Object?> jsonMap) {
     return EntryMapStyle(
-      key: jsonMap['key'],
-      name: jsonMap['name'],
-      isRaster: jsonMap['isRaster'],
-      url: jsonMap['url'],
-      subdomains: (jsonMap['subdomains'] as List<dynamic>?)?.cast<String>(),
-      userAgent: jsonMap['userAgent'],
-      needMobileService: jsonMap['needMobileService'],
-      isHeavy: jsonMap['isHeavy'],
+      key: jsonMap['key'] as String,
+      name: jsonMap['name'] as String?,
+      isRaster: jsonMap['isRaster'] as bool,
+      url: jsonMap['url'] as String?,
+      subdomains: (jsonMap['subdomains'] as List?)?.cast<String>(),
+      userAgent: jsonMap['userAgent'] as String?,
+      needMobileService: jsonMap['needMobileService'] as bool,
+      isHeavy: jsonMap['isHeavy'] as bool,
     );
   }
 
-  Map<String, dynamic> _toMap() {
+  Map<String, Object?> _toMap() {
     return {
       'key': key,
       'name': name,
@@ -110,22 +104,28 @@ class EntryMapStyles {
   static const openTopoMap = EntryMapStyle(
     key: 'openTopoMap',
     url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    // as of 2026/06/01, tiles are not rendered at zoom > 17
+    maxZoom: 16, // retina mode will give +1
   );
 
   static const osmHot = EntryMapStyle(
     key: 'osmHot',
     url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+    // as of 2026/06/01, tiles are upscaled at zoom > 19
+    maxZoom: 18, // retina mode will give +1
   );
 
   static const stamenWatercolor = EntryMapStyle(
     key: 'stamenWatercolor',
     url: 'https://watercolormaps.collection.cooperhewitt.org/tile/watercolor/{z}/{x}/{y}.jpg',
+    // as of 2026/06/01, tiles are upscaled at zoom > 19
+    maxZoom: 18, // retina mode will give +1
   );
 
   // default styles that do not need mobile services
   static List<EntryMapStyle> baseStyles = [
     // Vector (OpenMapTiles)
-    osmLiberty,
+    // osmLiberty, // TODO TLAD find alternative vector tile host
     // Raster (Leaflet)
     openTopoMap,
     osmHot,

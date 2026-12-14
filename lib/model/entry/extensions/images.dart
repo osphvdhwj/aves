@@ -5,7 +5,9 @@ import 'package:aves/image_providers/region_provider.dart';
 import 'package:aves/image_providers/thumbnail_provider.dart';
 import 'package:aves/model/entry/cache.dart';
 import 'package:aves/model/entry/entry.dart';
-import 'package:aves/utils/math_utils.dart';
+import 'package:aves/model/entry/extensions/props.dart';
+import 'package:aves/model/settings/settings.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/painting.dart';
 
@@ -17,21 +19,22 @@ extension ExtraAvesEntryImages on AvesEntry {
   }
 
   ThumbnailProviderKey _getThumbnailProviderKey(double extent) {
-    final requestExtent = extent.roundToDouble();
-    EntryCache.markThumbnailExtent(requestExtent);
-    return ThumbnailProviderKey(
+    final key = ThumbnailProviderKey(
       uri: uri,
       mimeType: mimeType,
       pageId: pageId,
       rotationDegrees: rotationDegrees,
       isFlipped: isFlipped,
       dateModifiedMillis: dateModifiedMillis ?? -1,
-      extent: requestExtent,
+      extent: extent.roundToDouble(),
+      videoThumbnailMethods: isVideo ? settings.videoThumbnailMethods : null,
     );
+    EntryCache.registerKey(key);
+    return key;
   }
 
   RegionProvider getRegion({int sampleSize = 1, double scale = 1, required Rectangle<num> region}) {
-    return RegionProvider(RegionProviderKey(
+    final key = RegionProviderKey(
       uri: uri,
       mimeType: mimeType,
       pageId: pageId,
@@ -46,29 +49,33 @@ extension ExtraAvesEntryImages on AvesEntry {
         (region.height * scale).round(),
       ),
       imageSize: Size((width * scale).toDouble(), (height * scale).toDouble()),
-    ));
+    );
+    EntryCache.registerKey(key);
+    return RegionProvider(key);
   }
 
   Rectangle<double> get fullImageRegion => Rectangle<double>(.0, .0, width.toDouble(), height.toDouble());
 
-  FullImage get fullImage => FullImage(
-        uri: uri,
-        mimeType: mimeType,
-        pageId: pageId,
-        rotationDegrees: rotationDegrees,
-        isFlipped: isFlipped,
-        isAnimated: isAnimated,
-        sizeBytes: sizeBytes,
-      );
+  FullImage getFullImage() {
+    var key = FullImage(
+      uri: uri,
+      mimeType: mimeType,
+      pageId: pageId,
+      rotationDegrees: rotationDegrees,
+      isFlipped: isFlipped,
+      isAnimated: isAnimated,
+      sizeBytes: sizeBytes,
+      videoThumbnailMethods: isVideo ? settings.videoThumbnailMethods : null,
+    );
+    EntryCache.registerKey(key);
+    return key;
+  }
 
   bool _isReady(Object providerKey) => imageCache.statusForKey(providerKey).keepAlive;
 
-  List<ThumbnailProvider> get cachedThumbnails => EntryCache.thumbnailRequestExtents.map(_getThumbnailProviderKey).where(_isReady).map(ThumbnailProvider.new).toList();
+  List<ThumbnailProvider> get cachedThumbnails => EntryCache.getThumbnailProviderKeys(uri).where(_isReady).map(ThumbnailProvider.new).toList();
 
-  ThumbnailProvider get bestCachedThumbnail {
-    final sizedThumbnailKey = EntryCache.thumbnailRequestExtents.map(_getThumbnailProviderKey).firstWhereOrNull(_isReady);
-    return sizedThumbnailKey != null ? ThumbnailProvider(sizedThumbnailKey) : getThumbnail();
-  }
+  ThumbnailProvider get bestCachedThumbnail => cachedThumbnails.firstOrNull ?? getThumbnail();
 
   static int sampleSizeForScale({
     required double magnifierScale,

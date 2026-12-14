@@ -10,7 +10,7 @@ import 'package:aves/widgets/viewer/visual/error.dart';
 import 'package:aves/widgets/viewer/visual/raster.dart';
 import 'package:aves_magnifier/aves_magnifier.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class EditorImage extends StatefulWidget {
@@ -21,7 +21,7 @@ class EditorImage extends StatefulWidget {
   final ValueNotifier<ViewState> viewStateNotifier;
   final AvesEntry entry;
 
-  const EditorImage({
+  const new({
     super.key,
     required this.magnifierController,
     required this.transformController,
@@ -99,7 +99,7 @@ class _EditorImageState extends State<EditorImage> {
             valueListenable: widget.marginNotifier,
             builder: (context, margin, child) {
               return Transform(
-                alignment: Alignment.center,
+                alignment: .center,
                 transform: imageToUserMatrix,
                 child: ValueListenableBuilder<EditorAction?>(
                   valueListenable: widget.actionNotifier,
@@ -137,6 +137,7 @@ class _EditorImageState extends State<EditorImage> {
                       RasterImageView(
                         entry: entry,
                         viewStateNotifier: viewStateNotifier,
+                        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
                         errorBuilder: (context, error, stackTrace) => ErrorView(
                           entry: entry,
                           onTap: () {},
@@ -199,7 +200,7 @@ class _EditorImageState extends State<EditorImage> {
 
   static double _getActionPanInertia(EditorAction? action) {
     switch (action) {
-      case EditorAction.transform:
+      case .transform:
         return 0;
       case null:
         return AvesMagnifier.defaultPanInertia;
@@ -208,13 +209,13 @@ class _EditorImageState extends State<EditorImage> {
 
   static double _getActionScrimOpacity(EditorAction? action, TransformActivity activity) {
     switch (action) {
-      case EditorAction.transform:
+      case .transform:
         switch (activity) {
-          case TransformActivity.none:
+          case .none:
             return .9;
-          case TransformActivity.pan:
-          case TransformActivity.resize:
-          case TransformActivity.straighten:
+          case .pan:
+          case .resize:
+          case .straighten:
             return .6;
         }
       case null:

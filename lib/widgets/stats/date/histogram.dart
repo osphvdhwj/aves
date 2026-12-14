@@ -1,37 +1,32 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:aves/locale/aves_locale.dart';
+import 'package:aves/locale/calendar/calendar_utils.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/sort.dart';
 import 'package:aves/model/filters/date.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/themes.dart';
 import 'package:aves/utils/time_utils.dart';
-import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/fx/transitions.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves/widgets/stats/date/axis.dart';
-import 'package:charts_flutter/flutter.dart' as charts;
 import 'package:collection/collection.dart';
+import 'package:community_charts_flutter/community_charts_flutter.dart' as charts;
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class Histogram extends StatefulWidget {
-  final Set<AvesEntry> entries;
-  final Duration animationDuration;
-  final AFilterCallback onFilterSelection;
-
-  const Histogram({
-    super.key,
-    required this.entries,
-    required this.animationDuration,
-    required this.onFilterSelection,
-  });
-
+class const Histogram({
+  super.key,
+  required final Set<AvesEntry> entries,
+  required final Duration animationDuration,
+  required final AFilterCallback onFilterSelection,
+}) extends StatefulWidget {
   @override
   State<Histogram> createState() => _HistogramState();
 }
@@ -60,20 +55,23 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
     if (lastDate != null && firstDate != null) {
       final rangeDays = lastDate.difference(firstDate).inHumanDays;
       if (rangeDays > 1) {
-        if (rangeDays <= 31) {
+        final calendar = settings.calendar;
+        final calOps = calendar.ops;
+
+        if (rangeDays <= calendar.maxDaysInMonth) {
           _level = DateLevel.ymd;
-        } else if (rangeDays <= 365) {
+        } else if (rangeDays <= calendar.maxDaysInYear) {
           _level = DateLevel.ym;
         }
 
         late DateTime Function(DateTime) normalizeDate;
         switch (_level) {
-          case DateLevel.ymd:
-            normalizeDate = (v) => DateTime(v.year, v.month, v.day);
-          case DateLevel.ym:
-            normalizeDate = (v) => DateTime(v.year, v.month);
+          case .ymd:
+            normalizeDate = calOps.dateOnly;
+          case .ym:
+            normalizeDate = calOps.monthDateOnly;
           default:
-            normalizeDate = (v) => DateTime(v.year);
+            normalizeDate = calOps.yearDateOnly;
         }
         _firstDate = normalizeDate(firstDate);
         _lastDate = normalizeDate(lastDate);
@@ -88,41 +86,51 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
 
           // smooth curve
           _interpolatedDataLoader = compute<_DataInterpolationArg, List<_EntryByDate>?>(
-              _computeInterpolatedData,
-              _DataInterpolationArg(
-                firstDate: _firstDate,
-                lastDate: _lastDate,
-                level: _level,
-                entryCountPerDate: _entryCountPerDate,
-              ));
-          _areaChartLoader = _interpolatedDataLoader.then((_) => Future.delayed(animationDuration * timeDilation));
+            _computeInterpolatedData,
+            _DataInterpolationArg(
+              calendar: calendar,
+              firstDate: _firstDate,
+              lastDate: _lastDate,
+              level: _level,
+              entryCountPerDate: _entryCountPerDate,
+            ),
+          );
+          _areaChartLoader = _interpolatedDataLoader.then((_) => Future.pause(animationDuration * timeDilation));
         }
       }
     }
   }
 
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
+
   static List<_EntryByDate>? _computeInterpolatedData(_DataInterpolationArg arg) {
+    final calendar = arg.calendar;
+    final level = arg.level;
     final firstDate = arg.firstDate;
     final lastDate = arg.lastDate;
-    final level = arg.level;
     final entryCountPerDate = arg.entryCountPerDate;
 
     if (firstDate == null || lastDate == null) return null;
 
+    final calOps = calendar.ops;
     final xRange = lastDate.difference(firstDate);
     final xRangeInMillis = xRange.inMilliseconds;
     late int xCount;
     late DateTime Function(DateTime date) incrementDate;
     switch (level) {
-      case DateLevel.ymd:
+      case .ymd:
         xCount = xRange.inHumanDays;
-        incrementDate = (date) => DateTime(date.year, date.month, date.day + 1);
-      case DateLevel.ym:
-        xCount = (xRange.inHumanDays / 30.5).round();
-        incrementDate = (date) => DateTime(date.year, date.month + 1);
+        incrementDate = (date) => calOps.addDaysToDate(date, 1);
+      case .ym:
+        xCount = calOps.monthDelta(firstDate, lastDate);
+        incrementDate = (date) => calOps.addMonthsToMonthDate(date, 1);
       default:
-        xCount = lastDate.year - firstDate.year;
-        incrementDate = (date) => DateTime(date.year + 1);
+        xCount = calOps.yearDelta(firstDate, lastDate);
+        incrementDate = (date) => calOps.addYearsToYearDate(date, 1);
     }
     final yMax = entryCountPerDate.values.reduce(max).toDouble();
     final xInterval = yMax / xCount;
@@ -153,7 +161,7 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
       builder: (context, snapshot) {
         final interpolatedData = snapshot.data;
         return Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: .min,
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -223,7 +231,7 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
         )..setAttribute(charts.rendererIdKey, 'customPoint'),
     ];
 
-    final locale = context.locale;
+    final locale = settings.avesLocale;
     final timeAxisSpec = _firstDate != null && _lastDate != null
         ? TimeAxisSpec.forLevel(
             locale: locale,
@@ -232,7 +240,7 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
             last: _lastDate!,
           )
         : null;
-    final tickFormatter = NumberFormat.decimalPattern(locale);
+    final tickFormatter = locale.decimalNumberFormat();
 
     final domainAxis = charts.DateTimeAxisSpec(
       renderSpec: charts.SmallTickRendererSpec(
@@ -283,16 +291,16 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
       selectionModels: [
         charts.SelectionModelConfig(
           changedListener: (model) => _selection.value = model.selectedDatum.firstOrNull?.datum as _EntryByDate?,
-        )
+        ),
       ],
     );
     if (drawArea) {
       chart = ShaderMask(
         shaderCallback: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          begin: .topCenter,
+          end: .bottomCenter,
           colors: [
-            accentColor,
+            accentColor.withAlpha(180),
             accentColor.withAlpha(0),
           ],
         ).createShader,
@@ -304,7 +312,7 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
   }
 
   Widget _buildSelectionRow() {
-    final countFormatter = NumberFormat.decimalPattern(context.locale);
+    final itemCountFormatter = settings.avesLocale.decimalNumberFormat();
 
     return ValueListenableBuilder<_EntryByDate?>(
       valueListenable: _selection,
@@ -313,7 +321,8 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
         if (selection == null) {
           child = const SizedBox();
         } else {
-          final filter = DateFilter(_level, selection.date);
+          final calendar = settings.calendar;
+          final filter = DateFilter(calendar, _level, selection.date);
           final count = selection.entryCount;
           child = Padding(
             padding: const EdgeInsets.all(8),
@@ -325,11 +334,11 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
                 ),
                 const Spacer(),
                 Text(
-                  countFormatter.format(count),
+                  itemCountFormatter.format(count),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                  textAlign: TextAlign.end,
+                  textAlign: .end,
                 ),
               ],
             ),
@@ -352,35 +361,23 @@ class _HistogramState extends State<Histogram> with AutomaticKeepAliveClientMixi
 }
 
 @immutable
-class _EntryByDate extends Equatable {
-  final DateTime date;
-  final num entryCount;
-
+class const _EntryByDate({
+  required final DateTime date,
+  required final num entryCount,
+}) extends Equatable {
   @override
   List<Object?> get props => [date, entryCount];
-
-  const _EntryByDate({
-    required this.date,
-    required this.entryCount,
-  });
 }
 
-class _CircleSymbolRenderer extends charts.CircleSymbolRenderer {
-  _CircleSymbolRenderer({super.isSolid = true});
-
+class _CircleSymbolRenderer({super.isSolid = true}) extends charts.CircleSymbolRenderer {
   @override
   charts.Color? getSolidFillColor(charts.Color? fillColor) => fillColor;
 }
 
-class _DataInterpolationArg {
-  final DateLevel level;
-  final DateTime? firstDate, lastDate;
-  final Map<DateTime, int> entryCountPerDate;
-
-  const _DataInterpolationArg({
-    required this.level,
-    required this.firstDate,
-    required this.lastDate,
-    required this.entryCountPerDate,
-  });
-}
+class const _DataInterpolationArg({
+  required final ACalendar calendar,
+  required final DateLevel level,
+  required final DateTime? firstDate,
+  required final DateTime? lastDate,
+  required final Map<DateTime, int> entryCountPerDate,
+});

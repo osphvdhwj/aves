@@ -17,20 +17,20 @@ class FakeMediaStoreService extends Fake implements MediaStoreService {
 
   @override
   Future<List<int>> checkObsoleteContentIds(List<int?> knownContentIds) async {
-    if (latency != null) await Future.delayed(latency!);
+    if (latency != null) await Future.pause(latency!);
     return [];
   }
 
   @override
   Future<List<int>> checkObsoletePaths(Map<int?, String?> knownPathById) async {
-    if (latency != null) await Future.delayed(latency!);
+    if (latency != null) await Future.pause(latency!);
     return [];
   }
 
   @override
-  Future<int?> getGeneration() async {
-    if (latency != null) await Future.delayed(latency!);
-    return 0;
+  Future<Map<String, int>?> getGenerationByVolume() async {
+    if (latency != null) await Future.pause(latency!);
+    return null;
   }
 
   @override
@@ -42,7 +42,7 @@ class FakeMediaStoreService extends Fake implements MediaStoreService {
 
   static int get dateMillis => DateTime.now().millisecondsSinceEpoch;
 
-  static AvesEntry newImage(String album, String filenameWithoutExtension, {int? id, int? contentId}) {
+  static AvesEntry newImage(String album, String fileNameWithoutExtension, {int? id, int? contentId}) {
     id ??= nextId;
     contentId ??= id;
     final _dateMillis = dateMillis;
@@ -51,15 +51,15 @@ class FakeMediaStoreService extends Fake implements MediaStoreService {
       origin: EntryOrigins.mediaStoreContent,
       id: id,
       uri: 'content://media/external/images/media/$contentId',
-      path: '$album/$filenameWithoutExtension.jpg',
+      path: '$album/$fileNameWithoutExtension.jpg',
       contentId: contentId,
       pageId: null,
-      sourceMimeType: MimeTypes.jpeg,
+      mimeType: MimeTypes.jpeg,
       width: 360,
       height: 720,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: 42,
-      sourceTitle: filenameWithoutExtension,
+      sourceTitle: fileNameWithoutExtension,
       dateAddedSecs: _dateSecs,
       dateModifiedMillis: _dateMillis,
       sourceDateTakenMillis: _dateMillis,
@@ -86,7 +86,7 @@ class FakeMediaStoreService extends Fake implements MediaStoreService {
 
   static MoveOpEvent moveOpEventForRename(AvesEntry entry, String newName) {
     final newContentId = nextId;
-    final oldName = entry.filenameWithoutExtension!;
+    final oldName = entry.fileNameWithoutExtension!;
     return MoveOpEvent(
       success: true,
       skipped: false,

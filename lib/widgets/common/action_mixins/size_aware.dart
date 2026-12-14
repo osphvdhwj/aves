@@ -2,16 +2,17 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:aves/model/entry/entry.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/utils/android_file_utils.dart';
-import 'package:aves/utils/collection_utils.dart';
 import 'package:aves/utils/file_utils.dart';
 import 'package:aves/view/view.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves_model/aves_model.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 mixin SizeAwareMixin {
   Future<bool> checkFreeSpaceForMove(
@@ -30,18 +31,17 @@ mixin SizeAwareMixin {
     if (free == null) return true;
 
     late int needed;
-    int sumSize(int sum, AvesEntry entry) => sum + (entry.sizeBytes ?? 0);
     switch (moveType) {
-      case MoveType.copy:
-      case MoveType.export:
-        needed = selection.fold(0, sumSize);
-      case MoveType.move:
-      case MoveType.toBin:
-      case MoveType.fromBin:
+      case .copy:
+      case .export:
+        needed = selection.map((entry) => entry.sizeBytes).sum;
+      case .move:
+      case .toBin:
+      case .fromBin:
         // when moving, we only need space for the entries that are not already on the destination volume
         final byVolume = groupBy<AvesEntry, StorageVolume?>(selection, (entry) => androidFileUtils.getStorageVolume(entry.path)).whereNotNullKey();
         final otherVolumes = byVolume.keys.where((volume) => volume != destinationVolume);
-        final fromOtherVolumes = otherVolumes.fold<int>(0, (sum, volume) => sum + byVolume[volume]!.fold(0, sumSize));
+        final fromOtherVolumes = otherVolumes.map((volume) => byVolume[volume]!.map((entry) => entry.sizeBytes).sum).sum;
         // and we need at least as much space as the largest entry because individual entries are copied then deleted
         final largestSingle = selection.fold<int>(0, (largest, entry) => max(largest, entry.sizeBytes ?? 0));
         needed = max(fromOtherVolumes, largestSingle);
@@ -74,19 +74,13 @@ mixin SizeAwareMixin {
   }
 
   Future<void> _showNotEnoughSpaceDialog(BuildContext context, int needed, int free, StorageVolume destinationVolume) async {
-    await showDialog(
+    final locale = settings.avesLocale;
+    final neededSize = formatFileSize(locale, needed);
+    final freeSize = formatFileSize(locale, free);
+    final volume = destinationVolume.getDescription(context);
+    await showWarningDialog(
       context: context,
-      builder: (context) {
-        final locale = context.locale;
-        final neededSize = formatFileSize(locale, needed);
-        final freeSize = formatFileSize(locale, free);
-        final volume = destinationVolume.getDescription(context);
-        return AvesDialog(
-          content: Text(context.l10n.notEnoughSpaceDialogMessage(neededSize, freeSize, volume)),
-          actions: const [OkButton()],
-        );
-      },
-      routeSettings: const RouteSettings(name: AvesDialog.warningRouteName),
+      message: context.l10n.notEnoughSpaceDialogMessage(neededSize, freeSize, volume),
     );
   }
 }

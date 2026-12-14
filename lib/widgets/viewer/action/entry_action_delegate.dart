@@ -18,6 +18,7 @@ import 'package:aves/services/common/services.dart';
 import 'package:aves/services/media/media_edit_service.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
+import 'package:aves/widgets/common/action_mixins/entry_editor.dart';
 import 'package:aves/widgets/common/action_mixins/entry_storage.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/action_mixins/permission_aware.dart';
@@ -29,6 +30,7 @@ import 'package:aves/widgets/dialogs/aves_confirmation_dialog.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/dialogs/convert_entry_dialog.dart';
 import 'package:aves/widgets/dialogs/entry_editors/rename_entry_dialog.dart';
+import 'package:aves/widgets/settings/settings_page.dart';
 import 'package:aves/widgets/viewer/action/entry_info_action_delegate.dart';
 import 'package:aves/widgets/viewer/action/printer.dart';
 import 'package:aves/widgets/viewer/action/single_entry_editor.dart';
@@ -40,16 +42,16 @@ import 'package:aves/widgets/viewer/source_viewer_page.dart';
 import 'package:aves/widgets/viewer/video/conductor.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, SingleEntryEditorMixin, EntryStorageMixin, VaultAwareMixin {
+class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, EntryEditorMixin, EntryStorageMixin, SingleEntryEditorMixin, VaultAwareMixin {
   final AvesEntry mainEntry, pageEntry;
   final CollectionLens? collection;
   final EntryInfoActionDelegate _metadataActionDelegate = EntryInfoActionDelegate();
 
-  EntryActionDelegate(this.mainEntry, this.pageEntry, this.collection);
+  new(this.mainEntry, this.pageEntry, this.collection);
 
   bool isVisible({
     required AppMode appMode,
@@ -57,10 +59,10 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
   }) {
     if (mainEntry.trashed) {
       switch (action) {
-        case EntryAction.delete:
-        case EntryAction.restore:
+        case .delete:
+        case .restore:
           return true;
-        case EntryAction.debug:
+        case .debug:
           return !kReleaseMode;
         default:
           return false;
@@ -69,75 +71,77 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
       final targetEntry = EntryActions.pageActions.contains(action) ? pageEntry : mainEntry;
       final canWrite = appMode.canEditEntry && !settings.isReadOnly;
       switch (action) {
-        case EntryAction.toggleFavourite:
+        case .toggleFavourite:
           return collection != null;
-        case EntryAction.delete:
-        case EntryAction.rename:
-        case EntryAction.move:
+        case .delete:
+        case .rename:
+        case .move:
           return canWrite && targetEntry.canEdit;
-        case EntryAction.copy:
+        case .copy:
           return canWrite;
-        case EntryAction.rotateCCW:
-        case EntryAction.rotateCW:
+        case .rotateCCW:
+        case .rotateCW:
           return canWrite && targetEntry.canRotate;
-        case EntryAction.flip:
+        case .flip:
           return canWrite && targetEntry.canFlip;
-        case EntryAction.convert:
+        case .convert:
           return canWrite && !targetEntry.isPureVideo;
-        case EntryAction.print:
+        case .print:
           return !targetEntry.isPureVideo;
-        case EntryAction.openMap:
+        case .openMap:
           return !settings.useTvLayout && targetEntry.hasGps;
-        case EntryAction.viewSource:
+        case .viewSource:
           return targetEntry.isSvg;
-        case EntryAction.videoCaptureFrame:
+        case .videoCaptureFrame:
           return canWrite && targetEntry.isPureVideo;
-        case EntryAction.lockViewer:
-        case EntryAction.videoToggleMute:
+        case .lockViewer:
+        case .videoToggleMute:
           return !settings.useTvLayout && targetEntry.isPureVideo;
-        case EntryAction.videoSelectStreams:
-        case EntryAction.videoSetSpeed:
-        case EntryAction.videoABRepeat:
-        case EntryAction.videoSettings:
-        case EntryAction.videoTogglePlay:
-        case EntryAction.videoReplay10:
-        case EntryAction.videoSkip10:
-        case EntryAction.videoShowPreviousFrame:
-        case EntryAction.videoShowNextFrame:
-        case EntryAction.openVideoPlayer:
+        case .videoSelectTracks:
+        case .videoSetSpeed:
+        case .videoABRepeat:
+        case .videoSettings:
+        case .videoTogglePlay:
+        case .videoReplay10:
+        case .videoSkip10:
+        case .videoShowPreviousFrame:
+        case .videoShowNextFrame:
+        case .openVideoPlayer:
           return targetEntry.isPureVideo;
-        case EntryAction.rotateScreen:
+        case .rotateScreen:
           return !settings.useTvLayout && settings.isRotationLocked;
-        case EntryAction.addShortcut:
+        case .addShortcut:
           return device.canPinShortcut;
-        case EntryAction.edit:
+        case .edit:
           return canWrite;
-        case EntryAction.copyToClipboard:
-        case EntryAction.open:
-        case EntryAction.setAs:
-        case EntryAction.cast:
+        case .copyToClipboard:
+        case .open:
+        case .setAs:
+        case .cast:
           return !settings.useTvLayout;
-        case EntryAction.info:
-        case EntryAction.share:
+        case .info:
+        case .share:
           return true;
-        case EntryAction.restore:
+        case .restore:
           return false;
-        case EntryAction.editDate:
-        case EntryAction.editLocation:
-        case EntryAction.editTitleDescription:
-        case EntryAction.editRating:
-        case EntryAction.editTags:
-        case EntryAction.removeMetadata:
-        case EntryAction.exportMetadata:
-        case EntryAction.showGeoTiffOnMap:
-        case EntryAction.convertMotionPhotoToStillImage:
-        case EntryAction.viewMotionPhotoVideo:
+        case .editDate:
+        case .editLocation:
+        case .editTitleDescription:
+        case .editRating:
+        case .editTags:
+        case .removeMetadata:
+        case .exportMetadata:
+        case .showGeoTiffOnMap:
+        case .convertMotionPhotoToStillImage:
+        case .viewMotionPhotoVideo:
           return _metadataActionDelegate.isVisible(
             appMode: appMode,
             targetEntry: targetEntry,
             action: action,
           );
-        case EntryAction.debug:
+        case .settings:
+          return true;
+        case .debug:
           return !kReleaseMode;
       }
     }
@@ -146,24 +150,24 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
   bool canApply(EntryAction action) {
     final targetEntry = EntryActions.pageActions.contains(action) ? pageEntry : mainEntry;
     switch (action) {
-      case EntryAction.rotateCCW:
-      case EntryAction.rotateCW:
-      case EntryAction.flip:
-      case EntryAction.editDate:
-      case EntryAction.editLocation:
-      case EntryAction.editTitleDescription:
-      case EntryAction.editRating:
-      case EntryAction.editTags:
-      case EntryAction.removeMetadata:
-      case EntryAction.exportMetadata:
-      case EntryAction.showGeoTiffOnMap:
-      case EntryAction.convertMotionPhotoToStillImage:
-      case EntryAction.viewMotionPhotoVideo:
+      case .rotateCCW:
+      case .rotateCW:
+      case .flip:
+      case .editDate:
+      case .editLocation:
+      case .editTitleDescription:
+      case .editRating:
+      case .editTags:
+      case .removeMetadata:
+      case .exportMetadata:
+      case .showGeoTiffOnMap:
+      case .convertMotionPhotoToStillImage:
+      case .viewMotionPhotoVideo:
         return _metadataActionDelegate.canApply(targetEntry, action);
-      case EntryAction.convert:
-      case EntryAction.rename:
-      case EntryAction.copy:
-      case EntryAction.move:
+      case .convert:
+      case .rename:
+      case .copy:
+      case .move:
         return !availability.isLocked;
       default:
         return true;
@@ -189,63 +193,57 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
     final targetEntry = _getTargetEntry(context, action);
 
     switch (action) {
-      case EntryAction.info:
+      case .info:
         ShowInfoPageNotification().dispatch(context);
-      case EntryAction.addShortcut:
+      case .addShortcut:
         _addShortcut(context, targetEntry);
-      case EntryAction.copyToClipboard:
-        appService.copyToClipboard(targetEntry.uri, targetEntry.bestTitle).then((success) {
-          if (success) {
-            showFeedback(context, FeedbackType.info, context.l10n.genericSuccessFeedback);
-          } else {
-            showFeedback(context, FeedbackType.warn, context.l10n.genericFailureFeedback);
-          }
-        });
-      case EntryAction.delete:
+      case .copyToClipboard:
+        _copyToClipboard(context, targetEntry);
+      case .delete:
         _delete(context, targetEntry);
-      case EntryAction.restore:
+      case .restore:
         _move(context, targetEntry, moveType: MoveType.fromBin);
-      case EntryAction.convert:
+      case .convert:
         _convert(context, targetEntry);
-      case EntryAction.print:
+      case .print:
         EntryPrinter(targetEntry).print(context);
-      case EntryAction.rename:
+      case .rename:
         _rename(context, targetEntry);
-      case EntryAction.copy:
+      case .copy:
         _move(context, targetEntry, moveType: MoveType.copy);
-      case EntryAction.move:
+      case .move:
         _move(context, targetEntry, moveType: MoveType.move);
-      case EntryAction.share:
+      case .share:
         appService.shareEntries({targetEntry}).then((success) {
           if (!success) showNoMatchingAppDialog(context);
         });
-      case EntryAction.toggleFavourite:
+      case .toggleFavourite:
         targetEntry.toggleFavourite();
       // raster
-      case EntryAction.rotateCCW:
+      case .rotateCCW:
         _rotate(context, targetEntry, clockwise: false);
-      case EntryAction.rotateCW:
+      case .rotateCW:
         _rotate(context, targetEntry, clockwise: true);
-      case EntryAction.flip:
+      case .flip:
         _flip(context, targetEntry);
       // vector
-      case EntryAction.viewSource:
+      case .viewSource:
         _goToSourceViewer(context, targetEntry);
-      case EntryAction.lockViewer:
+      case .lockViewer:
         const LockViewNotification(locked: true).dispatch(context);
       // video
-      case EntryAction.videoCaptureFrame:
-      case EntryAction.videoToggleMute:
-      case EntryAction.videoSelectStreams:
-      case EntryAction.videoSetSpeed:
-      case EntryAction.videoABRepeat:
-      case EntryAction.videoSettings:
-      case EntryAction.videoTogglePlay:
-      case EntryAction.videoReplay10:
-      case EntryAction.videoSkip10:
-      case EntryAction.videoShowPreviousFrame:
-      case EntryAction.videoShowNextFrame:
-      case EntryAction.openVideoPlayer:
+      case .videoCaptureFrame:
+      case .videoToggleMute:
+      case .videoSelectTracks:
+      case .videoSetSpeed:
+      case .videoABRepeat:
+      case .videoSettings:
+      case .videoTogglePlay:
+      case .videoReplay10:
+      case .videoSkip10:
+      case .videoShowPreviousFrame:
+      case .videoShowNextFrame:
+      case .openVideoPlayer:
         final controller = context.read<VideoConductor>().getController(targetEntry);
         if (controller != null) {
           VideoActionNotification(
@@ -254,7 +252,7 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
             action: action,
           ).dispatch(context);
         }
-      case EntryAction.edit:
+      case .edit:
         appService.edit(targetEntry.uri, targetEntry.mimeType).then((fields) async {
           final error = fields['error'] as String?;
           if (error == null) {
@@ -265,37 +263,39 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
             await showNoMatchingAppDialog(context);
           }
         });
-      case EntryAction.open:
+      case .open:
         appService.open(targetEntry.uri, targetEntry.mimeTypeAnySubtype, forceChooser: true).then((success) {
           if (!success) showNoMatchingAppDialog(context);
         });
-      case EntryAction.openMap:
+      case .openMap:
         appService.openMap(targetEntry.latLng!).then((success) {
           if (!success) showNoMatchingAppDialog(context);
         });
-      case EntryAction.setAs:
+      case .setAs:
         appService.setAs(targetEntry.uri, targetEntry.mimeType).then((success) {
           if (!success) showNoMatchingAppDialog(context);
         });
-      case EntryAction.cast:
+      case .cast:
         const CastNotification(true).dispatch(context);
       // platform
-      case EntryAction.rotateScreen:
+      case .rotateScreen:
         _rotateScreen(context);
       // metadata
-      case EntryAction.editDate:
-      case EntryAction.editLocation:
-      case EntryAction.editTitleDescription:
-      case EntryAction.editRating:
-      case EntryAction.editTags:
-      case EntryAction.removeMetadata:
-      case EntryAction.exportMetadata:
-      case EntryAction.showGeoTiffOnMap:
-      case EntryAction.convertMotionPhotoToStillImage:
-      case EntryAction.viewMotionPhotoVideo:
+      case .editDate:
+      case .editLocation:
+      case .editTitleDescription:
+      case .editRating:
+      case .editTags:
+      case .removeMetadata:
+      case .exportMetadata:
+      case .showGeoTiffOnMap:
+      case .convertMotionPhotoToStillImage:
+      case .viewMotionPhotoVideo:
         _metadataActionDelegate.onActionSelected(context, targetEntry, collection, action);
-      // debug
-      case EntryAction.debug:
+      // generic
+      case .settings:
+        _goToSettings(context);
+      case .debug:
         _goToDebug(context, targetEntry);
     }
   }
@@ -323,13 +323,10 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
         if (navigator != null) {
           final source = _collection.source;
           navigator.pushAndRemoveUntil(
-            MaterialPageRoute(
-              settings: const RouteSettings(name: CollectionPage.routeName),
-              builder: (context) => CollectionPage(
-                source: source,
-                filters: matchCurrentFilters ? _collection.filters : {},
-                highlightTest: (entry) => entry.uri == editedUri,
-              ),
+            CollectionPage.buildMaterialPageRoute(
+              source: source,
+              filters: matchCurrentFilters ? _collection.filters : {},
+              highlightTest: (entry) => entry.uri == editedUri,
             ),
             (route) => false,
           );
@@ -356,12 +353,12 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
 
   Future<void> quickShare(BuildContext context, ShareAction action) async {
     switch (action) {
-      case ShareAction.imageOnly:
+      case .imageOnly:
         if (mainEntry.isMotionPhoto) {
           final fields = await embeddedDataService.extractMotionPhotoImage(mainEntry);
           await _shareMotionPhotoPart(context, fields);
         }
-      case ShareAction.videoOnly:
+      case .videoOnly:
         if (mainEntry.isMotionPhoto) {
           final fields = await embeddedDataService.extractMotionPhotoVideo(mainEntry);
           await _shareMotionPhotoPart(context, fields);
@@ -384,13 +381,13 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
     _metadataActionDelegate.quickRate(context, targetEntry, rating);
   }
 
-  void quickTag(BuildContext context, CollectionFilter filter) {
+  void quickTag(BuildContext context, Set<CollectionFilter> filters) {
     final targetEntry = _getTargetEntry(context, EntryAction.editTags);
-    _metadataActionDelegate.quickTag(context, targetEntry, filter);
+    _metadataActionDelegate.quickTag(context, targetEntry, filters);
   }
 
   Future<void> _addShortcut(BuildContext context, AvesEntry targetEntry) async {
-    final result = await showDialog<(AvesEntry?, String)>(
+    final result = await showAvesDialog<(AvesEntry?, String)>(
       context: context,
       builder: (context) => AddShortcutDialog(
         defaultName: targetEntry.bestTitle ?? '',
@@ -417,8 +414,7 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
   }
 
   Future<void> _rotateScreen(BuildContext context) async {
-    final isPortrait = MediaQuery.orientationOf(context) == Orientation.portrait;
-    await windowService.requestOrientation(isPortrait ? Orientation.landscape : Orientation.portrait);
+    await windowService.requestOrientation(context.isPortrait ? .landscape : .portrait);
   }
 
   Future<void> _delete(BuildContext context, AvesEntry targetEntry) async {
@@ -452,13 +448,13 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
   }
 
   Future<void> _move(BuildContext context, AvesEntry targetEntry, {required MoveType moveType}) => doMove(
-        context,
-        moveType: moveType,
-        entries: {targetEntry},
-      );
+    context,
+    moveType: moveType,
+    entries: {targetEntry},
+  );
 
   Future<void> _convert(BuildContext context, AvesEntry targetEntry) async {
-    final options = await showDialog<EntryConvertOptions>(
+    final options = await showAvesDialog<EntryConvertOptions>(
       context: context,
       builder: (context) => ConvertEntryDialog(entries: {targetEntry}),
       routeSettings: const RouteSettings(name: ConvertEntryDialog.routeName),
@@ -466,23 +462,32 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
     if (options == null) return;
 
     switch (options.action) {
-      case EntryConvertAction.convert:
+      case .convert:
         await doExport(context, {targetEntry}, options);
-      case EntryConvertAction.convertMotionPhotoToStillImage:
+      case .convertMotionPhotoToStillImage:
         await _metadataActionDelegate.onActionSelected(context, targetEntry, collection, EntryAction.convertMotionPhotoToStillImage);
     }
   }
 
+  Future<void> _copyToClipboard(BuildContext context, AvesEntry targetEntry) async {
+    final success = await appService.copyToClipboard(label: targetEntry.bestTitle, uris: [targetEntry.uri]);
+    if (success) {
+      showFeedback(context, FeedbackType.info, context.l10n.genericSuccessFeedback);
+    } else {
+      showFeedback(context, FeedbackType.warn, context.l10n.genericFailureFeedback);
+    }
+  }
+
   Future<void> _rename(BuildContext context, AvesEntry targetEntry) async {
-    final newName = await showDialog<String>(
+    final newName = await showAvesDialog<String>(
       context: context,
       builder: (context) => RenameEntryDialog(entry: targetEntry),
       routeSettings: const RouteSettings(name: RenameEntryDialog.routeName),
     );
-    if (newName == null || newName.isEmpty || newName == targetEntry.filenameWithoutExtension) return;
+    if (newName == null || newName.isEmpty || newName == targetEntry.fileNameWithoutExtension) return;
 
     // wait for the dialog to hide
-    await Future.delayed(ADurations.dialogTransitionLoose * timeDilation);
+    await Future.pause(ADurations.dialogTransitionLoose * timeDilation);
     await rename(
       context,
       entriesToNewName: {targetEntry: '$newName${targetEntry.extension}'},
@@ -491,7 +496,7 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
     );
   }
 
-  bool _isMainMode(BuildContext context) => context.read<ValueNotifier<AppMode>>().value == AppMode.main;
+  bool _isMainMode(BuildContext context) => context.read<ValueNotifier<AppMode>>().value == .main;
 
   void _goToSourceViewer(BuildContext context, AvesEntry targetEntry) {
     Navigator.maybeOf(context)?.push(
@@ -512,6 +517,15 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
       MaterialPageRoute(
         settings: const RouteSettings(name: ViewerDebugPage.routeName),
         builder: (context) => ViewerDebugPage(entry: targetEntry),
+      ),
+    );
+  }
+
+  void _goToSettings(BuildContext context) {
+    Navigator.maybeOf(context)?.push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: SettingsPage.routeName),
+        builder: (context) => const SettingsPage(),
       ),
     );
   }

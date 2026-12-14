@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:aves/app_flavor.dart';
-import 'package:aves/model/device.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/vaults/vaults.dart';
@@ -9,15 +7,19 @@ import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/colors.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/collection/entry_set_action_delegate.dart';
+import 'package:aves/widgets/common/action_mixins/permission_aware.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_confirmation_dialog.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/settings/common/tile_leading.dart';
-import 'package:aves/widgets/settings/common/tiles.dart';
+import 'package:aves/widgets/settings/common/tiles/sub_page.dart';
+import 'package:aves/widgets/settings/common/tiles/switch_list.dart';
 import 'package:aves/widgets/settings/privacy/access_grants_page.dart';
 import 'package:aves/widgets/settings/privacy/hidden_items_page.dart';
+import 'package:aves/widgets/settings/privacy/permissions/permissions_tile.dart';
 import 'package:aves/widgets/settings/settings_definition.dart';
-import 'package:flutter/material.dart';
+import 'package:aves_model/aves_model.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class PrivacySection extends SettingsSection {
@@ -26,92 +28,95 @@ class PrivacySection extends SettingsSection {
 
   @override
   Widget icon(BuildContext context) => SettingsTileLeading(
-        icon: AIcons.privacy,
-        color: context.select<AvesColorsData, Color>((v) => v.privacy),
-      );
+    icon: AIcons.privacy,
+    color: context.select<AvesColorsData, Color>((v) => v.privacy),
+  );
 
   @override
   String title(BuildContext context) => context.l10n.settingsPrivacySectionTitle;
 
   @override
-  FutureOr<List<SettingsTile>> tiles(BuildContext context) async {
-    final canEnableErrorReporting = context.select<AppFlavor, bool>((v) => v.canEnableErrorReporting);
+  Future<List<SettingsTile>> tiles(BuildContext context) async {
     return [
-      SettingsTilePrivacyAllowInstalledAppAccess(),
-      if (canEnableErrorReporting) SettingsTilePrivacyAllowErrorReporting(),
-      if (!settings.useTvLayout && device.canRequestManageMedia) SettingsTilePrivacyManageMedia(),
-      SettingsTilePrivacySaveSearchHistory(),
-      if (!settings.useTvLayout) SettingsTilePrivacyEnableBin(),
+      SettingsTilePermissions(),
       SettingsTilePrivacyHiddenItems(),
       if (!settings.useTvLayout) SettingsTilePrivacyStorageAccess(),
+      if (!settings.useTvLayout) SettingsTilePrivacyEnableBin(),
+      SettingsTilePrivacySaveSearchHistory(),
+      if (!settings.useTvLayout) SettingsTilePrivacyAutoExportSettings(),
     ];
   }
 }
 
-class SettingsTilePrivacyAllowInstalledAppAccess extends SettingsTile {
+class SettingsTilePrivacyAutoExportSettings extends SettingsTile with PermissionAwareMixin {
   @override
-  String title(BuildContext context) => context.l10n.settingsAllowInstalledAppAccess;
+  List<String> get settingKeys => [SettingKeys.autoExportPathKey];
+
+  @override
+  String title(BuildContext context) => context.l10n.settingsAutoExportSettings;
 
   @override
   Widget build(BuildContext context) => SettingsSwitchListTile(
-        selector: (context, s) => s.isInstalledAppAccessAllowed,
-        onChanged: (v) => settings.isInstalledAppAccessAllowed = v,
-        title: title(context),
-        subtitle: context.l10n.settingsAllowInstalledAppAccessSubtitle,
-      );
-}
+    selector: (context, s) => s.autoExportPath != null,
+    onChanged: (v) async {
+      if (v) {
+        if (!await checkSystemFilePickerEnabled(context)) return;
 
-class SettingsTilePrivacyAllowErrorReporting extends SettingsTile {
-  @override
-  String title(BuildContext context) => context.l10n.settingsAllowErrorReporting;
+        final dirPath = await storagePermissionService.requestSafAnyDirectoryAccess();
+        if (dirPath == null) return;
 
-  @override
-  Widget build(BuildContext context) => SettingsSwitchListTile(
-        selector: (context, s) => s.isErrorReportingAllowed,
-        onChanged: (v) => settings.isErrorReportingAllowed = v,
-        title: title(context),
-      );
+        settings.autoExportPath = dirPath;
+      } else {
+        settings.autoExportPath = null;
+      }
+    },
+    title: title,
+    subtitle: (_) => settings.autoExportPath,
+  );
 }
 
 class SettingsTilePrivacySaveSearchHistory extends SettingsTile {
+  @override
+  List<String> get settingKeys => [SettingKeys.saveSearchHistoryKey];
+
   @override
   String title(BuildContext context) => context.l10n.settingsSaveSearchHistory;
 
   @override
   Widget build(BuildContext context) => SettingsSwitchListTile(
-        selector: (context, s) => s.saveSearchHistory,
-        onChanged: (v) {
-          settings.saveSearchHistory = v;
-          if (!v) {
-            settings.searchHistory = [];
-          }
-        },
-        title: title(context),
-      );
+    selector: (context, s) => s.saveSearchHistory,
+    onChanged: (v) {
+      settings.saveSearchHistory = v;
+      if (!v) {
+        settings.searchHistory = [];
+      }
+    },
+    title: title,
+  );
 }
 
 class SettingsTilePrivacyEnableBin extends SettingsTile {
+  @override
+  List<String> get settingKeys => [SettingKeys.enableBinKey];
+
   @override
   String title(BuildContext context) => context.l10n.settingsEnableBin;
 
   @override
   Widget build(BuildContext context) => SettingsSwitchListTile(
-        selector: (context, s) => s.enableBin,
-        onChanged: (v) => setBinUsage(context, v),
-        title: title(context),
-        subtitle: context.l10n.settingsEnableBinSubtitle,
-      );
+    selector: (context, s) => s.enableBin,
+    onChanged: (v) => setBinUsage(context, v),
+    title: title,
+    subtitle: (context) => context.l10n.settingsEnableBinSubtitle,
+  );
 
   static Future<bool> setBinUsage(BuildContext context, bool enabled) async {
     final l10n = context.l10n;
     if (!enabled) {
       if (vaults.all.any((v) => v.useBin)) {
-        await showDialog<bool>(
+        await showWarningDialog(
           context: context,
-          builder: (context) => AvesDialog(
-            content: Text(l10n.vaultBinUsageDialogMessage),
-            actions: const [OkButton()],
-          ),
+          message: l10n.vaultBinUsageDialogMessage,
         );
         return false;
       }
@@ -122,7 +127,7 @@ class SettingsTilePrivacyEnableBin extends SettingsTile {
         if (!await showConfirmationDialog(
           context: context,
           message: l10n.settingsDisablingBinWarningDialogMessage,
-          confirmationButtonLabel: l10n.applyButtonLabel,
+          ok: l10n.applyButtonLabel,
         )) {
           return false;
         }
@@ -148,86 +153,30 @@ class SettingsTilePrivacyEnableBin extends SettingsTile {
 
 class SettingsTilePrivacyHiddenItems extends SettingsTile {
   @override
+  List<String> get settingKeys => HiddenItemsPage.settingKeys;
+
+  @override
   String title(BuildContext context) => context.l10n.settingsHiddenItemsTile;
 
   @override
   Widget build(BuildContext context) => SettingsSubPageTile(
-        title: title(context),
-        routeName: HiddenItemsPage.routeName,
-        builder: (context) => const HiddenItemsPage(),
-      );
+    title: title,
+    routeName: HiddenItemsPage.routeName,
+    builder: (context) => const HiddenItemsPage(),
+  );
 }
 
 class SettingsTilePrivacyStorageAccess extends SettingsTile {
+  @override
+  List<String> get settingKeys => []; // no editable settings
+
   @override
   String title(BuildContext context) => context.l10n.settingsStorageAccessTile;
 
   @override
   Widget build(BuildContext context) => SettingsSubPageTile(
-        title: title(context),
-        routeName: StorageAccessPage.routeName,
-        builder: (context) => const StorageAccessPage(),
-      );
-}
-
-class SettingsTilePrivacyManageMedia extends SettingsTile {
-  @override
-  String title(BuildContext context) => context.l10n.settingsAllowMediaManagement;
-
-  @override
-  Widget build(BuildContext context) => _ManageMediaTile(title: title(context));
-}
-
-class _ManageMediaTile extends StatefulWidget {
-  final String title;
-
-  const _ManageMediaTile({
-    required this.title,
-  });
-
-  @override
-  State<_ManageMediaTile> createState() => _ManageMediaTileState();
-}
-
-class _ManageMediaTileState extends State<_ManageMediaTile> with WidgetsBindingObserver {
-  late Future<bool> _loader;
-
-  @override
-  void initState() {
-    super.initState();
-    _initLoader();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  void _initLoader() => _loader = deviceService.canManageMedia();
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _initLoader();
-      setState(() {});
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<bool>(
-      future: _loader,
-      builder: (context, snapshot) {
-        final loading = snapshot.connectionState != ConnectionState.done;
-        final current = snapshot.data ?? false;
-        return SwitchListTile(
-          value: current,
-          onChanged: loading ? null : (v) => deviceService.requestMediaManagePermission(),
-          title: Text(widget.title),
-        );
-      },
-    );
-  }
+    title: title,
+    routeName: StorageAccessPage.routeName,
+    builder: (context) => const StorageAccessPage(),
+  );
 }

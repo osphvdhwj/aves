@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:aves/model/entry/entry.dart';
+import 'package:aves/services/common/channel.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves_utils/aves_utils.dart';
 import 'package:aves_video/aves_video.dart';
@@ -23,18 +24,18 @@ abstract class MediaSessionService {
 }
 
 class PlatformMediaSessionService implements MediaSessionService, Disposable {
-  static const _platformObject = MethodChannel('deckers.thibault/aves/media_session');
+  static const _sessionChannel = AvesMethodChannel(AvesChannels.mediaSession);
 
   final Set<StreamSubscription> _subscriptions = {};
-  final EventChannel _mediaCommandChannel = const OptionalEventChannel('deckers.thibault/aves/media_command');
+  final EventChannel _commandChannel = const OptionalEventChannel('deckers.thibault/aves/media_command');
   final StreamController _streamController = StreamController.broadcast();
 
-  PlatformMediaSessionService() {
-    _subscriptions.add(_mediaCommandChannel.receiveBroadcastStream().listen((event) => _onMediaCommand(event as Map?)));
+  new() {
+    _subscriptions.add(_commandChannel.receiveBroadcastStream().listen((event) => _onMediaCommand(event as Map?)));
   }
 
   @override
-  FutureOr onDispose() {
+  void onDispose() {
     _subscriptions
       ..forEach((sub) => sub.cancel())
       ..clear();
@@ -51,7 +52,7 @@ class PlatformMediaSessionService implements MediaSessionService, Disposable {
     required bool canSkipToPrevious,
   }) async {
     try {
-      await _platformObject.invokeMethod('update', <String, dynamic>{
+      await _sessionChannel.invokeMethod('update', <String, Object?>{
         'uri': entry.uri,
         'title': entry.bestTitle,
         'durationMillis': controller.duration,
@@ -69,22 +70,22 @@ class PlatformMediaSessionService implements MediaSessionService, Disposable {
   @override
   Future<void> release() async {
     try {
-      await _platformObject.invokeMethod('release');
+      await _sessionChannel.invokeMethod('release');
     } on PlatformException catch (e, stack) {
       await reportService.recordError(e, stack);
     }
   }
 
-  String _toPlatformState(VideoStatus status) {
+  String _toPlatformState(PlaybackStatus status) {
     switch (status) {
-      case VideoStatus.paused:
+      case .paused:
         return 'paused';
-      case VideoStatus.playing:
+      case .playing:
         return 'playing';
-      case VideoStatus.idle:
-      case VideoStatus.initialized:
-      case VideoStatus.completed:
-      case VideoStatus.error:
+      case .idle:
+      case .initialized:
+      case .completed:
+      case .error:
         return 'stopped';
     }
   }
@@ -125,7 +126,7 @@ class MediaCommandEvent extends Equatable {
   @override
   List<Object?> get props => [command];
 
-  const MediaCommandEvent(this.command);
+  const new(this.command);
 }
 
 @immutable
@@ -135,5 +136,5 @@ class MediaSeekCommandEvent extends MediaCommandEvent {
   @override
   List<Object?> get props => [...super.props, position];
 
-  const MediaSeekCommandEvent(super.command, {required this.position});
+  const new(super.command, {required this.position});
 }

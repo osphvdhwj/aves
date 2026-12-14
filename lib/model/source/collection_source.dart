@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:aves/model/covers.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/catalog.dart';
 import 'package:aves/model/entry/extensions/keys.dart';
 import 'package:aves/model/entry/extensions/location.dart';
+import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/model/entry/sort.dart';
 import 'package:aves/model/favourites.dart';
 import 'package:aves/model/filters/container/album_group.dart';
@@ -16,11 +16,13 @@ import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/trash.dart';
 import 'package:aves/model/grouping/common.dart';
 import 'package:aves/model/grouping/convert.dart';
+import 'package:aves/model/metadata/catalog.dart';
 import 'package:aves/model/metadata/trash.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/album.dart';
 import 'package:aves/model/source/analysis_controller.dart';
 import 'package:aves/model/source/events.dart';
+import 'package:aves/model/source/filter_summary.dart';
 import 'package:aves/model/source/location/country.dart';
 import 'package:aves/model/source/location/location.dart';
 import 'package:aves/model/source/location/place.dart';
@@ -33,6 +35,7 @@ import 'package:aves/services/common/image_op_events.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/aves_app.dart';
 import 'package:aves_model/aves_model.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:event_bus/event_bus.dart';
 import 'package:flutter/foundation.dart';
@@ -43,7 +46,7 @@ typedef SourceScope = Set<CollectionFilter>?;
 mixin SourceBase {
   EventBus get eventBus;
 
-  Map<int, AvesEntry> get entryById;
+  AvesEntry? getEntryById(int id);
 
   Set<AvesEntry> get allEntries;
 
@@ -66,12 +69,14 @@ mixin SourceBase {
   void setProgress({required int done, required int total}) => progressNotifier.value = ProgressEvent(done: done, total: total);
 
   void invalidateEntries();
+
+  FilterSummary computeFilterSummary(CollectionFilter filter);
 }
 
 abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, PlaceMixin, StateMixin, LocationMixin, TagMixin, TrashMixin {
   static const fullScope = <CollectionFilter>{};
 
-  CollectionSource() {
+  new() {
     if (kFlutterMemoryAllocationsEnabled) {
       LeakTracking.dispatchObjectCreated(
         library: 'aves',
@@ -82,13 +87,13 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
     settings.updateStream.where((event) => event.key == SettingKeys.localeKey).listen((_) => invalidateStoredAlbumDisplayNames());
     settings.updateStream.where((event) => event.key == SettingKeys.hiddenFiltersKey).listen((event) {
       final oldValue = event.oldValue;
-      if (oldValue is List<String>?) {
+      if (oldValue is List?) {
         final oldHiddenFilters = (oldValue ?? []).map(CollectionFilter.fromJson).nonNulls.toSet();
         final newlyVisibleFilters = oldHiddenFilters.whereNot(settings.hiddenFilters.contains).toSet();
         _onFilterVisibilityChanged(newlyVisibleFilters);
       }
     });
-    vaults.addListener(_onVaultsChanged);
+    vaults.lockStateChangeNotifier.addListener(_onVaultsChanged);
   }
 
   @mustCallSuper
@@ -96,8 +101,10 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
     if (kFlutterMemoryAllocationsEnabled) {
       LeakTracking.dispatchObjectDisposed(object: this);
     }
-    vaults.removeListener(_onVaultsChanged);
-    _rawEntries.forEach((v) => v.dispose());
+    stateNotifier.dispose();
+    progressNotifier.dispose();
+    vaults.lockStateChangeNotifier.removeListener(_onVaultsChanged);
+    _disposeAllEntries();
   }
 
   set canAnalyze(bool enabled);
@@ -107,27 +114,25 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
   @override
   EventBus get eventBus => _eventBus;
 
-  final Map<int, AvesEntry> _entryById = {};
+  @override
+  AvesEntry? getEntryById(int id) => _entriesById[id];
+
+  final Map<int, AvesEntry> _entriesById = {};
 
   @override
-  Map<int, AvesEntry> get entryById => Map.unmodifiable(_entryById);
-
-  final Set<AvesEntry> _rawEntries = {};
-
-  @override
-  Set<AvesEntry> get allEntries => Set.unmodifiable(_rawEntries);
+  Set<AvesEntry> get allEntries => Set.unmodifiable(_entriesById.values);
 
   Set<AvesEntry>? _visibleEntries, _trashedEntries;
 
   @override
   Set<AvesEntry> get visibleEntries {
-    _visibleEntries ??= Set.unmodifiable(_applyHiddenFilters(_rawEntries));
+    _visibleEntries ??= Set.unmodifiable(_applyHiddenFilters(_entriesById.values));
     return _visibleEntries!;
   }
 
   @override
   Set<AvesEntry> get trashedEntries {
-    _trashedEntries ??= Set.unmodifiable(_applyTrashFilter(_rawEntries));
+    _trashedEntries ??= Set.unmodifiable(_applyTrashFilter(_entriesById.values));
     return _trashedEntries!;
   }
 
@@ -140,16 +145,16 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
   }
 
   // known date by entry ID
-  late Map<int?, int?> _savedDates;
+  late Map<int, DateAndZone> _savedDates;
 
   Future<void> loadDates() async {
     _savedDates = Map.unmodifiable(await localMediaDb.loadDates());
   }
 
   Set<CollectionFilter> _getAppHiddenFilters() => {
-        ...settings.hiddenFilters,
-        ...vaults.vaultDirectories.where(vaults.isLocked).map((v) => StoredAlbumFilter(v, null)),
-      };
+    ...settings.hiddenFilters,
+    ...vaults.vaultDirectories.where(vaults.isLocked).map((v) => StoredAlbumFilter(v, null)),
+  };
 
   Iterable<AvesEntry> _applyHiddenFilters(Iterable<AvesEntry> entries) {
     final hiddenFilters = {
@@ -185,25 +190,36 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
     // it is possible for entries hidden by a filter type, to have an impact on other types
     // e.g. given a sole entry for country C and tag T, hiding T should make C disappear too
     updateDirectories();
-    updateLocations();
-    updateTags();
+    invalidateLocations();
+    invalidateTags();
   }
+
+  void _disposeEntries(bool Function(int id, AvesEntry entry) test) {
+    final todoEntries = _entriesById.entries.where((kv) => test(kv.key, kv.value)).toSet();
+    todoEntries.forEach((kv) => _entriesById.remove(kv.key)?.dispose());
+    eventBus.fire(EntryDisposedEvent(todoEntries.map((kv) => kv.value).toSet()));
+  }
+
+  void _disposeAllEntries() => _disposeEntries((_, _) => true);
 
   void addEntries(Set<AvesEntry> entries, {bool notify = true}) {
     if (entries.isEmpty) return;
 
-    final newIdMapEntries = Map.fromEntries(entries.map((entry) => MapEntry(entry.id, entry)));
-    if (_rawEntries.isNotEmpty) {
-      final newIds = newIdMapEntries.keys.toSet();
-      _rawEntries.removeWhere((entry) => newIds.contains(entry.id));
-    }
-
-    entries.where((entry) => entry.catalogDateMillis == null).forEach((entry) {
-      entry.catalogDateMillis = _savedDates[entry.id];
+    entries.where((entry) => !entry.isDated).forEach((entry) {
+      int? dateMillis;
+      int? timeZoneOffsetMinutes;
+      final v = _savedDates[entry.id];
+      if (v != null) {
+        (dateMillis, timeZoneOffsetMinutes) = v;
+      }
+      entry.setCatalogDate(dateMillis, timeZoneOffsetMinutes);
     });
 
-    _entryById.addAll(newIdMapEntries);
-    _rawEntries.addAll(entries);
+    final newEntriesById = Map.fromEntries(entries.map((entry) => MapEntry(entry.id, entry)));
+    final newIds = newEntriesById.keys.toSet();
+    _disposeEntries((id, _) => newIds.contains(id));
+
+    _entriesById.addAll(newEntriesById);
     _invalidate(entries: entries, notify: notify);
 
     addDirectories(albums: _applyHiddenFilters(entries).map((entry) => entry.directory).toSet(), notify: notify);
@@ -215,26 +231,24 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
   Future<void> removeEntries(Set<String> uris, {required bool includeTrash}) async {
     if (uris.isEmpty) return;
 
-    final entries = _rawEntries.where((entry) => uris.contains(entry.uri)).toSet();
+    final oldEntries = allEntries.where((entry) => uris.contains(entry.uri)).toSet();
     if (!includeTrash) {
-      entries.removeWhere(TrashFilter.instance.test);
+      oldEntries.removeWhere(TrashFilter.instance.test);
     }
-    if (entries.isEmpty) return;
+    if (oldEntries.isEmpty) return;
 
-    final ids = entries.map((entry) => entry.id).toSet();
-    await favourites.removeIds(ids);
-    await covers.removeIds(ids);
-    await localMediaDb.removeIds(ids);
+    final oldIds = oldEntries.map((entry) => entry.id).toSet();
+    await favourites.removeIds(oldIds);
+    await covers.removeIds(oldIds);
+    await localMediaDb.removeIds(oldIds);
 
-    ids.forEach((id) => _entryById.remove);
-    _rawEntries.removeAll(entries);
-    updateDerivedFilters(entries);
-    eventBus.fire(EntryRemovedEvent(entries));
+    _disposeEntries((id, _) => oldIds.contains(id));
+    updateDerivedFilters(oldEntries);
+    eventBus.fire(EntryRemovedEvent(oldEntries));
   }
 
   void clearEntries() {
-    _entryById.clear();
-    _rawEntries.clear();
+    _disposeAllEntries();
     _invalidate();
 
     // do not update directories/locations/tags here
@@ -273,7 +287,7 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
       }
     });
     if (entry.trashed) {
-      final trashPath = entry.trashDetails?.path;
+      final trashPath = entry.storagePath;
       if (trashPath != null) {
         entry.contentId = null;
         entry.uri = Uri.file(trashPath).toString();
@@ -306,9 +320,9 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
     final existingCover = covers.of(oldFilter);
     await covers.set(
       filter: newFilter,
-      entryId: existingCover?.$1,
-      packageName: existingCover?.$2,
-      color: existingCover?.$3,
+      entryId: existingCover?.entryId,
+      packageName: existingCover?.packageName,
+      color: existingCover?.color,
     );
 
     renameNewAlbum(sourceAlbum, destinationAlbum);
@@ -359,7 +373,7 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
     final replacedUris = movedOps
         .map((movedOp) => movedOp.newFields[EntryFields.path] as String?)
         .map((targetPath) {
-          final existingEntry = _rawEntries.firstWhereOrNull((entry) => entry.path == targetPath && !entry.trashed);
+          final existingEntry = allEntries.firstWhereOrNull((entry) => entry.path == targetPath && !entry.trashed);
           return existingEntry?.uri;
         })
         .nonNulls
@@ -376,17 +390,19 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
         final sourceEntry = todoEntries.firstWhereOrNull((entry) => entry.uri == sourceUri);
         if (sourceEntry != null) {
           fromAlbums.add(sourceEntry.directory);
-          movedEntries.add(sourceEntry.copyWith(
-            id: localMediaDb.nextId,
-            uri: newFields[EntryFields.uri] as String?,
-            path: newFields[EntryFields.path] as String?,
-            contentId: newFields[EntryFields.contentId] as int?,
-            // title can change when moved files are automatically renamed to avoid conflict
-            title: newFields[EntryFields.title] as String?,
-            dateAddedSecs: newFields[EntryFields.dateAddedSecs] as int?,
-            dateModifiedMillis: newFields[EntryFields.dateModifiedMillis] as int?,
-            origin: newFields[EntryFields.origin] as int?,
-          ));
+          movedEntries.add(
+            sourceEntry.copyWith(
+              id: localMediaDb.nextId,
+              uri: newFields[EntryFields.uri] as String?,
+              path: newFields[EntryFields.path] as String?,
+              contentId: newFields[EntryFields.contentId] as int?,
+              // title can change when moved files are automatically renamed to avoid conflict
+              sourceTitle: newFields[EntryFields.title] as String?,
+              dateAddedSecs: newFields[EntryFields.dateAddedSecs] as int?,
+              dateModifiedMillis: newFields[EntryFields.dateModifiedMillis] as int?,
+              origin: newFields[EntryFields.origin] as int?,
+            ),
+          );
         } else {
           debugPrint('failed to find source entry with uri=$sourceUri');
         }
@@ -414,14 +430,14 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
     }
 
     switch (moveType) {
-      case MoveType.copy:
+      case .copy:
         addEntries(movedEntries);
-      case MoveType.move:
-      case MoveType.export:
+      case .move:
+      case .export:
         cleanEmptyAlbums(fromAlbums.nonNulls.toSet());
         addDirectories(albums: destinationAlbums);
-      case MoveType.toBin:
-      case MoveType.fromBin:
+      case .toBin:
+      case .fromBin:
         updateDerivedFilters(movedEntries);
     }
     invalidateAlbumFilterSummary(directories: fromAlbums);
@@ -462,6 +478,8 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
     bool loadTopEntriesFirst = false,
   });
 
+  Future<void> checkForChanges();
+
   Future<Set<String>> refreshUris(Set<String> changedUris, {AnalysisController? analysisController});
 
   Future<void> refreshEntries(Set<AvesEntry> entries, Set<EntryDataType> dataTypes) async {
@@ -480,7 +498,7 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
       // explicit GC before cataloguing multiple items
       await deviceService.requestGarbageCollection();
       await Future.forEach(entries, (entry) async {
-        await entry.catalog(background: background, force: dataTypes.contains(EntryDataType.catalog), persist: persist);
+        await entry.catalog(background: background, force: true, persistSourceFields: persist);
         await localMediaDb.updateCatalogMetadata(entry.id, entry.catalogMetadata);
       });
       onCatalogMetadataChanged();
@@ -488,7 +506,7 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
 
     if (dataTypes.contains(EntryDataType.address)) {
       await Future.forEach(entries, (entry) async {
-        await entry.locate(background: background, force: dataTypes.contains(EntryDataType.address), geocoderLocale: settings.appliedLocale);
+        await entry.locate(background: background, force: true, geocoderLocale: settings.avesLocale);
         await localMediaDb.updateAddress(entry.id, entry.addressDetails);
       });
       onAddressMetadataChanged();
@@ -524,8 +542,8 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
       if (startAnalysisService) {
         final lifecycleState = AvesApp.lifecycleStateNotifier.value;
         switch (lifecycleState) {
-          case AppLifecycleState.resumed:
-          case AppLifecycleState.inactive:
+          case .resumed:
+          case .inactive:
             await AnalysisService.startService(
               force: force,
               entryIds: entries?.map((entry) => entry.id).toList(),
@@ -536,10 +554,12 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
       } else {
         // explicit GC before cataloguing multiple items
         await deviceService.requestGarbageCollection();
-        await catalogEntries(_analysisController, todoEntries);
-        updateDerivedFilters(todoEntries);
-        await locateEntries(_analysisController, todoEntries);
-        updateDerivedFilters(todoEntries);
+        if (await catalogEntries(_analysisController, todoEntries)) {
+          updateDerivedFilters(todoEntries);
+        }
+        if (await locateEntries(_analysisController, todoEntries)) {
+          updateDerivedFilters(todoEntries);
+        }
       }
     }
     defaultAnalysisController.dispose();
@@ -559,6 +579,16 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
   bool get canRefresh => _canRefresh;
 
   // filter summary
+
+  @override
+  FilterSummary computeFilterSummary(CollectionFilter filter) {
+    final entries = sortedEntriesByDate.where(filter.test).toList();
+    return FilterSummary(
+      entryCount: entries.length,
+      size: entries.map((v) => v.sizeBytes).sum,
+      recentEntry: entries.firstOrNull,
+    );
+  }
 
   int count(CollectionFilter filter) {
     switch (filter) {
@@ -609,7 +639,7 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
   }
 
   AvesEntry? coverEntry(CollectionFilter filter) {
-    final id = covers.of(filter)?.$1;
+    final id = covers.of(filter)?.entryId;
     if (id != null) {
       final entry = visibleEntries.firstWhereOrNull((entry) => entry.id == id);
       if (entry != null) return entry;
@@ -633,4 +663,4 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
   }
 }
 
-class AspectRatioChangedEvent {}
+class AspectRatioChangedEvent;

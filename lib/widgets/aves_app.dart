@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:aves/app_flavor.dart';
@@ -17,15 +18,20 @@ import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_lens.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/source/media_store_source.dart';
-import 'package:aves/ref/locales.dart';
+import 'package:aves/model/vaults/vaults.dart';
+import 'package:aves/ref/locale/usage.dart';
+import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/accessibility_service.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/colors.dart';
 import 'package:aves/theme/icons.dart';
-import 'package:aves/theme/styles.dart';
+import 'package:aves/theme/text.dart';
 import 'package:aves/theme/themes.dart';
+import 'package:aves/utils/android_file_utils.dart';
+import 'package:aves/widgets/about/app_ref.dart';
 import 'package:aves/widgets/collection/collection_grid.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
+import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/basic/derived_material_localization.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/behaviour/pop/scope.dart';
@@ -38,39 +44,43 @@ import 'package:aves/widgets/common/providers/media_query_data_provider.dart';
 import 'package:aves/widgets/common/providers/viewer_entry_provider.dart';
 import 'package:aves/widgets/dialogs/entry_editors/edit_location_dialog.dart';
 import 'package:aves/widgets/home/home_page.dart';
+import 'package:aves/widgets/navigation/nav_item_state.dart';
 import 'package:aves/widgets/navigation/tv_page_transitions.dart';
 import 'package:aves/widgets/navigation/tv_rail.dart';
+import 'package:aves/widgets/settings/app_export/items.dart';
+import 'package:aves/widgets/settings/language/locales.dart';
+import 'package:aves/widgets/settings/settings_action_delegate.dart';
 import 'package:aves/widgets/welcome_page.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:equatable/equatable.dart';
 import 'package:event_bus/event_bus.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations_plus/flutter_localizations_plus.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:overlay_support/overlay_support.dart';
 import 'package:provider/provider.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:url_launcher/url_launcher.dart' as ul;
 
-class AvesApp extends StatefulWidget {
-  final AppFlavor flavor;
-  final Map? debugIntentData;
-
+class const AvesApp({
+  super.key,
+  required final AppFlavor flavor,
+  final Map<String, Object?>? debugIntentData,
+}) extends StatefulWidget {
   // temporary exclude locales not ready yet for prime time
   // `ckb`: add `flutter_ckb_localization` and necessary app localization delegates when ready
   static final _unsupportedLocales = {
     'az', // Azerbaijani
     'bn', // Bengali
-    'ckb', // Kurdish (Central)
+    'ckb', // Kurdish (Sorani, Central)
     'he', // Hebrew
     'hi', // Hindi
-    'kmr', // Kurdish (Northern)
+    'hr', // Croatian
     'ml', // Malayalam
     'my', // Burmese
     'ne', // Nepali
@@ -78,17 +88,18 @@ class AvesApp extends StatefulWidget {
     'sat', // Santali
     'sl', // Slovenian
     'sr', // Serbian
-    'th', // Thai
-    'ur', // Urdu
   }.map(Locale.new).toSet();
   static final List<Locale> supportedLocales = AppLocalizations.supportedLocales.where((v) => !_unsupportedLocales.contains(v)).toList();
   static final ValueNotifier<bool> canGestureToOtherApps = ValueNotifier(false);
+  static final ValueNotifier<bool> isInPictureInPictureMode = ValueNotifier(false);
   static final ValueNotifier<EdgeInsets> cutoutInsetsNotifier = ValueNotifier(EdgeInsets.zero);
+  static final ValueNotifier<bool> isAndroidStatusBarVisibleNotifier = ValueNotifier(true);
+  static final ValueNotifier<bool> isAndroidNavBarVisibleNotifier = ValueNotifier(true);
 
   // children widgets registering as `WidgetsBinding` observers and implementing `didChangeAppLifecycleState`
   // do not receive events fast enough for time sensitive actions (like PiP when leaving by gesture to home)
   // so we use this notifier to propagate events as soon as received by the top widget `AvesApp`
-  static final ValueNotifier<AppLifecycleState> lifecycleStateNotifier = ValueNotifier(AppLifecycleState.detached);
+  static final ValueNotifier<AppLifecycleState> lifecycleStateNotifier = ValueNotifier(.detached);
 
   // do not monitor all `ModalRoute`s, which would include popup menus,
   // so that we can react to fullscreen `PageRoute`s only
@@ -98,18 +109,27 @@ class AvesApp extends StatefulWidget {
 
   static EventBus get intentEventBus => _AvesAppState._intentEventBus;
 
-  const AvesApp({
-    super.key,
-    required this.flavor,
-    this.debugIntentData,
-  });
-
   @override
   State<AvesApp> createState() => _AvesAppState();
 
+  static Future<void> showSystemUI(bool visible) async {
+    if (visible) {
+      if (device.supportEdgeToEdgeUIMode) {
+        await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      } else {
+        await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
+      }
+    } else {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
+    }
+  }
+
   static void setSystemUIStyle(ThemeData theme) {
-    final style = systemUIStyleForBrightness(theme.brightness, theme.colorScheme.surfaceContainer);
-    SystemChrome.setSystemUIOverlayStyle(style);
+    SystemChrome.setSystemUIOverlayStyle(themeSystemOverlayStyle(theme));
+  }
+
+  static SystemUiOverlayStyle themeSystemOverlayStyle(ThemeData theme) {
+    return theme.appBarTheme.systemOverlayStyle ?? systemUIStyleForBrightness(theme.brightness, theme.colorScheme.surfaceContainer);
   }
 
   static SystemUiOverlayStyle systemUIStyleForBrightness(Brightness themeBrightness, Color backgroundColor) {
@@ -120,6 +140,8 @@ class AvesApp extends StatefulWidget {
     // so the nav bar is opaque, even when requesting `SystemUiMode.edgeToEdge` from Flutter
     // or setting `android:windowTranslucentNavigation` in Android themes.
     final navBarColor = device.supportEdgeToEdgeUIMode ? Colors.transparent : backgroundColor;
+
+    // on Android >=15 (API >=35), setting colors here has no effect
     return SystemUiOverlayStyle(
       systemNavigationBarColor: navBarColor,
       systemNavigationBarDividerColor: navBarColor,
@@ -131,18 +153,6 @@ class AvesApp extends StatefulWidget {
       statusBarIconBrightness: barBrightness,
       systemStatusBarContrastEnforced: false,
     );
-  }
-
-  static Future<void> showSystemUI() async {
-    if (device.supportEdgeToEdgeUIMode) {
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    } else {
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
-    }
-  }
-
-  static Future<void> hideSystemUI() async {
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
   }
 
   static Future<void> launchUrl(String? urlString) async {
@@ -164,32 +174,25 @@ class AvesApp extends StatefulWidget {
 class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
   final Set<StreamSubscription> _subscriptions = {};
   late final Future<void> _appSetup;
-  late final Future<bool> _shouldUseBoldFontLoader;
+  final PageRoutingInfo _pageRoutingInfo = PageRoutingInfo();
   final TvRailController _tvRailController = TvRailController();
   final MediaStoreSource _mediaStoreSource = MediaStoreSource();
   Size? _screenSize;
 
-  final ValueNotifier<PageTransitionsBuilder> _pageTransitionsBuilderNotifier = ValueNotifier(_defaultPageTransitionsBuilder);
-  final ValueNotifier<TvMediaQueryModifier?> _tvMediaQueryModifierNotifier = ValueNotifier(null);
-  final ValueNotifier<AppMode> _appModeNotifier = ValueNotifier(AppMode.initialization);
+  final ValueNotifier<AppMode> _appModeNotifier = ValueNotifier(.initialization);
 
   // observers are not registered when using the same list object with different items
   // the list itself needs to be reassigned
-  List<NavigatorObserver> _navigatorObservers = [AvesApp.pageRouteObserver];
+  late List<NavigatorObserver> _navigatorObservers = [
+    AvesApp.pageRouteObserver,
+    _pageRoutingInfo.routeObserver,
+  ];
   final EventChannel _mediaStoreChangeChannel = const OptionalEventChannel('deckers.thibault/aves/media_store_change');
   final EventChannel _newIntentChannel = const OptionalEventChannel('deckers.thibault/aves/new_intent_stream');
   final EventChannel _analysisCompletionChannel = const OptionalEventChannel('deckers.thibault/aves/analysis_events');
-  final EventChannel _errorChannel = const OptionalEventChannel('deckers.thibault/aves/error');
-  final EventChannel _platformWindowChangeChannel = const OptionalEventChannel('deckers.thibault/aves/window_change');
+  final EventChannel _platformMessageChannel = const OptionalEventChannel('deckers.thibault/aves/platform_messages');
 
-  // Flutter has various page transition implementations for Android:
-  // - `FadeUpwardsPageTransitionsBuilder` on Oreo / Android 8 / API 27 and below
-  // - `OpenUpwardsPageTransitionsBuilder` on Pie / Android 9 / API 28
-  // - `ZoomPageTransitionsBuilder` on Q / Android 10 / API 29 (default in Flutter v3.22.0)
-  // - `FadeForwardsPageTransitionsBuilder` on U / Android 14 / API 34
-  // - `PredictiveBackPageTransitionsBuilder` for Android 15 / API 35 intra-app predictive back (default to `ZoomPageTransitionsBuilder`)
-  static const _defaultPageTransitionsBuilder = FadeUpwardsPageTransitionsBuilder();
-  static final GlobalKey<NavigatorState> _navigatorKey = GlobalKey(debugLabel: 'app-navigator');
+  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey(debugLabel: 'app-navigator');
   static ScreenBrightness? _screenBrightness;
   static bool _exitedMainByPop = false;
   static final EventBus _intentEventBus = EventBus();
@@ -197,21 +200,16 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    EquatableConfig.stringify = true;
     _appSetup = _setup();
-    _shouldUseBoldFontLoader = AccessibilityService.shouldUseBoldFont();
-    _subscriptions.add(_mediaStoreChangeChannel.receiveBroadcastStream().listen((event) => _mediaStoreSource.onStoreChanged(event as String?)));
-    _subscriptions.add(_newIntentChannel.receiveBroadcastStream().listen((event) => _onNewIntent(event as Map?)));
-    _subscriptions.add(_analysisCompletionChannel.receiveBroadcastStream().listen((event) => _onAnalysisCompletion()));
-    _subscriptions.add(_errorChannel.receiveBroadcastStream().listen((event) => _onError(event as String?)));
-    _subscriptions.add(_platformWindowChangeChannel.receiveBroadcastStream().listen((event) => _updateWindowMode()));
-    _updateCutoutInsets();
-    _updateWindowMode();
+    _subscriptions.add(_mediaStoreChangeChannel.receiveBroadcastStream().cast<String?>().listen(_mediaStoreSource.onStoreChanged));
+    _subscriptions.add(_newIntentChannel.receiveBroadcastStream().cast<Map?>().listen(_onNewIntent));
+    _subscriptions.add(_analysisCompletionChannel.receiveBroadcastStream().listen((_) => _onAnalysisCompletion()));
+    _subscriptions.add(_platformMessageChannel.receiveBroadcastStream().cast<Map>().listen(_onPlatformMessage));
     _appModeNotifier.addListener(_onAppModeChanged);
 
     debugPrint('start listening to app lifecycle');
     WidgetsBinding.instance.addObserver(this);
-    AvesApp.lifecycleStateNotifier.value = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.detached;
+    AvesApp.lifecycleStateNotifier.value = WidgetsBinding.instance.lifecycleState ?? .detached;
   }
 
   @override
@@ -223,8 +221,6 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
     debugPrint('stop listening to app lifecycle');
     WidgetsBinding.instance.removeObserver(this);
 
-    _pageTransitionsBuilderNotifier.dispose();
-    _tvMediaQueryModifierNotifier.dispose();
     _appModeNotifier.dispose();
     _mediaStoreSource.dispose();
     super.dispose();
@@ -246,11 +242,12 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
         Provider<TvRailController>.value(value: _tvRailController),
         DurationsProvider(),
         HighlightInfoProvider(),
+        ChangeNotifierProvider<PageRoutingInfo>.value(value: _pageRoutingInfo),
         ViewerEntryProvider(),
       ],
       child: NotificationListener<PopExitNotification>(
         onNotification: (notification) {
-          if (_appModeNotifier.value == AppMode.main) {
+          if (_appModeNotifier.value == .main) {
             _exitedMainByPop = true;
           }
           return true;
@@ -260,17 +257,14 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
             future: _appSetup,
             builder: (context, snapshot) {
               final initialized = !snapshot.hasError && snapshot.connectionState == ConnectionState.done;
-              if (initialized) {
-                AvesApp.showSystemUI();
-              }
               final home = initialized
-                  ? _getFirstPage(intentData: widget.debugIntentData)
+                  ? getFirstPage(intentData: widget.debugIntentData)
                   : AvesScaffold(
                       body: snapshot.hasError ? _buildError(snapshot.error!) : const SizedBox(),
                     );
               return Selector<Settings, (Locale?, AvesThemeBrightness, bool)>(
                 selector: (context, s) => (
-                  s.locale,
+                  s.basicLocale,
                   s.initialized ? s.themeBrightness : SettingsDefaults.themeBrightness,
                   s.initialized ? s.enableDynamicColor : SettingsDefaults.enableDynamicColor,
                 ),
@@ -284,8 +278,9 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
                         lightAccent = lightScheme?.primary ?? lightAccent;
                         darkAccent = darkScheme?.primary ?? darkAccent;
                       }
-                      final lightTheme = Themes.lightTheme(lightAccent, initialized);
-                      final darkTheme = themeBrightness == AvesThemeBrightness.black ? Themes.blackTheme(darkAccent, initialized) : Themes.darkTheme(darkAccent, initialized);
+                      final knownLocale = KnownLocale.fromBcp47(settingsLocale?.toLanguageTag()) ?? KnownLocale.english;
+                      final lightTheme = Themes.lightTheme(lightAccent, initialized, knownLocale);
+                      final darkTheme = themeBrightness == AvesThemeBrightness.black ? Themes.blackTheme(darkAccent, initialized, knownLocale) : Themes.darkTheme(darkAccent, initialized, knownLocale);
                       return Shortcuts(
                         shortcuts: {
                           // handle Android TV remote `select` button (KEYCODE_DPAD_CENTER)
@@ -296,19 +291,36 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
                         child: Builder(
                           builder: (context) {
                             return MediaQuery(
+                              // depending on `MediaQuery` as an `InheritedWidget` means that the whole `MaterialApp`
+                              // will rebuild on any change, including on `viewInsets` transient changes,
+                              // when focusing on a text field and the keyboard pops in and out.
                               data: MediaQuery.of(context).copyWith(
                                 // disable accessible navigation, as it impacts snack bar action timer
                                 // for all users of apps registered as accessibility services,
                                 // even though they are not for accessibility purposes (like TalkBack is)
                                 accessibleNavigation: false,
+                                // disabling animations at the framework level is problematic (e.g. GIF playback)
+                                // so we handle it through the app settings and more fine-grained behaviour
+                                disableAnimations: false,
                               ),
                               child: MaterialApp(
-                                navigatorKey: _navigatorKey,
+                                navigatorKey: navigatorKey,
                                 home: home,
+                                onUnknownRoute: (settings) {
+                                  final routeName = settings.name ?? 'none';
+                                  debugPrint('Could not find a generator for route name=$routeName');
+                                  // Flutter automatically pushes a new route when receiving a new Android intent with a provided URI,
+                                  // but this is redundant with Aves handling. If that redundant route is not handled here,
+                                  // Flutter throws an error, so we provide a dummy result.
+                                  return DirectMaterialPageRoute(
+                                    settings: settings,
+                                    builder: (context) => Text(routeName),
+                                  );
+                                },
                                 navigatorObservers: _navigatorObservers,
-                                builder: (context, child) => _decorateAppChild(
-                                  context: context,
+                                builder: (context, child) => AvesAppContentDecorator(
                                   initialized: initialized,
+                                  source: _mediaStoreSource,
                                   child: child,
                                 ),
                                 onGenerateTitle: (context) => context.l10n.appName,
@@ -319,8 +331,10 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
                                 localizationsDelegates: const [
                                   // order matters for resolution of sublocales (e.g. `en_Shaw` before `en`)
                                   ...LocalizationsEnShaw.delegates,
+                                  ...LocalizationsKmr.delegates,
                                   ...LocalizationsNn.delegates,
                                   ...AppLocalizations.localizationsDelegates,
+                                  ...GlobalMaterialLocalizations.delegates,
                                 ],
                                 supportedLocales: AvesApp.supportedLocales,
                                 scrollBehavior: AvesScrollBehavior(),
@@ -340,69 +354,12 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
     );
   }
 
-  Widget _decorateAppChild({
-    required BuildContext context,
-    required bool initialized,
-    required Widget? child,
-  }) {
-    if (initialized) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => AvesApp.setSystemUIStyle(Theme.of(context)));
-    }
-    return Selector<Settings, bool>(
-      selector: (context, s) => s.initialized ? s.animate : true,
-      builder: (context, areAnimationsEnabled, child) {
-        return MaterialLocalizationsRegionalizer(
-          child: FutureBuilder<bool>(
-            future: _shouldUseBoldFontLoader,
-            builder: (context, snapshot) {
-              // Flutter v3.4 already checks the system `Configuration.fontWeightAdjustment` to update `MediaQuery`
-              // but we need to also check the non-standard Samsung field `bf` representing the bold font toggle
-              final shouldUseBoldFont = snapshot.data ?? false;
-              final mq = MediaQuery.of(context).copyWith(
-                boldText: shouldUseBoldFont,
-              );
-              return ValueListenableBuilder<TvMediaQueryModifier?>(
-                valueListenable: _tvMediaQueryModifierNotifier,
-                builder: (context, modifier, child) {
-                  return MediaQuery(
-                    data: modifier?.call(mq) ?? mq,
-                    child: AvesColorsProvider(
-                      child: ValueListenableBuilder<PageTransitionsBuilder>(
-                        valueListenable: _pageTransitionsBuilderNotifier,
-                        builder: (context, pageTransitionsBuilder, child) {
-                          final theme = Theme.of(context);
-                          return Theme(
-                            data: theme.copyWith(
-                              pageTransitionsTheme: areAnimationsEnabled
-                                  ? PageTransitionsTheme(builders: {TargetPlatform.android: pageTransitionsBuilder})
-                                  // strip page transitions used by `MaterialPageRoute`
-                                  : const DirectPageTransitionsTheme(),
-                              splashFactory: areAnimationsEnabled ? theme.splashFactory : NoSplash.splashFactory,
-                            ),
-                            child: MediaQueryDataProvider(child: child!),
-                          );
-                        },
-                        child: child,
-                      ),
-                    ),
-                  );
-                },
-                child: child,
-              );
-            },
-          ),
-        );
-      },
-      child: child,
-    );
-  }
-
   Widget _buildError(Object error) {
     return Container(
-      alignment: Alignment.center,
+      alignment: .center,
       padding: const EdgeInsets.all(16),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: .min,
         children: [
           const Icon(AIcons.error),
           const SizedBox(height: 16),
@@ -417,16 +374,16 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
     reportService.log('Lifecycle ${state.name}');
     AvesApp.lifecycleStateNotifier.value = state;
     switch (state) {
-      case AppLifecycleState.inactive:
+      case .inactive:
         switch (_appModeNotifier.value) {
-          case AppMode.main:
-          case AppMode.pickSingleMediaExternal:
-          case AppMode.pickMultipleMediaExternal:
+          case .main:
+          case .pickSingleMediaExternal:
+          case .pickMultipleMediaExternal:
             _saveTopEntries();
           default:
             break;
         }
-      case AppLifecycleState.resumed:
+      case .resumed:
         availability.onResume();
         RecentlyAddedFilter.updateNow();
         _mediaStoreSource.checkForChanges();
@@ -436,39 +393,31 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeMetrics() => _updateCutoutInsets();
-
-  @override
   void didChangeLocales(List<Locale>? locales) => _applyLocale();
 
-  Future<void> _updateCutoutInsets() async {
-    if (await windowService.isCutoutAware()) {
-      AvesApp.cutoutInsetsNotifier.value = await windowService.getCutoutInsets();
-    }
-  }
-
-  Future<void> _updateWindowMode() async {
-    AvesApp.canGestureToOtherApps.value = await windowService.isInMultiWindowMode() && !(await windowService.isInPictureInPictureMode());
-  }
-
   void _applyLocale() {
-    settings.resetAppliedLocale();
+    settings.resetResolvedLocale();
 
-    final appliedLocale = settings.appliedLocale;
-    AStyles.updateStylesForLocale(appliedLocale);
+    final resolvedLocale = settings.resolvedLocale;
+    final languageSubtag = resolvedLocale.languageCode;
 
     Locale? countrifiedLocale;
-    if (appliedLocale.countryCode == null) {
-      final languageCode = appliedLocale.languageCode;
-      countrifiedLocale = WidgetsBinding.instance.platformDispatcher.locales.firstWhereOrNull((v) => v.languageCode == languageCode);
+    if (resolvedLocale.countryCode == null) {
+      countrifiedLocale = WidgetsBinding.instance.platformDispatcher.locales.firstWhereOrNull((v) => v.languageCode == languageSubtag);
     }
 
-    final useNativeDigits = !settings.forceWesternArabicNumerals && shouldUseNativeDigits(countrifiedLocale);
-    DateFormat.useNativeDigitsByDefaultFor(appliedLocale.toString(), useNativeDigits);
-    DateFormat.useNativeDigitsByDefaultFor(countrifiedLocale.toString(), useNativeDigits);
+    final countrySubtag = countrifiedLocale?.countryCode;
+
+    // `intl` setup here, for date formatters
+    // `intl4x` setup is done when building the locale, in the `Settings` getter
+    final useNativeDigits = !settings.forceWesternArabicNumerals && LocaleUsage.shouldUseNativeDigits(languageSubtag, countrySubtag);
+    DateFormat.useNativeDigitsByDefaultFor(resolvedLocale.toLanguageTag(), useNativeDigits);
+    if (countrifiedLocale != null) {
+      DateFormat.useNativeDigitsByDefaultFor(countrifiedLocale.toLanguageTag(), useNativeDigits);
+    }
   }
 
-  Widget _getFirstPage({Map? intentData}) => settings.hasAcceptedTerms ? HomePage(intentData: intentData) : const WelcomePage();
+  static Widget getFirstPage({Map<String, Object?>? intentData}) => settings.hasAcceptedTerms ? HomePage(intentData: intentData) : const WelcomePage();
 
   Size? _getScreenSize(BuildContext context) {
     final view = View.of(context);
@@ -502,20 +451,489 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
 
     await device.init();
     await mobileServices.init();
-    await settings.init(monitorPlatformSettings: true);
+    await settings.init(monitorPlatformSettings: true, shouldSanitize: true);
     settings.isRotationLocked = await windowService.isRotationLocked();
     settings.longPressTimeoutMillis = await AccessibilityService.getLongPressTimeout();
     settings.areAnimationsRemoved = await AccessibilityService.areAnimationsRemoved();
-    await _onTvLayoutChanged();
+    _pageRoutingInfo.setNavigationItems(settings.bottomNavigationActions);
     _monitorSettings();
     videoControllerFactory.init();
     videoMetadataFetcher.init();
+    videoThumbnailFetcher.init();
 
     unawaited(deviceService.setLocaleConfig(AvesApp.supportedLocales));
     unawaited(storageService.deleteTempDirectory());
     unawaited(_setupErrorReporting());
 
     debugPrint('App setup in ${stopwatch.elapsed.inMilliseconds}ms');
+  }
+
+  void _monitorSettings() {
+    void _applyIsInstalledAppAccessAllowed() {
+      if (settings.isInstalledAppAccessAllowed) {
+        appInventory.initAppNames();
+      } else {
+        appInventory.resetAppNames();
+      }
+    }
+
+    void _applyDisplayRefreshRateMode() => settings.displayRefreshRateMode.apply();
+
+    void _applyMaxBrightness() {
+      try {
+        switch (settings.maxBrightness) {
+          case .never:
+          case .viewerOnly:
+            AvesApp.screenBrightness?.resetApplicationScreenBrightness();
+          case .always:
+            AvesApp.screenBrightness?.setApplicationScreenBrightness(1);
+        }
+      } on PlatformException catch (e, stack) {
+        // `screen_brightness` plugin may fail
+        reportService.recordError(e, stack);
+      }
+    }
+
+    void _applyKeepScreenOn() => settings.keepScreenOn.apply();
+
+    void _applyIsRotationLocked() {
+      if (!settings.isRotationLocked && !settings.useTvLayout) {
+        windowService.requestOrientation();
+      }
+    }
+
+    final settingStream = settings.updateStream;
+    // app
+    settingStream.where((event) => event.key == SettingKeys.isInstalledAppAccessAllowedKey).listen((_) => _applyIsInstalledAppAccessAllowed());
+    settingStream.where((event) => event.key == SettingKeys.localeKey || event.key == SettingKeys.forceWesternArabicNumeralsKey).listen((_) => _applyLocale());
+    // display
+    settingStream.where((event) => event.key == SettingKeys.displayRefreshRateModeKey).listen((_) => _applyDisplayRefreshRateMode());
+    settingStream.where((event) => event.key == SettingKeys.maxBrightnessKey).listen((_) => _applyMaxBrightness());
+    // navigation
+    settingStream.where((event) => event.key == SettingKeys.keepScreenOnKey).listen((_) => _applyKeepScreenOn());
+    // cache
+    settingStream.where((event) => event.key == SettingKeys.videoThumbnailMethodsKey).listen((_) => _clearThumbnailCache());
+    // platform settings
+    settingStream.where((event) => event.key == SettingKeys.platformAccelerometerRotationKey).listen((_) => _applyIsRotationLocked());
+
+    _applyLocale();
+    _applyDisplayRefreshRateMode();
+    _applyMaxBrightness();
+    _applyKeepScreenOn();
+    _applyIsRotationLocked();
+  }
+
+  Future<void> _setupErrorReporting() async {
+    await reportService.init();
+    settings.updateStream
+        .where((event) => event.key == SettingKeys.isErrorReportingAllowedKey)
+        .listen(
+          (_) => reportService.setCollectionEnabled(settings.isErrorReportingAllowed),
+        );
+    await reportService.setCollectionEnabled(settings.isErrorReportingAllowed);
+
+    FlutterError.onError = reportService.recordFlutterError;
+    final now = DateTime.now();
+    await reportService.setCustomKeys({
+      'build_mode': kReleaseMode
+          ? 'release'
+          : kProfileMode
+          ? 'profile'
+          : kDebugMode
+          ? 'debug'
+          : 'unknown',
+      'has_mobile_services': mobileServices.isServiceAvailable,
+      'is_television': device.isTelevision,
+      'locales': WidgetsBinding.instance.platformDispatcher.locales.join(', '),
+      'time_zone': '${now.timeZoneName} (${now.timeZoneOffset})',
+    });
+    await reportService.log('Launch');
+    setState(
+      () => _navigatorObservers = [
+        AvesApp.pageRouteObserver,
+        _pageRoutingInfo.routeObserver,
+        ReportingRouteTracker(),
+      ],
+    );
+  }
+
+  // at this level `ModalRoute.of(context)` is null,
+  // so we use the global navigator as a workaround
+  String? getCurrentRouteName() {
+    String? currentRoute;
+    navigatorKey.currentState?.popUntil((route) {
+      currentRoute = route.settings.name;
+      return true;
+    });
+    return currentRoute;
+  }
+
+  static const _ignoredDefaultIntentDataKeys = {'debug'};
+
+  bool _isDefaultIntentData(Map? intentData) {
+    if (intentData == null) return true;
+    return intentData.entries.where((kv) {
+      if (_ignoredDefaultIntentDataKeys.contains(kv.key)) return false;
+      if (kv.value == null) return false;
+      return true;
+    }).isEmpty;
+  }
+
+  void _onNewIntent(Map? intentData) {
+    reportService.log('New intent data=$intentData');
+
+    if (_appModeNotifier.value == .main) {
+      // do not reset when relaunching the app, except when exiting by pop
+      final shouldReset = _exitedMainByPop;
+      _exitedMainByPop = false;
+
+      if (!shouldReset && _isDefaultIntentData(intentData)) {
+        reportService.log('Relaunch');
+        return;
+      }
+    }
+
+    if (intentData != null) {
+      final intentAction = intentData[IntentDataKeys.action] as String?;
+      if (intentAction == IntentActions.viewGeo) {
+        final locationZoom = parseGeoUri(intentData[IntentDataKeys.uri] as String?);
+        if (locationZoom != null && getCurrentRouteName() == EditEntryLocationDialog.routeName) {
+          // do not push a new route but pass the provided location to the dialog
+          final location = locationZoom.$1;
+          debugPrint('Use received location $location for input');
+          _intentEventBus.fire(LocationReceivedEvent(location));
+          return;
+        }
+      }
+    }
+
+    navigatorKey.currentState!.pushReplacement(
+      DirectMaterialPageRoute(
+        settings: const RouteSettings(name: HomePage.routeName),
+        builder: (_) => getFirstPage(intentData: intentData?.cast<String, Object?>()),
+      ),
+    );
+  }
+
+  Future<void> _onAnalysisCompletion() async {
+    debugPrint('Analysis completed');
+    await _mediaStoreSource.loadCatalogMetadata();
+    await _mediaStoreSource.loadAddresses();
+    _mediaStoreSource.updateDerivedFilters();
+  }
+
+  void _onPlatformMessage(Map fields) {
+    final level = fields['level'] as String?;
+    final message = fields['message'] as String?;
+    if (level != null && message != null) {
+      switch (level) {
+        case 'ERROR':
+          reportService.recordError(message);
+        case 'DEBUG':
+          localMediaDb.addDebugLog('${DateTime.now().toIso8601String()} $message');
+      }
+    }
+  }
+
+  void _onAppModeChanged() {
+    final appMode = _appModeNotifier.value;
+    debugPrint('App mode set to $appMode');
+    switch (appMode) {
+      case .screenSaver:
+        // we cannot modify brightness without access to the activity
+        _screenBrightness = null;
+      default:
+        _screenBrightness = ScreenBrightness();
+    }
+  }
+
+  void _clearThumbnailCache() async {
+    unawaited(mediaFetchService.clearImageDiskCache());
+    unawaited(mediaFetchService.clearImageMemoryCache());
+    imageCache.clear();
+  }
+}
+
+// Flutter has various overscroll indicator implementations for Android:
+// - `StretchingOverscrollIndicator`, default when using Material 3
+// - `GlowingOverscrollIndicator`, default when not using Material 3
+class AvesScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
+    final animate = context.select<Settings, bool>((v) => v.animate);
+    return animate
+        ? StretchingOverscrollIndicator(
+            axisDirection: details.direction,
+            child: child,
+          )
+        : child;
+  }
+}
+
+typedef TvMediaQueryModifier = MediaQueryData Function(MediaQueryData);
+
+class LocationReceivedEvent {
+  final LatLng location;
+
+  const new(this.location);
+}
+
+class AvesAppContentDecorator extends StatefulWidget {
+  final bool initialized;
+  final CollectionSource source;
+  final Widget? child;
+
+  const new({
+    super.key,
+    required this.initialized,
+    required this.source,
+    required this.child,
+  });
+
+  @override
+  State<AvesAppContentDecorator> createState() => _AvesAppContentDecoratorState();
+}
+
+class _AvesAppContentDecoratorState extends State<AvesAppContentDecorator> with FeedbackMixin {
+  late final Future<bool> _shouldUseBoldFontLoader;
+  final ValueNotifier<PageTransitionsBuilder> _pageTransitionsBuilderNotifier = ValueNotifier(_defaultPageTransitionsBuilder);
+  final ValueNotifier<TvMediaQueryModifier?> _tvMediaQueryModifierNotifier = ValueNotifier(null);
+  final Set<StreamSubscription> _subscriptions = {};
+
+  final EventChannel _platformWindowChangeChannel = const OptionalEventChannel('deckers.thibault/aves/window_change');
+
+  CollectionSource get source => widget.source;
+
+  static const _defaultPageTransitionsBuilder = PredictiveBackPageTransitionsBuilder(
+    // disable snapshotting because it prevents seeing items progressively appearing
+    // while entering route, e.g. with `flutter_staggered_animations` transitions
+    allowSnapshotting: false,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _shouldUseBoldFontLoader = AccessibilityService.shouldUseBoldFont();
+    source.stateNotifier.addListener(_onSourceStateChanged);
+    _subscriptions.add(settings.updateStream.where((event) => event.key == SettingKeys.forceTvLayoutKey).listen((_) => _applyForceTvLayout()));
+    // register here instead of the top app level,
+    // because handling relies on effective page theme
+    _subscriptions.add(_platformWindowChangeChannel.receiveBroadcastStream().cast<Map?>().listen(_onWindowChange));
+    _updateCutoutInsets();
+    _updateWindowMode();
+  }
+
+  @override
+  void didUpdateWidget(covariant AvesAppContentDecorator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.initialized && widget.initialized) {
+      _onAppInitialized();
+    }
+  }
+
+  @override
+  void dispose() {
+    _subscriptions
+      ..forEach((sub) => sub.cancel())
+      ..clear();
+    _pageTransitionsBuilderNotifier.dispose();
+    _tvMediaQueryModifierNotifier.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialLocalizationsRegionalizer(
+      child: FutureBuilder<bool>(
+        future: _shouldUseBoldFontLoader,
+        builder: (context, snapshot) {
+          // Flutter v3.4 already checks the system `Configuration.fontWeightAdjustment` to update `MediaQuery`
+          // but we need to also check the non-standard Samsung field `bf` representing the bold font toggle
+          final shouldUseBoldFont = snapshot.data ?? false;
+          final mq = MediaQuery.of(context).copyWith(
+            boldText: shouldUseBoldFont,
+          );
+          return ValueListenableBuilder<TvMediaQueryModifier?>(
+            valueListenable: _tvMediaQueryModifierNotifier,
+            builder: (context, modifier, child) {
+              return MediaQuery(
+                data: modifier?.call(mq) ?? mq,
+                child: AvesColorsProvider(
+                  child: ValueListenableBuilder<PageTransitionsBuilder>(
+                    valueListenable: _pageTransitionsBuilderNotifier,
+                    builder: (context, pageTransitionsBuilder, child) {
+                      final theme = Theme.of(context);
+                      final animate = context.select<Settings, bool>((s) => s.initialized ? s.animate : true);
+                      return Theme(
+                        data: theme.copyWith(
+                          pageTransitionsTheme: animate
+                              ? PageTransitionsTheme(builders: {TargetPlatform.android: pageTransitionsBuilder})
+                              // strip page transitions used by `MaterialPageRoute`
+                              : const DirectPageTransitionsTheme(),
+                          splashFactory: animate ? theme.splashFactory : NoSplash.splashFactory,
+                        ),
+                        child: MediaQueryDataProvider(child: child!),
+                      );
+                    },
+                    child: child,
+                  ),
+                ),
+              );
+            },
+            child: widget.child,
+          );
+        },
+      ),
+    );
+  }
+
+  void _onAppInitialized() {
+    _updateSystemUI();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onTvLayoutChanged());
+  }
+
+  // necessary on older devices
+  Future<void> _updateSystemUI() async {
+    await AvesApp.showSystemUI(true);
+    await Future.pause(const Duration(milliseconds: 400));
+    AvesApp.setSystemUIStyle(Theme.of(context));
+  }
+
+  Future<void> _onWindowChange(Map? fields) async {
+    if (fields == null) return;
+
+    final code = fields['code'] as String?;
+    if (code == null) return;
+
+    switch (code) {
+      case 'cutout_insets':
+        await _updateCutoutInsets();
+      case 'window_mode':
+        await _updateWindowMode();
+      case 'system_bar_visibility':
+        // on older devices, setting system UI style right after UI mode is not effective
+        // and the required delay is unknown, so we monitor the change on the platform side
+        final statusBarVisible = fields['status_bar'] as bool;
+        final navBarVisible = fields['nav_bar'] as bool;
+        if (statusBarVisible == true && navBarVisible == true && context.mounted) {
+          AvesApp.setSystemUIStyle(Theme.of(context));
+        }
+        AvesApp.isAndroidStatusBarVisibleNotifier.value = statusBarVisible;
+        AvesApp.isAndroidNavBarVisibleNotifier.value = navBarVisible;
+    }
+  }
+
+  Future<void> _updateCutoutInsets() async {
+    AvesApp.cutoutInsetsNotifier.value = await windowService.getCutoutInsets();
+  }
+
+  Future<void> _updateWindowMode() async {
+    final isInPipMode = await windowService.isInPictureInPictureMode();
+    AvesApp.isInPictureInPictureMode.value = isInPipMode;
+    AvesApp.canGestureToOtherApps.value = await windowService.isInMultiWindowMode() && !isInPipMode;
+  }
+
+  Future<void> _onSourceStateChanged() async {
+    final appMode = context.read<ValueNotifier<AppMode>>().value;
+    if (appMode == .main) {
+      if (source.isReady) {
+        unawaited(_checkExpiredTrash());
+        unawaited(_checkSettingsExport());
+        unawaited(_checkUntrackedVaults());
+        source.stateNotifier.removeListener(_onSourceStateChanged);
+      }
+    }
+  }
+
+  Future<void> _checkExpiredTrash() async {
+    try {
+      final deletedUris = await source.deleteExpiredTrash();
+      if (deletedUris.isNotEmpty) {
+        debugPrint('evicted ${deletedUris.length} expired items from the trash');
+        await source.removeEntries(deletedUris, includeTrash: true);
+      }
+    } catch (error) {
+      debugPrint('failed to evict expired trash error=$error');
+    }
+  }
+
+  Future<void> _checkSettingsExport() async {
+    final dirPath = settings.autoExportPath;
+    if (dirPath == null) return;
+
+    final content = SettingsActionDelegate.getExportContent(
+      source: source,
+      toExport: AppExportItem.values.toSet(),
+    );
+    const mimeType = MimeTypes.json;
+    const suffix = kProfileMode
+        ? '-profile'
+        : kDebugMode
+        ? '-debug'
+        : '';
+    final success = await storageService.createFile(
+      dirPath: dirPath,
+      basename: 'aves$suffix-settings-auto',
+      mimeType: mimeType,
+      bytes: content,
+      reportErrors: false,
+    );
+
+    if (success != null) {
+      if (success) {
+        await reportService.log('Exported settings to dirPath=$dirPath');
+      } else {
+        final l10n = context.l10n;
+        showFeedback(
+          context,
+          FeedbackType.warn,
+          '${l10n.genericFailureFeedback}${AText.separator}${l10n.settingsAutoExportSettings}',
+          SnackBarAction(
+            label: 'FAQ',
+            onPressed: () => AvesApp.launchUrl('${AppReference.avesFaq}#why-is-auto-settings-export-failing'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _checkUntrackedVaults() async {
+    final vaultRootDir = Directory(androidFileUtils.vaultRoot);
+    if (!await vaultRootDir.exists()) return;
+
+    bool containFiles(FileSystemEntity entity) {
+      if (entity is Directory) {
+        return entity.listSync().any(containFiles);
+      }
+      return true;
+    }
+
+    final storageVaultDirs = vaultRootDir.listSync();
+    final knownVaultNames = vaults.all.map((v) => v.name).toSet();
+    storageVaultDirs.forEach((v) async {
+      final vaultName = pContext.basename(v.path);
+      if (!knownVaultNames.contains(vaultName)) {
+        if (containFiles(v)) {
+          debugPrint('found untracked vault=$vaultName');
+        } else {
+          debugPrint('delete empty untracked vault=$vaultName');
+          unawaited(v.delete(recursive: true));
+        }
+      }
+    });
+  }
+
+  Future<void> _applyForceTvLayout() async {
+    await _onTvLayoutChanged();
+    unawaited(
+      _AvesAppState.navigatorKey.currentState!.pushAndRemoveUntil(
+        MaterialPageRoute(
+          settings: const RouteSettings(name: HomePage.routeName),
+          builder: (_) => _AvesAppState.getFirstPage(),
+        ),
+        (route) => false,
+      ),
+    );
   }
 
   Future<void> _onTvLayoutChanged() async {
@@ -554,7 +972,7 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
         );
       };
       if (settings.forceTvLayout) {
-        await windowService.requestOrientation(Orientation.landscape);
+        await windowService.requestOrientation(.landscape);
       }
     } else {
       _pageTransitionsBuilderNotifier.value = _defaultPageTransitionsBuilder;
@@ -562,186 +980,4 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
       await windowService.requestOrientation(null);
     }
   }
-
-  void _monitorSettings() {
-    void _applyIsInstalledAppAccessAllowed() {
-      if (settings.isInstalledAppAccessAllowed) {
-        appInventory.initAppNames();
-      } else {
-        appInventory.resetAppNames();
-      }
-    }
-
-    void _applyDisplayRefreshRateMode() => settings.displayRefreshRateMode.apply();
-
-    void _applyMaxBrightness() {
-      try {
-        switch (settings.maxBrightness) {
-          case MaxBrightness.never:
-          case MaxBrightness.viewerOnly:
-            AvesApp.screenBrightness?.resetApplicationScreenBrightness();
-          case MaxBrightness.always:
-            AvesApp.screenBrightness?.setApplicationScreenBrightness(1);
-        }
-      } on PlatformException catch (e, stack) {
-        // `screen_brightness` plugin may fail
-        reportService.recordError(e, stack);
-      }
-    }
-
-    void _applyKeepScreenOn() => settings.keepScreenOn.apply();
-
-    void _applyIsRotationLocked() {
-      if (!settings.isRotationLocked && !settings.useTvLayout) {
-        windowService.requestOrientation();
-      }
-    }
-
-    void applyForceTvLayout() {
-      _onTvLayoutChanged();
-      unawaited(_navigatorKey.currentState!.pushAndRemoveUntil(
-        MaterialPageRoute(
-          settings: const RouteSettings(name: HomePage.routeName),
-          builder: (_) => _getFirstPage(),
-        ),
-        (route) => false,
-      ));
-    }
-
-    final settingStream = settings.updateStream;
-    // app
-    settingStream.where((event) => event.key == SettingKeys.isInstalledAppAccessAllowedKey).listen((_) => _applyIsInstalledAppAccessAllowed());
-    settingStream.where((event) => event.key == SettingKeys.localeKey || event.key == SettingKeys.forceWesternArabicNumeralsKey).listen((_) => _applyLocale());
-    // display
-    settingStream.where((event) => event.key == SettingKeys.displayRefreshRateModeKey).listen((_) => _applyDisplayRefreshRateMode());
-    settingStream.where((event) => event.key == SettingKeys.maxBrightnessKey).listen((_) => _applyMaxBrightness());
-    settingStream.where((event) => event.key == SettingKeys.forceTvLayoutKey).listen((_) => applyForceTvLayout());
-    // navigation
-    settingStream.where((event) => event.key == SettingKeys.keepScreenOnKey).listen((_) => _applyKeepScreenOn());
-    // platform settings
-    settingStream.where((event) => event.key == SettingKeys.platformAccelerometerRotationKey).listen((_) => _applyIsRotationLocked());
-
-    _applyLocale();
-    _applyDisplayRefreshRateMode();
-    _applyMaxBrightness();
-    _applyKeepScreenOn();
-    _applyIsRotationLocked();
-  }
-
-  Future<void> _setupErrorReporting() async {
-    await reportService.init();
-    settings.updateStream.where((event) => event.key == SettingKeys.isErrorReportingAllowedKey).listen(
-          (_) => reportService.setCollectionEnabled(settings.isErrorReportingAllowed),
-        );
-    await reportService.setCollectionEnabled(settings.isErrorReportingAllowed);
-
-    FlutterError.onError = reportService.recordFlutterError;
-    final now = DateTime.now();
-    await reportService.setCustomKeys({
-      'build_mode': kReleaseMode
-          ? 'release'
-          : kProfileMode
-              ? 'profile'
-              : 'debug',
-      'has_mobile_services': mobileServices.isServiceAvailable,
-      'is_television': device.isTelevision,
-      'locales': WidgetsBinding.instance.platformDispatcher.locales.join(', '),
-      'time_zone': '${now.timeZoneName} (${now.timeZoneOffset})',
-    });
-    await reportService.log('Launch');
-    setState(() => _navigatorObservers = [
-          AvesApp.pageRouteObserver,
-          ReportingRouteTracker(),
-        ]);
-  }
-
-  // at this level `ModalRoute.of(context)` is null,
-  // so we use the global navigator as a workaround
-  String? getCurrentRouteName() {
-    String? currentRoute;
-    _navigatorKey.currentState?.popUntil((route) {
-      currentRoute = route.settings.name;
-      return true;
-    });
-    return currentRoute;
-  }
-
-  void _onNewIntent(Map? intentData) {
-    reportService.log('New intent data=$intentData');
-
-    if (_appModeNotifier.value == AppMode.main) {
-      // do not reset when relaunching the app, except when exiting by pop
-      final shouldReset = _exitedMainByPop;
-      _exitedMainByPop = false;
-
-      if (!shouldReset && (intentData ?? {}).values.nonNulls.isEmpty) {
-        reportService.log('Relaunch');
-        return;
-      }
-    }
-
-    if (intentData != null) {
-      final intentAction = intentData[IntentDataKeys.action] as String?;
-      if (intentAction == IntentActions.viewGeo) {
-        final locationZoom = parseGeoUri(intentData[IntentDataKeys.uri] as String?);
-        if (locationZoom != null && getCurrentRouteName() == EditEntryLocationDialog.routeName) {
-          // do not push a new route but pass the provided location to the dialog
-          final location = locationZoom.$1;
-          debugPrint('Use received location $location for input');
-          _intentEventBus.fire(LocationReceivedEvent(location));
-          return;
-        }
-      }
-    }
-
-    _navigatorKey.currentState!.pushReplacement(DirectMaterialPageRoute(
-      settings: const RouteSettings(name: HomePage.routeName),
-      builder: (_) => _getFirstPage(intentData: intentData),
-    ));
-  }
-
-  Future<void> _onAnalysisCompletion() async {
-    debugPrint('Analysis completed');
-    await _mediaStoreSource.loadCatalogMetadata();
-    await _mediaStoreSource.loadAddresses();
-    _mediaStoreSource.updateDerivedFilters();
-  }
-
-  void _onError(String? error) => reportService.recordError(error);
-
-  void _onAppModeChanged() {
-    final appMode = _appModeNotifier.value;
-    debugPrint('App mode set to $appMode');
-    switch (appMode) {
-      case AppMode.screenSaver:
-        // we cannot modify brightness without access to the activity
-        _screenBrightness = null;
-      default:
-        _screenBrightness = ScreenBrightness();
-    }
-  }
-}
-
-// Flutter has various overscroll indicator implementations for Android:
-// - `StretchingOverscrollIndicator`, default when using Material 3
-// - `GlowingOverscrollIndicator`, default when not using Material 3
-class AvesScrollBehavior extends MaterialScrollBehavior {
-  @override
-  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
-    final animate = context.select<Settings, bool>((v) => v.animate);
-    return animate
-        ? StretchingOverscrollIndicator(
-            axisDirection: details.direction,
-            child: child,
-          )
-        : child;
-  }
-}
-
-typedef TvMediaQueryModifier = MediaQueryData Function(MediaQueryData);
-
-class LocationReceivedEvent {
-  final LatLng location;
-
-  const LocationReceivedEvent(this.location);
 }

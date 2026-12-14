@@ -1,13 +1,15 @@
+import 'dart:ui' as ui;
+
 import 'package:aves/services/common/services.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // apply custom regional preferences on context localization
 // until this is fixed: https://github.com/flutter/flutter/issues/122274
 class MaterialLocalizationsRegionalizer extends StatefulWidget {
   final Widget child;
 
-  const MaterialLocalizationsRegionalizer({
+  const new({
     super.key,
     required this.child,
   });
@@ -49,16 +51,16 @@ class _MaterialLocalizationsRegionalizerState extends State<MaterialLocalization
 }
 
 class DerivedMaterialLocalizationsDelegate extends LocalizationsDelegate<MaterialLocalizations> {
-  final Locale locale;
+  final ui.Locale locale;
   final MaterialLocalizations localizations;
 
-  const DerivedMaterialLocalizationsDelegate(this.locale, this.localizations);
+  const new(this.locale, this.localizations);
 
   @override
-  bool isSupported(Locale locale) => locale == this.locale;
+  bool isSupported(ui.Locale locale) => locale == this.locale;
 
   @override
-  Future<MaterialLocalizations> load(Locale locale) async {
+  Future<MaterialLocalizations> load(ui.Locale locale) async {
     return SynchronousFuture<MaterialLocalizations>(localizations);
   }
 
@@ -70,10 +72,10 @@ class DerivedMaterialLocalizations extends MaterialLocalizations {
   final MaterialLocalizations parent;
   final int? _firstDayOfWeekIndex;
 
-  DerivedMaterialLocalizations({
+  new({
     required this.parent,
-    int? firstDayOfWeekIndex,
-  }) : _firstDayOfWeekIndex = firstDayOfWeekIndex;
+    this._firstDayOfWeekIndex,
+  });
 
   @override
   String aboutListTileTitle(String applicationName) => parent.aboutListTileTitle(applicationName);

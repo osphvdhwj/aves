@@ -1,8 +1,11 @@
+import 'package:aves/locale/aves_locale.dart';
+import 'package:aves/locale/calendar/calendar_utils.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/theme/colors.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/utils/file_utils.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -10,14 +13,16 @@ import 'package:provider/provider.dart';
 class QueryFilter extends CollectionFilter {
   static const type = 'query';
 
-  static final exactRegex = RegExp('^"(.*)"\$');
+  static final _exactRegex = RegExp('^"(.*)"\$');
+  static final _regexRegex = RegExp('^/(.*)/\$');
 
   final String query;
+  final ACalendar calendar;
   final bool colorful, live;
   late final EntryPredicate _test;
 
   @override
-  List<Object?> get props => [query, live, reversed];
+  List<Object?> get props => [query, calendar, live, reversed];
 
   static final _fieldPattern = RegExp(r'(.+)([=<>])(.+)');
   static final _fileSizePattern = RegExp(r'(\d+)([KMG])?');
@@ -33,7 +38,29 @@ class QueryFilter extends CollectionFilter {
   static const opLower = '<';
   static const opGreater = '>';
 
-  QueryFilter(this.query, {this.colorful = true, this.live = false, super.reversed = false}) {
+  new(
+    this.query,
+    this.calendar, {
+    this.colorful = true,
+    this.live = false,
+    super.reversed = false,
+  }) {
+    // allow regex queries wrapped with `/.../`
+    var matches = _regexRegex.allMatches(query);
+    if (matches.length == 1) {
+      try {
+        final regex = RegExp(matches.first.group(1)!);
+        _test = (entry) {
+          final title = entry.bestTitle;
+          return title != null && regex.hasMatch(title);
+        };
+      } on FormatException catch (_) {
+        // invalid regex
+        _test = (entry) => false;
+      }
+      return;
+    }
+
     var upQuery = query.toUpperCase();
 
     final test = fieldTest(upQuery);
@@ -49,7 +76,7 @@ class QueryFilter extends CollectionFilter {
     }
 
     // allow untrimmed queries wrapped with `"..."`
-    final matches = exactRegex.allMatches(upQuery);
+    matches = _exactRegex.allMatches(upQuery);
     if (matches.length == 1) {
       upQuery = matches.first.group(1)!;
     }
@@ -59,19 +86,21 @@ class QueryFilter extends CollectionFilter {
     _test = not ? (entry) => !testTitle(entry) : testTitle;
   }
 
-  factory QueryFilter.fromMap(Map<String, dynamic> json) {
+  factory fromMap(Map<String, Object?> json) {
     return QueryFilter(
-      json['query'],
-      reversed: json['reversed'] ?? false,
+      json['query'] as String,
+      ACalendar.values.safeByName(json['calendar'] as String?) ?? .gregorian,
+      reversed: json['reversed'] as bool? ?? false,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'query': query,
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'query': query,
+    if (calendar != .gregorian) 'calendar': calendar.name,
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
   EntryPredicate get positiveTest => _test;
@@ -99,7 +128,7 @@ class QueryFilter extends CollectionFilter {
   String get category => type;
 
   @override
-  String get key => '$type-$reversed-$query';
+  String get key => '$type-$reversed-${calendar.name}-$query';
 
   EntryPredicate? fieldTest(String upQuery) {
     var match = _fieldPattern.firstMatch(upQuery);
@@ -125,33 +154,48 @@ class QueryFilter extends CollectionFilter {
         }
       case keyContentYear:
         if (valueInt == null) return null;
+        final calOps = calendar.ops;
+        int getYear(AvesEntry entry) {
+          final date = entry.bestDate;
+          return date != null ? calOps.getYearMonthDay(date).$1 : 0;
+        }
         switch (op) {
           case opEqual:
-            return (entry) => (entry.bestDate?.year ?? 0) == valueInt;
+            return (entry) => getYear(entry) == valueInt;
           case opLower:
-            return (entry) => (entry.bestDate?.year ?? 0) < valueInt;
+            return (entry) => getYear(entry) < valueInt;
           case opGreater:
-            return (entry) => (entry.bestDate?.year ?? 0) > valueInt;
+            return (entry) => getYear(entry) > valueInt;
         }
       case keyContentMonth:
         if (valueInt == null) return null;
+        final calOps = calendar.ops;
+        int getMonth(AvesEntry entry) {
+          final date = entry.bestDate;
+          return date != null ? calOps.getYearMonthDay(date).$2 : 0;
+        }
         switch (op) {
           case opEqual:
-            return (entry) => (entry.bestDate?.month ?? 0) == valueInt;
+            return (entry) => getMonth(entry) == valueInt;
           case opLower:
-            return (entry) => (entry.bestDate?.month ?? 0) < valueInt;
+            return (entry) => getMonth(entry) < valueInt;
           case opGreater:
-            return (entry) => (entry.bestDate?.month ?? 0) > valueInt;
+            return (entry) => getMonth(entry) > valueInt;
         }
       case keyContentDay:
         if (valueInt == null) return null;
+        final calOps = calendar.ops;
+        int getDay(AvesEntry entry) {
+          final date = entry.bestDate;
+          return date != null ? calOps.getYearMonthDay(date).$3 : 0;
+        }
         switch (op) {
           case opEqual:
-            return (entry) => (entry.bestDate?.day ?? 0) == valueInt;
+            return (entry) => getDay(entry) == valueInt;
           case opLower:
-            return (entry) => (entry.bestDate?.day ?? 0) < valueInt;
+            return (entry) => getDay(entry) < valueInt;
           case opGreater:
-            return (entry) => (entry.bestDate?.day ?? 0) > valueInt;
+            return (entry) => getDay(entry) > valueInt;
         }
       case keyContentWidth:
         if (valueInt == null) return null;
@@ -182,16 +226,8 @@ class QueryFilter extends CollectionFilter {
         final valueInt = int.tryParse(valueString);
         if (valueInt == null) return null;
 
-        var bytes = valueInt;
         final multiplierString = match.group(2)?.trim();
-        switch (multiplierString) {
-          case 'K':
-            bytes *= kilo;
-          case 'M':
-            bytes *= mega;
-          case 'G':
-            bytes *= giga;
-        }
+        final bytes = applyFileSizeSuffix(multiplierString, valueInt);
 
         switch (op) {
           case opEqual:

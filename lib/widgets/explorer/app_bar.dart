@@ -1,36 +1,41 @@
 import 'dart:async';
 
 import 'package:aves/app_mode.dart';
+import 'package:aves/model/filters/filters.dart';
+import 'package:aves/model/filters/path.dart';
 import 'package:aves/model/settings/enums/accessibility_animations.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_source.dart';
+import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
-import 'package:aves/theme/themes.dart';
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves/view/view.dart';
-import 'package:aves/widgets/common/app_bar/app_bar_subtitle.dart';
-import 'package:aves/widgets/common/app_bar/app_bar_title.dart';
-import 'package:aves/widgets/common/app_bar/crumb_line.dart';
+import 'package:aves/widgets/collection/collection_page.dart';
+import 'package:aves/widgets/common/bars/app_bar/app_bar.dart';
+import 'package:aves/widgets/common/bars/app_bar/subtitle.dart';
+import 'package:aves/widgets/common/bars/app_bar/title.dart';
+import 'package:aves/widgets/common/bars/crumb_line.dart';
 import 'package:aves/widgets/common/basic/font_size_icon_theme.dart';
 import 'package:aves/widgets/common/basic/popup/menu_row.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:aves/widgets/common/identity/aves_app_bar.dart';
-import 'package:aves/widgets/common/search/route.dart';
+import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
+import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/dialogs/select_storage_dialog.dart';
+import 'package:aves/widgets/explorer/action_delegate.dart';
 import 'package:aves/widgets/explorer/crumb_line.dart';
-import 'package:aves/widgets/explorer/explorer_action_delegate.dart';
-import 'package:aves/widgets/search/collection_search_delegate.dart';
+import 'package:aves/widgets/search/collection_search_page_route.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ExplorerAppBar extends StatefulWidget {
   final ValueNotifier<VolumeRelativeDirectory?> directoryNotifier;
   final void Function(VolumeRelativeDirectory? dir) goToDir;
 
-  const ExplorerAppBar({
+  const new({
     super.key,
     required this.directoryNotifier,
     required this.goToDir,
@@ -42,6 +47,8 @@ class ExplorerAppBar extends StatefulWidget {
 
 class _ExplorerAppBarState extends State<ExplorerAppBar> with WidgetsBindingObserver {
   Set<StorageVolume> get _volumes => androidFileUtils.storageVolumes;
+
+  String? _pathOf(VolumeRelativeDirectory? dir) => dir != null ? pContext.join(dir.volumePath, dir.relativeDir) : null;
 
   @override
   void initState() {
@@ -59,7 +66,7 @@ class _ExplorerAppBarState extends State<ExplorerAppBar> with WidgetsBindingObse
   Widget build(BuildContext context) {
     return AvesAppBar(
       contentHeight: appBarContentHeight,
-      pinned: true,
+      pinned: false,
       leading: const DrawerButton(),
       title: _buildAppBarTitle(context),
       actions: _buildActions,
@@ -71,11 +78,24 @@ class _ExplorerAppBarState extends State<ExplorerAppBar> with WidgetsBindingObse
             height: CrumbLine.getPreferredHeight(MediaQuery.textScalerOf(context)),
             child: ValueListenableBuilder<VolumeRelativeDirectory?>(
               valueListenable: widget.directoryNotifier,
-              builder: (context, directory, child) {
+              builder: (context, contentsDirectory, child) {
+                WidgetBuilder? lastCrumbBuilder;
+                final canNavigate = context.select<ValueNotifier<AppMode>, bool>((v) => v.value.canNavigate);
+                if (canNavigate) {
+                  final dirPath = _pathOf(contentsDirectory);
+                  if (dirPath != null) {
+                    lastCrumbBuilder = (context) => AvesFilterChip(
+                      filter: PathFilter(dirPath),
+                      onTap: (filter) => _goToCollectionPage(context, filter),
+                      onLongPress: null,
+                    );
+                  }
+                }
                 return ExplorerCrumbLine(
                   key: const Key('crumbs'),
-                  directory: directory,
+                  directory: contentsDirectory,
                   onTap: widget.goToDir,
+                  lastCrumbBuilder: lastCrumbBuilder,
                 );
               },
             ),
@@ -87,13 +107,8 @@ class _ExplorerAppBarState extends State<ExplorerAppBar> with WidgetsBindingObse
 
   InteractiveAppBarTitle _buildAppBarTitle(BuildContext context) {
     final appMode = context.watch<ValueNotifier<AppMode>>().value;
-    Widget title = Text(
-      context.l10n.explorerPageTitle,
-      softWrap: false,
-      overflow: TextOverflow.fade,
-      maxLines: 1,
-    );
-    if (appMode == AppMode.main) {
+    Widget title = FadingLine(context.l10n.explorerPageTitle);
+    if (appMode == .main) {
       title = SourceStateAwareAppBarTitle(
         title: title,
         source: context.read<CollectionSource>(),
@@ -116,13 +131,7 @@ class _ExplorerAppBarState extends State<ExplorerAppBar> with WidgetsBindingObse
       if (_volumes.length > 1) _buildVolumeSelector(context),
       PopupMenuButton<ExplorerAction>(
         itemBuilder: (context) {
-          return [
-            ExplorerAction.addShortcut,
-            ExplorerAction.setHome,
-            ExplorerAction.hide,
-            null,
-            ExplorerAction.stats,
-          ].map<PopupMenuEntry<ExplorerAction>>((v) {
+          return ExplorerActions.appBarItemBrowsing.map<PopupMenuEntry<ExplorerAction>>((v) {
             if (v == null) return const PopupMenuDivider();
             return PopupMenuItem(
               value: v,
@@ -132,7 +141,7 @@ class _ExplorerAppBarState extends State<ExplorerAppBar> with WidgetsBindingObse
         },
         onSelected: (action) async {
           // wait for the popup menu to hide before proceeding with the action
-          await Future.delayed(animations.popUpAnimationDelay * timeDilation);
+          await Future.pause(animations.popUpAnimationDelay * timeDilation);
           final directory = widget.directoryNotifier.value;
           if (directory != null) {
             ExplorerActionDelegate(directory: directory).onActionSelected(context, action);
@@ -176,7 +185,7 @@ class _ExplorerAppBarState extends State<ExplorerAppBar> with WidgetsBindingObse
           }).toList();
           final volumePath = widget.directoryNotifier.value?.volumePath;
           final initialVolume = _volumes.firstWhereOrNull((v) => v.path == volumePath);
-          final volume = await showDialog<StorageVolume?>(
+          final volume = await showAvesDialog<StorageVolume?>(
             context: context,
             builder: (context) => SelectStorageDialog(initialVolume: initialVolume),
             routeSettings: const RouteSettings(name: SelectStorageDialog.routeName),
@@ -197,12 +206,15 @@ class _ExplorerAppBarState extends State<ExplorerAppBar> with WidgetsBindingObse
 
   void _goToSearch(BuildContext context) {
     Navigator.maybeOf(context)?.push(
-      SearchPageRoute(
-        delegate: CollectionSearchDelegate(
-          searchFieldLabel: context.l10n.searchCollectionFieldHint,
-          searchFieldStyle: Themes.searchFieldStyle(context),
-          source: context.read<CollectionSource>(),
-        ),
+      CollectionSearchPageRoute(context: context),
+    );
+  }
+
+  void _goToCollectionPage(BuildContext context, CollectionFilter filter) {
+    Navigator.maybeOf(context)?.push(
+      CollectionPage.buildMaterialPageRoute(
+        source: context.read<CollectionSource>(),
+        filters: {filter},
       ),
     );
   }

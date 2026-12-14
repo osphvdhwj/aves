@@ -2,12 +2,12 @@ import 'package:aves/ref/upnp.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:dlna_dart/dlna.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CastDialog extends StatefulWidget {
   static const routeName = '/dialog/cast';
 
-  const CastDialog({super.key});
+  const new({super.key});
 
   @override
   State<CastDialog> createState() => _CastDialogState();
@@ -23,10 +23,14 @@ class _CastDialogState extends State<CastDialog> {
 
     _dlnaManager.start().then((deviceManager) {
       deviceManager.devices.stream.listen((devices) {
-        _seenRenderers.addAll(Map.fromEntries(devices.entries.where((kv) => kv.value.info.deviceType == Upnp.upnpDeviceTypeMediaRenderer).map((kv) {
-          final device = kv.value;
-          return MapEntry(device.info.friendlyName, device);
-        })));
+        _seenRenderers.addAll(
+          Map.fromEntries(
+            devices.entries.where((kv) => kv.value.info.deviceType == Upnp.upnpDeviceTypeMediaRenderer).map((kv) {
+              final device = kv.value;
+              return MapEntry(device.info.friendlyName, device);
+            }),
+          ),
+        );
         setState(() {});
       });
     });
@@ -50,10 +54,12 @@ class _CastDialogState extends State<CastDialog> {
               child: CircularProgressIndicator(),
             ),
           ),
-        ..._seenRenderers.values.map((dev) => ListTile(
-              title: Text(dev.info.friendlyName),
-              onTap: () => Navigator.maybeOf(context)?.pop<DLNADevice>(dev),
-            )),
+        ..._seenRenderers.values.map(
+          (dev) => ListTile(
+            title: Text(dev.info.friendlyName),
+            onTap: () => Navigator.maybeOf(context)?.pop<DLNADevice>(dev),
+          ),
+        ),
       ],
       actions: const [
         CancelButton(),

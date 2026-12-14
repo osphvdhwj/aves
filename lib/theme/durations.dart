@@ -14,6 +14,7 @@ class ADurations {
   // common animations
   static const sweeperOpacityAnimation = Duration(milliseconds: 150);
   static const sweepingAnimation = Duration(milliseconds: 650);
+  static const rotatorAnimation = Duration(milliseconds: 650);
   static const dialogFieldReachAnimation = Duration(milliseconds: 300);
 
   static const appBarTitleAnimation = Duration(milliseconds: 300);
@@ -61,57 +62,41 @@ class ADurations {
   static const highlightScrollInitDelay = Duration(milliseconds: 800);
   static const motionPhotoAutoPlayDelay = Duration(milliseconds: 700);
   static const appInactiveReactionDelay = Duration(milliseconds: 300);
-  static const videoOverlayHideDelay = Duration(milliseconds: 500);
   static const videoProgressTimerInterval = Duration(milliseconds: 300);
   static const doubleBackTimerDelay = Duration(milliseconds: 1000);
   static const softKeyboardDisplayDelay = Duration(milliseconds: 300);
   static const searchDebounceDelay = Duration(milliseconds: 250);
   static const mediaContentChangeDebounceDelay = Duration(milliseconds: 1000);
-  static const viewerThumbnailScrollDebounceDelay = Duration(milliseconds: 1000);
   static const mapInfoDebounceDelay = Duration(milliseconds: 150);
   static const mapIdleDebounceDelay = Duration(milliseconds: 100);
 }
 
 @immutable
-class DurationsData {
+class const DurationsData({
   // common animations
-  final Duration expansionTileAnimation;
-  final Duration formTransition;
-  final Duration formTextStyleTransition;
-  final Duration textDiffAnimation;
-  final Duration chartTransition;
-  final Duration iconAnimation;
-  final Duration staggeredAnimation;
-  final Duration staggeredAnimationPageTarget;
-  final Duration quickChooserAnimation;
-  final Duration tvImageFocusAnimation;
-
+  final Duration barContentAnimation = const Duration(milliseconds: 400),
+  final Duration expansionTileAnimation = const Duration(milliseconds: 200),
+  final Duration formTransition = const Duration(milliseconds: 200),
+  final Duration formTextStyleTransition = const Duration(milliseconds: 800),
+  final Duration textDiffAnimation = const Duration(milliseconds: 150),
+  final Duration chartTransition = const Duration(milliseconds: 400),
+  final Duration iconAnimation = const Duration(milliseconds: 300),
+  final Duration staggeredAnimation = const Duration(milliseconds: 375),
+  final Duration staggeredAnimationPageTarget = const Duration(milliseconds: 800),
+  final Duration quickChooserAnimation = const Duration(milliseconds: 100),
+  final Duration tvImageFocusAnimation = const Duration(milliseconds: 150),
   // viewer animations
-  final Duration viewerHorizontalPageScrollAnimation;
-  final Duration viewerOverlayAnimation;
-  final Duration viewerOverlayChangeAnimation;
-
+  final Duration viewerRouteTransitionDuration = ADurations.pageTransitionExact,
+  final Duration viewerHorizontalPageScrollAnimation = const Duration(milliseconds: 400),
+  final Duration viewerOverlayAnimation = const Duration(milliseconds: 200),
+  final Duration viewerOverlayChangeAnimation = const Duration(milliseconds: 150),
+}) {
   // delays & refresh intervals
-  final Duration staggeredAnimationDelay;
+  final Duration staggeredAnimationDelay = staggeredAnimation ~/ 6;
 
-  const DurationsData({
-    this.expansionTileAnimation = const Duration(milliseconds: 200),
-    this.formTransition = const Duration(milliseconds: 200),
-    this.formTextStyleTransition = const Duration(milliseconds: 800),
-    this.textDiffAnimation = const Duration(milliseconds: 150),
-    this.chartTransition = const Duration(milliseconds: 400),
-    this.iconAnimation = const Duration(milliseconds: 300),
-    this.staggeredAnimation = const Duration(milliseconds: 375),
-    this.staggeredAnimationPageTarget = const Duration(milliseconds: 800),
-    this.quickChooserAnimation = const Duration(milliseconds: 100),
-    this.tvImageFocusAnimation = const Duration(milliseconds: 150),
-    this.viewerHorizontalPageScrollAnimation = const Duration(milliseconds: 400),
-    this.viewerOverlayAnimation = const Duration(milliseconds: 200),
-    this.viewerOverlayChangeAnimation = const Duration(milliseconds: 150),
-  }) : staggeredAnimationDelay = staggeredAnimation ~/ 6;
-
-  factory DurationsData.noAnimation() {
+  factory noAnimation() {
     return DurationsData(
+      barContentAnimation: Duration.zero,
       // as of Flutter v2.5.1, `ExpansionPanelList` throws if animation duration is zero
       expansionTileAnimation: const Duration(microseconds: 1),
       formTransition: Duration.zero,
@@ -123,6 +108,7 @@ class DurationsData {
       staggeredAnimationPageTarget: Duration.zero,
       quickChooserAnimation: Duration.zero,
       tvImageFocusAnimation: Duration.zero,
+      viewerRouteTransitionDuration: Duration.zero,
       viewerHorizontalPageScrollAnimation: Duration.zero,
       viewerOverlayAnimation: Duration.zero,
       viewerOverlayChangeAnimation: Duration.zero,

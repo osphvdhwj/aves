@@ -7,17 +7,17 @@ import 'package:aves/widgets/common/basic/text/change_highlight.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AboutTranslators extends StatelessWidget {
-  const AboutTranslators({super.key});
+  const new({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: .start,
         children: [
           AboutSectionTitle(text: context.l10n.aboutTranslatorsSectionTitle),
           const SizedBox(height: 8),
@@ -40,7 +40,7 @@ class _RandomTextSpanHighlighter extends StatefulWidget {
   final List<String> spans;
   final Color color;
 
-  const _RandomTextSpanHighlighter({
+  const new({
     required this.spans,
     required this.color,
   });
@@ -50,9 +50,9 @@ class _RandomTextSpanHighlighter extends StatefulWidget {
 }
 
 class _RandomTextSpanHighlighterState extends State<_RandomTextSpanHighlighter> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+  late final AnimationController _animationController;
   late final CurvedAnimation _animation;
-  late final Animation<TextStyle> _animatedStyle;
+  late final Animation<TextStyle> _styleTween;
   late final TextStyle _baseStyle;
   int _highlightedIndex = 0;
 
@@ -67,7 +67,7 @@ class _RandomTextSpanHighlighterState extends State<_RandomTextSpanHighlighter> 
         Shadow(
           color: color.withValues(alpha: 0),
           blurRadius: 0,
-        )
+        ),
       ],
     );
     final highlightStyle = TextStyle(
@@ -76,32 +76,33 @@ class _RandomTextSpanHighlighterState extends State<_RandomTextSpanHighlighter> 
         Shadow(
           color: color.withValues(alpha: 1),
           blurRadius: 3,
-        )
+        ),
       ],
     );
 
-    _controller = AnimationController(
-      duration: const Duration(seconds: 1),
-      vsync: this,
-    )
-      ..addListener(() => setState(() {}))
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.forward) {
-          _highlightedIndex = Random().nextInt(widget.spans.length);
-        }
-      })
-      ..repeat(reverse: true);
+    _animationController =
+        AnimationController(
+            duration: const Duration(seconds: 1),
+            vsync: this,
+          )
+          ..addListener(() => setState(() {}))
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.forward) {
+              _highlightedIndex = Random().nextInt(widget.spans.length);
+            }
+          })
+          ..repeat(reverse: true);
     _animation = CurvedAnimation(
-      parent: _controller,
+      parent: _animationController,
       curve: Curves.easeInOutCubic,
     );
-    _animatedStyle = ShadowedTextStyleTween(begin: _baseStyle, end: highlightStyle).animate(_animation);
+    _styleTween = ShadowedTextStyleTween(begin: _baseStyle, end: highlightStyle).animate(_animation);
   }
 
   @override
   void dispose() {
     _animation.dispose();
-    _controller.dispose();
+    _animationController.dispose();
     super.dispose();
   }
 
@@ -110,10 +111,12 @@ class _RandomTextSpanHighlighterState extends State<_RandomTextSpanHighlighter> 
     return Text.rich(
       TextSpan(
         children: [
-          ...widget.spans.expandIndexed((i, v) => [
-                if (i != 0) const TextSpan(text: AText.separator),
-                TextSpan(text: '${Unicode.FSI}$v${Unicode.PDI}', style: i == _highlightedIndex ? _animatedStyle.value : _baseStyle),
-              ])
+          ...widget.spans.expandIndexed(
+            (i, v) => [
+              if (i != 0) const TextSpan(text: AText.separator),
+              TextSpan(text: '${Unicode.FSI}$v${Unicode.PDI}', style: i == _highlightedIndex ? _styleTween.value : _baseStyle),
+            ],
+          ),
         ],
       ),
     );

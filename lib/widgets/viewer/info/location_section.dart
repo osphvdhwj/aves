@@ -16,7 +16,7 @@ import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/map/map_page.dart';
 import 'package:aves/widgets/viewer/info/common.dart';
 import 'package:aves_map/aves_map.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class LocationSection extends StatefulWidget {
@@ -26,7 +26,7 @@ class LocationSection extends StatefulWidget {
   final ValueNotifier<bool> isScrollingNotifier;
   final AFilterCallback onFilterSelection;
 
-  const LocationSection({
+  const new({
     super.key,
     required this.collection,
     required this.entry,
@@ -62,6 +62,7 @@ class _LocationSectionState extends State<LocationSection> {
   @override
   void dispose() {
     _unregisterWidget(widget);
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -87,7 +88,7 @@ class _LocationSectionState extends State<LocationSection> {
         return false;
       },
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: .start,
         children: [
           if (widget.showTitle) const SectionRow(icon: AIcons.location),
           MapTheme(
@@ -106,8 +107,8 @@ class _LocationSectionState extends State<LocationSection> {
               openMapPage: collection != null ? _openMapPage : null,
             ),
           ),
-          AnimatedBuilder(
-            animation: entry.addressChangeNotifier,
+          ListenableBuilder(
+            listenable: entry.addressChangeNotifier,
             builder: (context, child) {
               final filters = <LocationFilter>[];
               if (entry.hasAddress) {
@@ -121,7 +122,7 @@ class _LocationSectionState extends State<LocationSection> {
               }
 
               return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: .start,
                 children: [
                   _AddressInfoGroup(entry: entry),
                   if (filters.isNotEmpty)
@@ -131,10 +132,12 @@ class _LocationSectionState extends State<LocationSection> {
                         spacing: 8,
                         runSpacing: 8,
                         children: filters
-                            .map((filter) => AvesFilterChip(
-                                  filter: filter,
-                                  onTap: widget.onFilterSelection,
-                                ))
+                            .map(
+                              (filter) => AvesFilterChip(
+                                filter: filter,
+                                onTap: widget.onFilterSelection,
+                              ),
+                            )
                             .toList(),
                       ),
                     ),
@@ -189,7 +192,7 @@ class _LocationSectionState extends State<LocationSection> {
 class _AddressInfoGroup extends StatefulWidget {
   final AvesEntry entry;
 
-  const _AddressInfoGroup({required this.entry});
+  const new({required this.entry});
 
   @override
   State<_AddressInfoGroup> createState() => _AddressInfoGroupState();
@@ -205,7 +208,7 @@ class _AddressInfoGroupState extends State<_AddressInfoGroup> {
     super.initState();
     _addressLineLoader = availability.canLocatePlaces.then((connected) {
       if (connected) {
-        return entry.findAddressLine(geocoderLocale: settings.appliedLocale);
+        return entry.findAddressLine(geocoderLocale: settings.avesLocale);
       }
       return null;
     });

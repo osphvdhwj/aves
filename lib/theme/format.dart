@@ -1,15 +1,21 @@
+import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/theme/text.dart';
-import 'package:intl/intl.dart';
 
-String formatDay(DateTime date, String locale) => DateFormat.yMMMd(locale).format(date);
+String formatDay(DateTime date, AvesLocale locale) {
+  return locale.yMMMd(date);
+}
 
-String formatTime(DateTime date, String locale, bool use24hour) => (use24hour ? DateFormat.Hm(locale) : DateFormat.jm(locale)).format(date);
+String formatTime(DateTime date, AvesLocale locale, bool use24hour) {
+  final formatter = use24hour ? locale.Hm : locale.jm;
+  return formatter(date);
+}
 
-String formatDateTime(DateTime date, String locale, bool use24hour) => [
-      formatDay(date, locale),
-      formatTime(date, locale, use24hour),
-    ].join(AText.separator);
+String formatDateTime(DateTime date, AvesLocale locale, bool use24hour) => [
+  formatDay(date, locale),
+  formatTime(date, locale, use24hour),
+].join(AText.separator);
 
+// TODO TLAD [l10n] use locale formatter
 String formatFriendlyDuration(Duration d) {
   final isNegative = d.isNegative;
   final sign = isNegative ? '-' : '';
@@ -31,4 +37,15 @@ String formatPreciseDuration(Duration d) {
   final minutes = (d.inMinutes.remainder(Duration.minutesPerHour)).toString().padLeft(2, '0');
   final hours = (d.inHours).toString().padLeft(2, '0');
   return '$hours:$minutes:$seconds.$millis';
+}
+
+String formatTimeZoneOffset(Duration d) {
+  final isNegative = d.isNegative;
+  final sign = isNegative ? '-' : '+';
+  d = d.abs();
+  final hours = d.inHours;
+  d -= Duration(hours: hours);
+  final minutes = d.inMinutes;
+
+  return '$sign$hours:${minutes.toString().padLeft(2, '0')}';
 }

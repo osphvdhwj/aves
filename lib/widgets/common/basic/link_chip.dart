@@ -1,6 +1,7 @@
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/aves_app.dart';
-import 'package:flutter/material.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LinkChip extends StatelessWidget {
   final Widget? leading;
@@ -12,7 +13,7 @@ class LinkChip extends StatelessWidget {
 
   static const borderRadius = BorderRadius.all(Radius.circular(8));
 
-  const LinkChip({
+  const new({
     super.key,
     this.leading,
     required this.text,
@@ -32,19 +33,14 @@ class LinkChip extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             children: [
               if (leading != null) ...[
                 leading!,
                 const SizedBox(width: 8),
               ],
               Flexible(
-                child: Text(
-                  text,
-                  softWrap: false,
-                  overflow: TextOverflow.fade,
-                  maxLines: 1,
-                ),
+                child: FadingLine(text),
               ),
               const SizedBox(width: 8),
               Builder(

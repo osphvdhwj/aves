@@ -4,20 +4,16 @@ import 'package:aves/view/view.dart';
 import 'package:aves/widgets/common/action_controls/quick_choosers/common/button.dart';
 import 'package:aves/widgets/common/action_controls/quick_choosers/share_chooser.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class ShareButton extends ChooserQuickButton<ShareAction> {
-  final Set<AvesEntry> entries;
-
-  const ShareButton({
-    super.key,
-    required super.blurred,
-    required this.entries,
-    super.onChooserValue,
-    super.focusNode,
-    required super.onPressed,
-  });
-
+class const ShareButton({
+  super.key,
+  required super.blurred,
+  required final Set<AvesEntry> entries,
+  super.onChooserValues,
+  super.focusNode,
+  required super.onPressed,
+}) extends ChooserQuickButton<ShareAction> {
   @override
   State<ShareButton> createState() => _ShareButtonState();
 }
@@ -35,11 +31,11 @@ class _ShareButtonState extends ChooserQuickButtonState<ShareButton, ShareAction
   bool get hasChooser => super.hasChooser && options.isNotEmpty;
 
   List<ShareAction> get options => [
-        if (widget.entries.any((entry) => entry.isMotionPhoto)) ...[
-          ShareAction.imageOnly,
-          ShareAction.videoOnly,
-        ],
-      ];
+    if (widget.entries.any((entry) => entry.isMotionPhoto)) ...[
+      ShareAction.imageOnly,
+      ShareAction.videoOnly,
+    ],
+  ];
 
   @override
   Widget buildChooser(Animation<double> animation, PopupMenuPosition chooserPosition) {
@@ -49,7 +45,7 @@ class _ShareButtonState extends ChooserQuickButtonState<ShareButton, ShareAction
         scale: animation,
         alignment: chooserPosition == PopupMenuPosition.over ? Alignment.bottomCenter : Alignment.topCenter,
         child: ShareQuickChooser(
-          valueNotifier: chooserValueNotifier,
+          valuesNotifier: chooserValuesNotifier,
           options: options,
           blurred: widget.blurred,
           chooserPosition: chooserPosition,

@@ -4,17 +4,13 @@ import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/providers/media_query_data_provider.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class EditEntryRatingDialog extends StatefulWidget {
+class const EditEntryRatingDialog ({
+  super.key,
+  required final AvesEntry entry,
+}) extends StatefulWidget {
   static const routeName = '/dialog/edit_entry_rating';
-
-  final AvesEntry entry;
-
-  const EditEntryRatingDialog({
-    super.key,
-    required this.entry,
-  });
 
   @override
   State<EditEntryRatingDialog> createState() => _EditEntryRatingDialogState();
@@ -48,68 +44,73 @@ class _EditEntryRatingDialogState extends State<EditEntryRatingDialog> {
         data: TooltipTheme.of(context).copyWith(
           preferBelow: false,
         ),
-        child: Builder(builder: (context) {
-          final l10n = context.l10n;
+        child: Builder(
+          builder: (context) {
+            final l10n = context.l10n;
 
-          return AvesDialog(
-            title: l10n.editEntryRatingDialogTitle,
-            scrollableContent: [
-              RadioListTile<_RatingAction>(
-                value: _RatingAction.set,
-                groupValue: _action,
-                onChanged: (v) => setState(() => _action = v!),
-                title: Wrap(
-                  children: [
-                    ...List.generate(5, (i) {
-                      final thisRating = i + 1;
-                      final disabled = _rating < thisRating;
-                      return GestureDetector(
-                        onTap: () => setState(() {
-                          _action = _RatingAction.set;
-                          _rating = thisRating;
-                        }),
-                        behavior: HitTestBehavior.opaque,
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Icon(
-                            AIcons.rating,
-                            fill: disabled ? 0 : 1,
-                            color: disabled ? AColors.starDisabled : AColors.starEnabled,
-                          ),
+            return AvesDialog(
+              title: l10n.editEntryRatingDialogTitle,
+              scrollableContent: [
+                RadioGroup(
+                  groupValue: _action,
+                  onChanged: (v) {
+                    if (v != _RatingAction.set) {
+                      _rating = 0;
+                    }
+                    setState(() => _action = v!);
+                  },
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    children: [
+                      RadioListTile<_RatingAction>(
+                        value: _RatingAction.set,
+                        title: Wrap(
+                          children: [
+                            ...List.generate(5, (i) {
+                              final thisRating = i + 1;
+                              final disabled = _rating < thisRating;
+                              return GestureDetector(
+                                onTap: () =>
+                                    setState(() {
+                                      _action = _RatingAction.set;
+                                      _rating = thisRating;
+                                    }),
+                                behavior: .opaque,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    AIcons.rating,
+                                    fill: disabled ? 0 : 1,
+                                    color: disabled ? AColors.starDisabled : AColors.starEnabled,
+                                  ),
+                                ),
+                              );
+                            }),
+                          ],
                         ),
-                      );
-                    })
-                  ],
+                      ),
+                      RadioListTile<_RatingAction>(
+                        value: _RatingAction.rejected,
+                        title: Text(l10n.filterRatingRejectedLabel),
+                      ),
+                      RadioListTile<_RatingAction>(
+                        value: _RatingAction.unrated,
+                        title: Text(l10n.filterNoRatingLabel),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              RadioListTile<_RatingAction>(
-                value: _RatingAction.rejected,
-                groupValue: _action,
-                onChanged: (v) => setState(() {
-                  _action = v!;
-                  _rating = 0;
-                }),
-                title: Text(l10n.filterRatingRejectedLabel),
-              ),
-              RadioListTile<_RatingAction>(
-                value: _RatingAction.unrated,
-                groupValue: _action,
-                onChanged: (v) => setState(() {
-                  _action = v!;
-                  _rating = 0;
-                }),
-                title: Text(l10n.filterNoRatingLabel),
-              ),
-            ],
-            actions: [
-              const CancelButton(),
-              TextButton(
-                onPressed: isValid ? () => _submit(context) : null,
-                child: Text(l10n.applyButtonLabel),
-              ),
-            ],
-          );
-        }),
+              ],
+              actions: [
+                const CancelButton(),
+                TextButton(
+                  onPressed: isValid ? () => _submit(context) : null,
+                  child: Text(l10n.applyButtonLabel),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -119,14 +120,14 @@ class _EditEntryRatingDialogState extends State<EditEntryRatingDialog> {
   void _submit(BuildContext context) {
     late int entryRating;
     switch (_action) {
-      case _RatingAction.set:
+      case .set:
         entryRating = _rating;
-      case _RatingAction.rejected:
+      case .rejected:
         entryRating = -1;
-      case _RatingAction.unrated:
+      case .unrated:
         entryRating = 0;
     }
-    Navigator.maybeOf(context)?.pop(entryRating);
+    Navigator.maybeOf(context)?.pop<int>(entryRating);
   }
 }
 

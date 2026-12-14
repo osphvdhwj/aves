@@ -1,21 +1,18 @@
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/styles.dart';
-import 'package:flutter/material.dart';
+import 'package:aves/widgets/common/extensions/build_context.dart';
+import 'package:material_ui/material_ui.dart';
 
-class AboutSectionTitle extends StatelessWidget {
-  final String text;
-
-  const AboutSectionTitle({
-    super.key,
-    required this.text,
-  });
-
+class const AboutSectionTitle({
+  super.key,
+  required final String text,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget child = Container(
-      alignment: AlignmentDirectional.centerStart,
+      alignment: .centerStart,
       constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
-      child: Text(text, style: AStyles.knownTitleText),
+      child: Text(text, style: AStyles.sectionTitleStyle(context.knownLocale)),
     );
 
     if (settings.useTvLayout) {
@@ -24,7 +21,7 @@ class AboutSectionTitle extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             children: [
               child,
             ],

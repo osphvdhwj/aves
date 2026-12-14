@@ -3,37 +3,20 @@ import 'package:aves_magnifier/src/pan/edge_hit_detector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
-class MagnifierGestureDetector extends StatefulWidget {
-  final EdgeHitDetector hitDetector;
-
-  final void Function(ScaleStartDetails details, bool doubleTap)? onScaleStart;
-  final GestureScaleUpdateCallback? onScaleUpdate;
-  final GestureScaleEndCallback? onScaleEnd;
-
-  final GestureTapDownCallback? onTapDown;
-  final GestureTapUpCallback? onTapUp;
-  final GestureLongPressCallback? onLongPress;
-  final GestureTapDownCallback? onDoubleTap;
-
-  final MagnifierDoubleTapPredicate? allowDoubleTap;
-  final HitTestBehavior? behavior;
-  final Widget? child;
-
-  const MagnifierGestureDetector({
-    super.key,
-    required this.hitDetector,
-    this.onScaleStart,
-    this.onScaleUpdate,
-    this.onScaleEnd,
-    this.onTapDown,
-    this.onTapUp,
-    this.onLongPress,
-    this.onDoubleTap,
-    this.allowDoubleTap,
-    this.behavior,
-    this.child,
-  });
-
+class const MagnifierGestureDetector({
+  super.key,
+  required final EdgeHitDetector hitDetector,
+  final void Function(ScaleStartDetails details, bool doubleTap)? onScaleStart,
+  final GestureScaleUpdateCallback? onScaleUpdate,
+  final GestureScaleEndCallback? onScaleEnd,
+  final GestureTapDownCallback? onTapDown,
+  final GestureTapUpCallback? onTapUp,
+  final GestureLongPressCallback? onLongPress,
+  final GestureTapDownCallback? onDoubleTap,
+  final MagnifierDoubleTapPredicate? allowDoubleTap,
+  final HitTestBehavior? behavior,
+  final Widget? child,
+}) extends StatefulWidget {
   @override
   State<MagnifierGestureDetector> createState() => _MagnifierGestureDetectorState();
 }
@@ -115,7 +98,7 @@ class _MagnifierGestureDetectorState extends State<MagnifierGestureDetector> {
 
     return RawGestureDetector(
       gestures: gestures,
-      behavior: widget.behavior ?? HitTestBehavior.translucent,
+      behavior: widget.behavior ?? .translucent,
       child: widget.child,
     );
   }
@@ -129,16 +112,12 @@ class _MagnifierGestureDetectorState extends State<MagnifierGestureDetector> {
   }
 }
 
-class MagnifierDoubleTapGestureRecognizer extends DoubleTapGestureRecognizer {
-  final MagnifierDoubleTapPredicate allowDoubleTap;
-
-  MagnifierDoubleTapGestureRecognizer({
-    super.debugOwner,
-    super.supportedDevices,
-    super.allowedButtonsFilter,
-    required this.allowDoubleTap,
-  });
-
+class MagnifierDoubleTapGestureRecognizer({
+  super.debugOwner,
+  super.supportedDevices,
+  super.allowedButtonsFilter,
+  required final MagnifierDoubleTapPredicate allowDoubleTap,
+}) extends DoubleTapGestureRecognizer {
   @override
   bool isPointerAllowed(PointerDownEvent event) {
     if (!allowDoubleTap(event.localPosition)) {

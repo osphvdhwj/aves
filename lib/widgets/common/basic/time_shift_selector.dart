@@ -1,14 +1,13 @@
-import 'package:aves/ref/locales.dart';
-import 'package:aves/utils/time_utils.dart';
+import 'package:aves/locale/ui.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/widgets/common/basic/wheel.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 class TimeShiftSelector extends StatefulWidget {
   final TimeShiftController controller;
 
-  const TimeShiftSelector({
+  const new({
     super.key,
     required this.controller,
   });
@@ -60,14 +59,14 @@ class _TimeShiftSelectorState extends State<TimeShiftSelector> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final timeComponentFormatter = NumberFormat('0', context.locale);
+    final timeComponentFormatter = settings.avesLocale.decimalNumberFormat();
 
     const textStyle = TextStyle(fontSize: 34);
     const digitsAlign = TextAlign.right;
 
     return Center(
       child: Table(
-        textDirection: timeComponentsDirection,
+        textDirection: kTimeComponentsDirection,
         children: [
           TableRow(
             children: [
@@ -85,14 +84,14 @@ class _TimeShiftSelectorState extends State<TimeShiftSelector> {
                 valueNotifier: _shiftSign,
                 values: const [_positiveSign, _negativeSign],
                 textStyle: textStyle,
-                textAlign: TextAlign.center,
+                textAlign: .center,
                 format: (v) => v,
               ),
               Align(
-                alignment: Alignment.centerRight,
+                alignment: .centerRight,
                 child: WheelSelector(
                   valueNotifier: _shiftHour,
-                  values: List.generate(hoursInDay, (i) => i),
+                  values: List.generate(Duration.hoursPerDay, (i) => i),
                   textStyle: textStyle,
                   textAlign: digitsAlign,
                   format: timeComponentFormatter.format,
@@ -103,10 +102,10 @@ class _TimeShiftSelectorState extends State<TimeShiftSelector> {
                 style: textStyle,
               ),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: .centerLeft,
                 child: WheelSelector(
                   valueNotifier: _shiftMinute,
-                  values: List.generate(minutesInHour, (i) => i),
+                  values: List.generate(Duration.minutesPerHour, (i) => i),
                   textStyle: textStyle,
                   textAlign: digitsAlign,
                   format: timeComponentFormatter.format,
@@ -117,17 +116,17 @@ class _TimeShiftSelectorState extends State<TimeShiftSelector> {
                 style: textStyle,
               ),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: .centerLeft,
                 child: WheelSelector(
                   valueNotifier: _shiftSecond,
-                  values: List.generate(secondsInMinute, (i) => i),
+                  values: List.generate(Duration.secondsPerMinute, (i) => i),
                   textStyle: textStyle,
                   textAlign: digitsAlign,
                   format: timeComponentFormatter.format,
                 ),
               ),
             ],
-          )
+          ),
         ],
         defaultColumnWidth: const IntrinsicColumnWidth(),
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
@@ -148,5 +147,5 @@ class TimeShiftController {
   final Duration initialValue;
   Duration value;
 
-  TimeShiftController({required this.initialValue}) : value = initialValue;
+  new({required this.initialValue}) : value = initialValue;
 }

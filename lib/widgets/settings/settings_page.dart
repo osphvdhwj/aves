@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/widgets/common/extensions/media_query.dart';
@@ -14,9 +12,9 @@ import 'package:aves/widgets/settings/settings_tv_page.dart';
 import 'package:aves/widgets/settings/thumbnails/thumbnails.dart';
 import 'package:aves/widgets/settings/video/video.dart';
 import 'package:aves/widgets/settings/viewer/viewer.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -33,7 +31,7 @@ class SettingsPage extends StatelessWidget {
     LanguageSection(),
   ];
 
-  const SettingsPage({super.key});
+  const new({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -45,14 +43,10 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-class SettingsListView extends StatelessWidget {
-  final List<Widget> children;
-
-  const SettingsListView({
-    super.key,
-    required this.children,
-  });
-
+class const SettingsListView({
+  super.key,
+  required final List<Widget> children,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -64,11 +58,11 @@ class SettingsListView extends StatelessWidget {
         ),
       ),
       child: Selector<MediaQueryData, double>(
-        selector: (context, mq) => max(mq.effectiveBottomPadding, mq.systemGestureInsets.bottom),
-        builder: (context, mqPaddingBottom, child) {
+        selector: (context, mq) => mq.safeBottomPadding,
+        builder: (context, safeBottomPadding, child) {
           final durations = context.watch<DurationsData>();
           return ListView(
-            padding: const EdgeInsets.all(8) + EdgeInsets.only(bottom: mqPaddingBottom),
+            padding: const EdgeInsets.all(8) + EdgeInsets.only(bottom: safeBottomPadding),
             children: AnimationConfiguration.toStaggeredList(
               duration: durations.staggeredAnimation,
               delay: durations.staggeredAnimationDelay * timeDilation,

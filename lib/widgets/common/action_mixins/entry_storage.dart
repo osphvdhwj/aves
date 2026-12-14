@@ -11,7 +11,6 @@ import 'package:aves/model/favourites.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/trash.dart';
 import 'package:aves/model/highlight.dart';
-import 'package:aves/model/metadata/date_modifier.dart';
 import 'package:aves/model/multipage.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_lens.dart';
@@ -25,22 +24,23 @@ import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/themes.dart';
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
-import 'package:aves/widgets/collection/entry_set_action_delegate.dart';
+import 'package:aves/widgets/common/action_mixins/entry_editor.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/action_mixins/permission_aware.dart';
 import 'package:aves/widgets/common/action_mixins/size_aware.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_confirmation_dialog.dart';
+import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/dialogs/pick_dialogs/album_pick_page.dart';
 import 'package:aves/widgets/dialogs/selection_dialogs/single_selection.dart';
 import 'package:aves/widgets/filter_grids/common/enums.dart';
 import 'package:aves/widgets/viewer/controls/notifications.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
+mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, EntryEditorMixin {
   // returns whether it completed the action (with or without failures)
   Future<bool> doExport(BuildContext context, Set<AvesEntry> targetEntries, EntryConvertOptions options) async {
     final destinationAlbumFilter = await pickAlbum(
@@ -81,7 +81,7 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
     final destinationDirectory = Directory(destinationAlbum);
     final destinationExtension = MimeTypes.extensionFor(options.mimeType);
     final names = [
-      ...selection.map((v) => '${v.filenameWithoutExtension}$destinationExtension'),
+      ...selection.map((v) => '${v.fileNameWithoutExtension}$destinationExtension'),
       // do not guard up front based on directory existence,
       // as conflicts could be within moved entries scattered across multiple albums
       if (await destinationDirectory.exists()) ...destinationDirectory.listSync().map((v) => pContext.basename(v.path)),
@@ -89,7 +89,7 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
     // case insensitive comparison
     final uniqueNames = names.toSet();
     if (uniqueNames.length < names.length) {
-      final value = await showDialog<NameConflictStrategy>(
+      final value = await showAvesDialog<NameConflictStrategy>(
         context: context,
         builder: (context) => AvesSingleSelectionDialog<NameConflictStrategy>(
           initialValue: nameConflictStrategy,
@@ -119,7 +119,7 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
         final successOps = processed.where((op) => op.success).toSet();
         final exportedOps = successOps.where((op) => !op.skipped && op.newFields[EntryFields.uri] != null).toSet();
         final newUris = exportedOps.map((op) => op.newFields[EntryFields.uri] as String).toSet();
-        final isMainMode = context.read<ValueNotifier<AppMode>>().value == AppMode.main;
+        final isMainMode = context.read<ValueNotifier<AppMode>>().value == .main;
 
         // check source favourite status
         final favouriteSourceUris = selection.where((entry) => entry.isFavourite).map((entry) => entry.uri).toSet();
@@ -133,11 +133,13 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
         });
 
         source.resumeMonitoring();
-        unawaited(source.refreshUris(newUris).then((_) {
-          // transfer favourite status on exports
-          final newFavouriteEntries = source.allEntries.where((entry) => favouriteNewUris.contains(entry.uri)).toSet();
-          favourites.add(newFavouriteEntries);
-        }));
+        unawaited(
+          source.refreshUris(newUris).then((_) {
+            // transfer favourite status on exports
+            final newFavouriteEntries = source.allEntries.where((entry) => favouriteNewUris.contains(entry.uri)).toSet();
+            favourites.add(newFavouriteEntries);
+          }),
+        );
 
         // get navigator beforehand because
         // local context may be deactivated when action is triggered after navigation
@@ -148,13 +150,10 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
                 onPressed: () {
                   if (navigator != null) {
                     navigator.pushAndRemoveUntil(
-                      MaterialPageRoute(
-                        settings: const RouteSettings(name: CollectionPage.routeName),
-                        builder: (context) => CollectionPage(
-                          source: source,
-                          filters: {StoredAlbumFilter(destinationAlbum, source.getStoredAlbumDisplayName(context, destinationAlbum))},
-                          highlightTest: (entry) => newUris.contains(entry.uri),
-                        ),
+                      CollectionPage.buildMaterialPageRoute(
+                        source: source,
+                        filters: {StoredAlbumFilter(destinationAlbum, source.getStoredAlbumDisplayName(context, destinationAlbum))},
+                        highlightTest: (entry) => newUris.contains(entry.uri),
                       ),
                       (route) => false,
                     );
@@ -201,6 +200,26 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
       entriesByDestination.removeWhere((_, entries) => entries.isEmpty);
     }
 
+    if (moveType == MoveType.fromBin) {
+      final restorationAlbums = entriesByDestination.keys.toSet();
+      final apiByDir = await storagePermissionService.getEditionApis(restorationAlbums, insertion: true);
+      final restrictedDirPaths = apiByDir.entries.where((kv) => kv.value.isEmpty).map((kv) {
+        final volume = kv.key;
+        return androidFileUtils.removeTrailingSeparator(volume.dirPath);
+      }).toSet();
+      if (restrictedDirPaths.isNotEmpty) {
+        // restore to a safe directory, if original directories are no longer accessible
+        final recoveryPathByVolume = await androidFileUtils.getRecoveryPathByVolume();
+        restrictedDirPaths.forEach((restrictedDirPath) {
+          final storageVolume = androidFileUtils.getStorageVolume(restrictedDirPath);
+          final recoveryPath = recoveryPathByVolume[storageVolume] ?? androidFileUtils.getPrimaryRecoveryPath();
+          final redirectedItems = {restrictedDirPath, recoveryPath}.expand<AvesEntry>((v) => entriesByDestination.remove(v) ?? {}).toSet();
+          entriesByDestination[recoveryPath] = redirectedItems;
+          debugPrint('restore ${redirectedItems.length} trashed items from restricted dir=$restrictedDirPath to recovery dir=$recoveryPath');
+        });
+      }
+    }
+
     final entries = entriesByDestination.values.expand((v) => v).toSet();
     final todoCount = entries.length;
     if (todoCount == 0) return true;
@@ -213,12 +232,14 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
     if (!await checkStoragePermissionForAlbums(context, destinationAlbums)) return false;
 
     // permission for modification at origins
-    final originAlbums = entries.map((e) => e.directory).nonNulls.toSet();
+    final originAlbums = entries.map((entry) => entry.storageDirectory).nonNulls.toSet();
     if ({MoveType.move, MoveType.toBin}.contains(moveType) && !await checkStoragePermissionForAlbums(context, originAlbums, entries: entries)) return false;
 
-    final hasEnoughSpaceByDestination = await Future.wait(destinationAlbums.map((destinationAlbum) {
-      return checkFreeSpaceForMove(context, entries, destinationAlbum, moveType);
-    }));
+    final hasEnoughSpaceByDestination = await Future.wait(
+      destinationAlbums.map((destinationAlbum) {
+        return checkFreeSpaceForMove(context, entries, destinationAlbum, moveType);
+      }),
+    );
     if (hasEnoughSpaceByDestination.any((v) => !v)) return false;
 
     final l10n = context.l10n;
@@ -226,7 +247,7 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
     if (!toBin && destinationAlbums.length == 1) {
       final destinationDirectory = Directory(destinationAlbums.single);
       final names = [
-        ...entries.map((v) => '${v.filenameWithoutExtension}${v.extension}'),
+        ...entries.map((v) => '${v.fileNameWithoutExtension}${v.extension}'),
         // do not guard up front based on directory existence,
         // as conflicts could be within moved entries scattered across multiple albums
         if (await destinationDirectory.exists()) ...destinationDirectory.listSync().map((v) => pContext.basename(v.path)),
@@ -234,7 +255,7 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
       // case insensitive comparison
       final uniqueNames = names.toSet();
       if (uniqueNames.length < names.length) {
-        final value = await showDialog<NameConflictStrategy>(
+        final value = await showAvesDialog<NameConflictStrategy>(
           context: context,
           builder: (context) => AvesSingleSelectionDialog<NameConflictStrategy>(
             initialValue: nameConflictStrategy,
@@ -249,8 +270,15 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
       }
     }
 
-    if ({MoveType.move, MoveType.copy, MoveType.toBin}.contains(moveType) && !await _checkUndatedItems(context, entries)) return false;
+    if ({MoveType.move, MoveType.copy, MoveType.toBin}.contains(moveType) && !await checkUndatedItems(context, entries)) return false;
 
+    // local context may be deactivated when action is triggered (because of navigation or app bar change)
+    // so we get the navigator beforehand and rely on its context when appropriate
+    final navigator = Navigator.maybeOf(context);
+    final navContext = navigator?.context;
+    if (navContext == null) return false;
+
+    final appMode = context.read<ValueNotifier<AppMode>?>()?.value;
     final source = context.read<CollectionSource>();
     source.pauseMonitoring();
     final opId = mediaEditService.newOpId;
@@ -289,36 +317,31 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
           await storageService.deleteEmptyRegularDirectories(originAlbums);
         }
 
+        // use navigation context for top-level messaging
         final successCount = successOps.length;
         if (successCount < todoCount) {
           final count = todoCount - successCount;
           showFeedback(
-            context,
+            navContext,
             FeedbackType.warn,
             copy ? l10n.collectionCopyFailureFeedback(count) : l10n.collectionMoveFailureFeedback(count),
           );
         } else {
           final count = movedOps.length;
-          final appMode = context.read<ValueNotifier<AppMode>?>()?.value;
 
           SnackBarAction? action;
-          if (count > 0 && appMode == AppMode.main) {
-            // get navigator beforehand because
-            // local context may be deactivated when action is triggered after navigation
-            final navigator = Navigator.maybeOf(context);
+          if (count > 0 && appMode == .main) {
             if (toBin) {
               if (movedEntries.isNotEmpty) {
                 action = SnackBarAction(
                   label: Themes.asButtonLabel(l10n.entryActionRestore),
                   onPressed: () {
-                    if (navigator != null) {
-                      doMove(
-                        navigator.context,
-                        moveType: MoveType.fromBin,
-                        entries: movedEntries,
-                        hideShowAction: true,
-                      );
-                    }
+                    doMove(
+                      navContext,
+                      moveType: MoveType.fromBin,
+                      entries: movedEntries,
+                      hideShowAction: true,
+                    );
                   },
                 );
               }
@@ -326,9 +349,7 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
               action = SnackBarAction(
                 label: l10n.showButtonLabel,
                 onPressed: () {
-                  if (navigator != null) {
-                    _showMovedItems(navigator.context, destinationAlbums, movedOps);
-                  }
+                  _showMovedItems(navContext, destinationAlbums, movedOps);
                 },
               );
             }
@@ -336,13 +357,14 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
 
           if (!toBin || (toBin && settings.confirmAfterMoveToBin)) {
             showFeedback(
-              context,
+              navContext,
               FeedbackType.info,
               copy ? l10n.collectionCopySuccessFeedback(count) : l10n.collectionMoveSuccessFeedback(count),
               action,
             );
           }
 
+          // use local context for handling up the tree
           EntryMovedNotification(moveType, movedEntries).dispatch(context);
           onSuccess?.call();
         }
@@ -373,9 +395,9 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
 
     final entriesByDestination = <String, Set<AvesEntry>>{};
     switch (moveType) {
-      case MoveType.copy:
-      case MoveType.move:
-      case MoveType.export:
+      case .copy:
+      case .move:
+      case .export:
         final destinationAlbumFilter = await pickAlbum(
           context: context,
           moveType: moveType,
@@ -389,10 +411,10 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
           ..remove(destinationAlbum)
           ..insert(0, destinationAlbum);
         entriesByDestination[destinationAlbum] = entries;
-      case MoveType.toBin:
+      case .toBin:
         entriesByDestination[AndroidFileUtils.trashDirPath] = entries;
-      case MoveType.fromBin:
-        groupBy<AvesEntry, String?>(entries, (e) => e.directory).forEach((originAlbum, dirEntries) {
+      case .fromBin:
+        groupBy<AvesEntry, String?>(entries, (entry) => entry.directory).forEach((originAlbum, dirEntries) {
           if (originAlbum != null) {
             entriesByDestination[originAlbum] = dirEntries.toSet();
           }
@@ -420,7 +442,7 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
 
     if (!await checkStoragePermission(context, entries)) return false;
 
-    if (!await _checkUndatedItems(context, entries)) return false;
+    if (!await checkUndatedItems(context, entries)) return false;
 
     final source = context.read<CollectionSource>();
     source.pauseMonitoring();
@@ -458,38 +480,6 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
     return true;
   }
 
-  Future<bool> _checkUndatedItems(BuildContext context, Set<AvesEntry> entries) async {
-    final undatedItems = entries.where((entry) {
-      if (!entry.isCatalogued) return false;
-      final dateMillis = entry.catalogMetadata?.dateMillis;
-      return dateMillis == null || dateMillis == 0;
-    }).toSet();
-    if (undatedItems.isNotEmpty) {
-      final confirmationDialogDelegate = MoveUndatedConfirmationDialogDelegate();
-      final confirmed = await showSkippableConfirmationDialog(
-        context: context,
-        type: ConfirmationDialog.moveUndatedItems,
-        delegate: confirmationDialogDelegate,
-        confirmationButtonLabel: context.l10n.continueButtonLabel,
-      );
-      confirmationDialogDelegate.dispose();
-      if (!confirmed) return false;
-
-      if (settings.setMetadataDateBeforeFileOp) {
-        final entriesToDate = undatedItems.where((entry) => entry.canEditDate).toSet();
-        if (entriesToDate.isNotEmpty) {
-          await EntrySetActionDelegate().editDate(
-            context,
-            entries: entriesToDate,
-            modifier: DateModifier.copyField(DateFieldSource.fileModifiedDate),
-            showResult: false,
-          );
-        }
-      }
-    }
-    return true;
-  }
-
   Future<void> _showMovedItems(
     BuildContext context,
     Set<String> destinationAlbums,
@@ -509,55 +499,19 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin {
         targetFilters.removeWhere((f) => f is StoredAlbumFilter);
         targetFilters.add(StoredAlbumFilter(destinationAlbum, source.getStoredAlbumDisplayName(context, destinationAlbum)));
       }
-      unawaited(Navigator.maybeOf(context)?.pushAndRemoveUntil(
-        MaterialPageRoute(
-          settings: const RouteSettings(name: CollectionPage.routeName),
-          builder: (context) => CollectionPage(
-            source: source,
-            filters: targetFilters,
-            highlightTest: highlightTest,
-          ),
-        ),
-        (route) => false,
-      ));
+      CollectionPage.goToTopLevel(
+        context: context,
+        source: source,
+        filters: targetFilters,
+        highlightTest: highlightTest,
+      );
     } else {
       // track in current page, without navigation
-      await Future.delayed(ADurations.highlightScrollInitDelay);
+      await Future.pause(ADurations.highlightScrollInitDelay);
       final targetEntry = collection.sortedEntries.firstWhereOrNull(highlightTest);
       if (targetEntry != null) {
         context.read<HighlightInfo>().trackItem(targetEntry, highlightItem: targetEntry);
       }
     }
   }
-}
-
-class MoveUndatedConfirmationDialogDelegate extends ConfirmationDialogDelegate {
-  final ValueNotifier<bool> _setMetadataDate = ValueNotifier(false);
-
-  MoveUndatedConfirmationDialogDelegate() {
-    _setMetadataDate.value = settings.setMetadataDateBeforeFileOp;
-  }
-
-  void dispose() {
-    _setMetadataDate.dispose();
-  }
-
-  @override
-  List<Widget> build(BuildContext context) => [
-        Padding(
-          padding: const EdgeInsets.all(16) + const EdgeInsets.only(top: 8),
-          child: Text(context.l10n.moveUndatedConfirmationDialogMessage),
-        ),
-        ValueListenableBuilder<bool>(
-          valueListenable: _setMetadataDate,
-          builder: (context, flag, child) => SwitchListTile(
-            value: flag,
-            onChanged: (v) => _setMetadataDate.value = v,
-            title: Text(context.l10n.moveUndatedConfirmationDialogSetDate),
-          ),
-        ),
-      ];
-
-  @override
-  void apply() => settings.setMetadataDateBeforeFileOp = _setMetadataDate.value;
 }

@@ -1,12 +1,12 @@
 import 'dart:math';
 
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/format.dart';
-import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves/widgets/common/tile_extent_controller.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class FilterListDetailsTheme extends StatelessWidget {
@@ -18,7 +18,7 @@ class FilterListDetailsTheme extends StatelessWidget {
   static const double titleIconPadding = 8;
   static const double titleDetailPadding = 6;
 
-  const FilterListDetailsTheme({
+  const new({
     super.key,
     required this.extent,
     required this.child,
@@ -45,15 +45,15 @@ class FilterListDetailsTheme extends StatelessWidget {
         final titleIconSize = textScaler.scale(AvesFilterChip.iconSize);
         final titleLineHeightParagraph = RenderParagraph(
           TextSpan(text: 'Fake Title', style: titleStyle),
-          textDirection: TextDirection.ltr,
+          textDirection: .ltr,
           textScaler: textScaler,
         )..layout(const BoxConstraints(), parentUsesSize: true);
         final titleLineHeight = titleLineHeightParagraph.getMaxIntrinsicHeight(double.infinity);
         titleLineHeightParagraph.dispose();
 
         final captionLineHeightParagraph = RenderParagraph(
-          TextSpan(text: formatDateTime(DateTime.now(), context.locale, use24hour), style: captionStyle),
-          textDirection: TextDirection.ltr,
+          TextSpan(text: formatDateTime(DateTime.now(), settings.avesLocale, use24hour), style: captionStyle),
+          textDirection: .ltr,
           textScaler: textScaler,
         )..layout(const BoxConstraints(), parentUsesSize: true);
         final captionLineHeight = captionLineHeightParagraph.getMaxIntrinsicHeight(double.infinity);
@@ -106,7 +106,7 @@ class FilterListDetailsThemeData {
   final double titleIconSize;
   final IconThemeData captionIconTheme;
 
-  const FilterListDetailsThemeData({
+  const new({
     required this.extent,
     required this.titleMaxLines,
     required this.isMinExtent,

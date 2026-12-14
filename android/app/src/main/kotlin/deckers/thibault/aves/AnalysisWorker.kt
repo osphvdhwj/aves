@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.loup.streams_channel.StreamsChannel
@@ -38,6 +39,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.math.roundToInt
 
 class AnalysisWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -54,7 +56,16 @@ class AnalysisWorker(context: Context, parameters: WorkerParameters) : Coroutine
             suspendCancellableCoroutine { cont ->
                 workCont = cont
                 cont.invokeOnCancellation {
-                    Log.i(LOG_TAG, "Analysis worker got cancelled")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val stopReasonString = when (stopReason) {
+                            WorkInfo.STOP_REASON_CANCELLED_BY_APP -> "CANCELLED_BY_APP"
+                            WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT -> "FOREGROUND_SERVICE_TIMEOUT"
+                            else -> "[$stopReason]"
+                        }
+                        Log.i(LOG_TAG, "Analysis worker got cancelled with stopReason=$stopReasonString")
+                    } else {
+                        Log.i(LOG_TAG, "Analysis worker got cancelled")
+                    }
                     stopDartAnalysisService()
                     workCont?.resumeWithException(CancellationException())
                 }
@@ -88,9 +99,9 @@ class AnalysisWorker(context: Context, parameters: WorkerParameters) : Coroutine
             val preferences = applicationContext.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
             val entryIdStrings = preferences.getStringSet(PREF_ENTRY_IDS_KEY, null)
             startDartAnalysisService(entryIdStrings)
-        } catch (e: Exception) {
-            Log.e(LOG_TAG, "failed to initialize worker", e)
-            workCont?.resumeWithException(e)
+        } catch (ex: Exception) {
+            Log.e(LOG_TAG, "failed to initialize worker", ex)
+            workCont?.resumeWithException(ex)
         }
     }
 
@@ -169,12 +180,13 @@ class AnalysisWorker(context: Context, parameters: WorkerParameters) : Coroutine
         NotificationManagerCompat.from(applicationContext).createNotificationChannel(channel)
     }
 
-    private fun createForegroundInfo(title: String? = null, message: String? = null): ForegroundInfo {
-        val pendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
+    private fun createForegroundInfo(
+        title: String? = null,
+        message: String? = null,
+        progressDone: Int? = null,
+        progressTotal: Int? = null,
+    ): ForegroundInfo {
+        val pendingIntentFlags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val openAppIntent = Intent(applicationContext, MainActivity::class.java).let {
             PendingIntent.getActivity(applicationContext, MainActivity.OPEN_FROM_ANALYSIS_SERVICE, it, pendingIntentFlags)
         }
@@ -184,11 +196,16 @@ class AnalysisWorker(context: Context, parameters: WorkerParameters) : Coroutine
             WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
         ).build()
         val contentTitle = title ?: applicationContext.getText(R.string.analysis_notification_default_title)
+        val indeterminate = progressTotal == null || progressDone == null
+        val iconLevelPercent = if (indeterminate) 0 else ((progressDone.toDouble() / progressTotal) * 100).roundToInt()
         val notification = NotificationCompat.Builder(applicationContext, NOTIFICATION_CHANNEL)
             .setContentTitle(contentTitle)
             .setTicker(contentTitle)
             .setContentText(message)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setProgress(progressTotal ?: 0, progressDone ?: 0, indeterminate)
+            .setSmallIcon(R.drawable.ic_notification, iconLevelPercent)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setContentIntent(openAppIntent)
             .addAction(stopAction)
@@ -196,8 +213,8 @@ class AnalysisWorker(context: Context, parameters: WorkerParameters) : Coroutine
         // from Android 14 (API 34), foreground service type is mandatory for long-running workers:
         // https://developer.android.com/guide/background/persistent/how-to/long-running
         return when {
-            Build.VERSION.SDK_INT >= 35 -> ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
-            Build.VERSION.SDK_INT == 34 -> ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+            Build.VERSION.SDK_INT == Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else -> ForegroundInfo(NOTIFICATION_ID, notification)
         }
     }
@@ -205,7 +222,19 @@ class AnalysisWorker(context: Context, parameters: WorkerParameters) : Coroutine
     private suspend fun updateNotification(call: MethodCall, result: MethodChannel.Result) {
         val title = call.argument<String>("title")
         val message = call.argument<String>("message")
-        setForeground(createForegroundInfo(title, message))
+        val progressDone = call.argument<Number>("progressDone")?.toInt()
+        val progressTotal = call.argument<Number>("progressTotal")?.toInt()
+        val foregroundInfo = createForegroundInfo(title, message, progressDone, progressTotal)
+        if (!isStopped) {
+            try {
+                setForeground(foregroundInfo)
+            } catch (ex: Exception) {
+                // updating foreground service notification on a timer sometimes fail with:
+                // `Calls to setForegroundAsync() must complete before a ListenableWorker
+                // signals completion of work by returning an instance of Result.`
+                Log.w(LOG_TAG, "failed to update notification", ex)
+            }
+        }
         result.success(null)
     }
 

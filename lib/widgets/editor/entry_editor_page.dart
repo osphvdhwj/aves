@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/viewer/view_state.dart';
+import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/editor/control_panel.dart';
 import 'package:aves/widgets/editor/image.dart';
 import 'package:aves/widgets/editor/transform/controller.dart';
 import 'package:aves/widgets/editor/transform/cropper.dart';
-import 'package:aves/widgets/viewer/overlay/minimap.dart';
+import 'package:aves/widgets/viewer/overlay/top/minimap.dart';
 import 'package:aves_magnifier/aves_magnifier.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ImageEditorPage extends StatefulWidget {
@@ -18,7 +19,7 @@ class ImageEditorPage extends StatefulWidget {
 
   final AvesEntry entry;
 
-  const ImageEditorPage({
+  const new({
     super.key,
     required this.entry,
   });
@@ -90,7 +91,7 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
                       valueListenable: _actionNotifier,
                       builder: (context, action, child) {
                         switch (action) {
-                          case EditorAction.transform:
+                          case .transform:
                             return Cropper(
                               magnifierController: _magnifierController,
                               transformController: _transformController,
@@ -104,7 +105,7 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
                   ],
                 ),
               ),
-              const Divider(height: 0),
+              const ThinDivider(),
               EditorControlPanel(
                 entry: widget.entry,
                 actionNotifier: _actionNotifier,
@@ -119,7 +120,7 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
 
   void _onActionChanged() {
     switch (_actionNotifier.value) {
-      case EditorAction.transform:
+      case .transform:
         _transformController.reset();
         _marginNotifier.value = Cropper.imageMargin;
       default:

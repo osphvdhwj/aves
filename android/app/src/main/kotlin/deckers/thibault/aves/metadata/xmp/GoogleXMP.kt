@@ -33,14 +33,17 @@ object GoogleXMP {
     // embedded media data properties
     // cf https://developers.google.com/depthmap-metadata
     // cf https://developers.google.com/vr/reference/cardboard-camera-vr-photo-format
+
+    private val GAUDIO_DATA_PROP_NAME = XMPPropName(GAUDIO_NS_URI, "Data")
+    private val GAUDIO_MIME_PROP_NAME = XMPPropName(GAUDIO_NS_URI, "Mime")
+
     private val knownDataProps = listOf(
-        XMPPropName(GAUDIO_NS_URI, "Data"),
+        GAUDIO_DATA_PROP_NAME,
         XMPPropName(GCAMERA_NS_URI, "RelitInputImageData"),
         XMPPropName(GIMAGE_NS_URI, "Data"),
         XMPPropName(GDEPTH_NS_URI, "Data"),
         XMPPropName(GDEPTH_NS_URI, "Confidence"),
     )
-
 
     fun isDataPath(path: String) = knownDataProps.map { it.toString() }.any { path == it }
 
@@ -75,8 +78,8 @@ object GoogleXMP {
     private val GPANO_PROJECTION_TYPE_PROP_NAME = XMPPropName(GPANO_NS_URI, "ProjectionType")
     const val GPANO_PROJECTION_TYPE_DEFAULT = "equirectangular"
 
-    // `GPano:ProjectionType` is required by spec but it is sometimes missing, assuming default
-    // `GPano:FullPanoHeightPixels` is required by spec but it is sometimes missing (e.g. Samsung Camera app panorama mode)
+    // `GPano:ProjectionType` is required by spec, but it is sometimes missing, assuming default
+    // `GPano:FullPanoHeightPixels` is required by spec, but it is sometimes missing (e.g. Samsung Camera app panorama mode)
     private val gpanoRequiredProps = listOf(
         GPANO_CROPPED_AREA_HEIGHT_PROP_NAME,
         GPANO_CROPPED_AREA_WIDTH_PROP_NAME,
@@ -88,7 +91,7 @@ object GoogleXMP {
     fun isUltraHdPhoto(meta: XMPMeta): Boolean {
         if (meta.doesPropExist(GCONTAINER_DIRECTORY_PROP_NAME)) {
             val count = meta.countPropArrayItems(GCONTAINER_DIRECTORY_PROP_NAME)
-            for (i in 1 until count + 1) {
+            for (i in 1..count) {
                 val semantic = meta.getSafeStructField(listOf(GCONTAINER_DIRECTORY_PROP_NAME, i, GCONTAINER_ITEM_PROP_NAME, GCONTAINER_ITEM_SEMANTIC_PROP_NAME))?.value
                 if (semantic == ITEM_SEMANTIC_GAIN_MAP) {
                     return true
@@ -108,7 +111,7 @@ object GoogleXMP {
                 val count = meta.countPropArrayItems(GCONTAINER_DIRECTORY_PROP_NAME)
                 var hasImage = false
                 var hasVideo = false
-                for (i in 1 until count + 1) {
+                for (i in 1..count) {
                     val mime = getContainerItemAttribute(meta, i, GCONTAINER_ITEM_MIME_PROP_NAME)
                     val length = getContainerItemAttribute(meta, i, GCONTAINER_ITEM_LENGTH_PROP_NAME)
                     // `length` is not always provided for the image item
@@ -122,7 +125,7 @@ object GoogleXMP {
         } catch (e: XMPException) {
             if (e.errorCode != XMPError.BADSCHEMA) {
                 // `BADSCHEMA` code is reported when we check a property
-                // from a non standard namespace, and that namespace is not declared in the XMP
+                // from a non-standard namespace, and that namespace is not declared in the XMP
                 Log.w(LOG_TAG, "failed to check Google motion photo props from XMP", e)
             }
         }
@@ -142,7 +145,7 @@ object GoogleXMP {
         } catch (e: XMPException) {
             if (e.errorCode != XMPError.BADSCHEMA) {
                 // `BADSCHEMA` code is reported when we check a property
-                // from a non standard namespace, and that namespace is not declared in the XMP
+                // from a non-standard namespace, and that namespace is not declared in the XMP
                 Log.w(LOG_TAG, "failed to check Google panorama props from XMP", e)
             }
         }
@@ -159,6 +162,15 @@ object GoogleXMP {
             meta.getSafeInt(GPANO_FULL_PANO_WIDTH_PROP_NAME) { fields["fullPanoWidth"] = it }
             meta.getSafeInt(GPANO_FULL_PANO_HEIGHT_PROP_NAME) { fields["fullPanoHeight"] = it }
             meta.getSafeString(GPANO_PROJECTION_TYPE_PROP_NAME) { fields["projectionType"] = it }
+
+            // do not condition reading audio mime type on data field presence,
+            // as the two fields can be in different XMP directories
+            meta.getSafeString(GAUDIO_MIME_PROP_NAME) { fields["audioPropMimeType"] = it }
+            if (meta.doesPropExist(GAUDIO_DATA_PROP_NAME)) {
+                val pathSegment = arrayListOf(GAUDIO_DATA_PROP_NAME.nsUri, GAUDIO_DATA_PROP_NAME.prop)
+                val path = arrayListOf(pathSegment)
+                fields["audioPropPath"] = path
+            }
         } catch (e: XMPException) {
             Log.w(LOG_TAG, "failed to read XMP directory", e)
         }
@@ -173,7 +185,7 @@ object GoogleXMP {
         } else if (meta.doesPropExist(GCONTAINER_DIRECTORY_PROP_NAME)) {
             // `Container` motion photo
             val count = meta.countPropArrayItems(GCONTAINER_DIRECTORY_PROP_NAME)
-            for (i in 1 until count + 1) {
+            for (i in 1..count) {
                 val mime = getContainerItemAttribute(meta, i, GCONTAINER_ITEM_MIME_PROP_NAME)
                 if (MimeTypes.isVideo(mime)) {
                     getContainerItemAttribute(meta, i, GCONTAINER_ITEM_LENGTH_PROP_NAME)?.let { offsetFromEnd = it.toLong() }

@@ -4,13 +4,19 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import deckers.thibault.aves.metadata.xmp.XMP
+import deckers.thibault.aves.model.ContentAddress
+import deckers.thibault.aves.model.FileDescriptorException
+import deckers.thibault.aves.model.Mp4FragmentedException
+import deckers.thibault.aves.model.Mp4TooLargeException
+import deckers.thibault.aves.model.Mp4ZeroSizeBoxException
+import deckers.thibault.aves.storage.StorageUtils
 import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MimeTypes
-import deckers.thibault.aves.utils.StorageUtils
 import deckers.thibault.aves.utils.toByteArray
 import deckers.thibault.aves.utils.toHex
 import org.mp4parser.BasicContainer
 import org.mp4parser.Box
+import org.mp4parser.BoxParser
 import org.mp4parser.Container
 import org.mp4parser.IsoFile
 import org.mp4parser.PropertyBoxParserImpl
@@ -44,7 +50,7 @@ object Mp4ParserHelper {
     private val LOG_TAG = LogUtils.createTag<Mp4ParserHelper>()
 
     // arbitrary size to detect boxes that may yield an OOM
-    private const val BOX_SIZE_DANGER_THRESHOLD = 3 * (1 shl 20) // MB
+    private const val BOX_SIZE_DANGER_THRESHOLD = 5 * (1 shl 20) // MiB
 
     const val SAMSUNG_MAKERNOTE_BOX_TYPE = "sefd"
     const val SEFD_MOTION_PHOTO_NAME = "MotionPhoto_Data"
@@ -55,79 +61,97 @@ object Mp4ParserHelper {
         SAMSUNG_MAKERNOTE_BOX_TYPE,
     )
 
-    fun computeEdits(context: Context, uri: Uri, modifier: (isoFile: IsoFile) -> Unit): List<Pair<Long, ByteArray>> {
+    fun <R> consumeIso(context: Context, uri: Uri, boxParser: BoxParser, consumer: (IsoFile) -> R): R {
         // we can skip uninteresting boxes with a seekable data source
-        val pfd = StorageUtils.openInputFileDescriptor(context, uri) ?: throw Exception("failed to open file descriptor for uri=$uri")
+        val pfd = StorageUtils.openInputFileDescriptor(context, uri) ?: throw FileDescriptorException("failed to open input file descriptor for uri=$uri")
         pfd.use {
             FileInputStream(it.fileDescriptor).use { stream ->
                 stream.channel.use { channel ->
-                    val boxParser = PropertyBoxParserImpl().apply {
-                        // do not skip anything inside `MovieBox` as it will be parsed and rewritten for editing
-                        // do not skip weird boxes (like trailing "0000" box), to fail fast if it is large
-                        val skippedTypes = listOf(
-                            // parsing `MediaDataBox` can take a long time
-                            MediaDataBox.TYPE,
-                        )
-                        setBoxSkipper { type, size ->
-                            if (skippedTypes.contains(type)) return@setBoxSkipper true
-                            if (size > BOX_SIZE_DANGER_THRESHOLD) throw Mp4TooLargeException(type, "box (type=$type size=$size) is too large")
-                            false
+                    try {
+                        // creating `IsoFile` with a `File` or a `File.inputStream()` yields `No such device`
+                        return IsoFile(channel, boxParser).use(consumer)
+                    } catch (ex: Exception) {
+                        val message = ex.message
+                        if (message != null && message.startsWith("box size of zero")) {
+                            throw Mp4ZeroSizeBoxException(message, ex)
                         }
-                    }
-                    // creating `IsoFile` with a `File` or a `File.inputStream()` yields `No such device`
-                    IsoFile(channel, boxParser).use { isoFile ->
-                        val fragmented = isoFile.boxes.any { box -> box is MovieFragmentBox || box is SegmentIndexBox }
-                        if (fragmented) throw Exception("editing fragmented movies is not supported")
-
-                        val lastContentBox = isoFile.boxes.reversed().firstOrNull { box ->
-                            when {
-                                box == isoFile.movieBox -> false
-                                testXmpBox(box) -> false
-                                box is FreeBox -> false
-                                else -> true
-                            }
-                        }
-                        lastContentBox ?: throw Exception("failed to find last content box")
-                        val oldFileSize = isoFile.size
-                        var appendOffset = (isoFile.getBoxOffset { box -> box == lastContentBox })!! + lastContentBox.size
-
-                        val edits = arrayListOf<Pair<Long, ByteArray>>()
-                        fun addFreeBoxEdit(offset: Long, size: Long) = edits.add(Pair(offset, FreeBox(size.toInt() - 8).toBytes()))
-
-                        // replace existing movie box by a free box
-                        isoFile.getBoxOffset { box -> box.type == MovieBox.TYPE }?.let { offset ->
-                            addFreeBoxEdit(offset, isoFile.movieBox.size)
-                        }
-
-                        // replace existing XMP box by a free box
-                        isoFile.getBoxOffset { box -> testXmpBox(box) }?.let { offset ->
-                            addFreeBoxEdit(offset, isoFile.xmpBox!!.size)
-                        }
-
-                        modifier(isoFile)
-
-                        // write edited movie box
-                        val movieBoxBytes = isoFile.movieBox.toBytes()
-                        edits.removeAll { (offset, _) -> offset == appendOffset }
-                        edits.add(Pair(appendOffset, movieBoxBytes))
-                        appendOffset += movieBoxBytes.size
-
-                        // write edited XMP box
-                        isoFile.xmpBox?.let { box ->
-                            edits.removeAll { (offset, _) -> offset == appendOffset }
-                            edits.add(Pair(appendOffset, box.toBytes()))
-                            appendOffset += box.size
-                        }
-
-                        // write trailing free box instead of truncating
-                        val trailing = oldFileSize - appendOffset
-                        if (trailing > 0) {
-                            addFreeBoxEdit(appendOffset, trailing)
-                        }
-                        return edits
+                        throw ex
                     }
                 }
             }
+        }
+    }
+
+    fun computeEdits(context: Context, uri: Uri, modifier: (isoFile: IsoFile) -> Unit): List<Pair<Long, ByteArray>> {
+        val boxParser = PropertyBoxParserImpl().apply {
+            // do not skip anything inside `MovieBox` as it will be parsed and rewritten for editing
+            // do not skip weird boxes (like trailing "0000" box), to fail fast if it is large
+            val skippedTypes = listOf(
+                // parsing `MediaDataBox` can take a long time
+                MediaDataBox.TYPE,
+            )
+            setBoxSkipper { type, size ->
+                if (skippedTypes.contains(type)) return@setBoxSkipper true
+                if (size > BOX_SIZE_DANGER_THRESHOLD) throw Mp4TooLargeException(type, "box (type=$type size=$size) is too large")
+                false
+            }
+        }
+
+        return consumeIso(context, uri, boxParser) { isoFile ->
+            val fragmented = isoFile.boxes.any { box -> box is MovieFragmentBox || box is SegmentIndexBox }
+            if (fragmented) throw Mp4FragmentedException("editing fragmented movies is not supported")
+
+            val lastContentBox = isoFile.boxes.reversed().firstOrNull { box ->
+                when {
+                    box == isoFile.movieBox -> false
+                    testXmpBox(box) -> false
+                    box is FreeBox -> false
+                    box is UnknownBox -> false
+                    else -> true
+                }
+            }
+            lastContentBox ?: throw Exception("failed to find last content box")
+            val oldFileSize = isoFile.size
+            var appendOffset = (isoFile.getBoxOffset { box -> box == lastContentBox })!! + lastContentBox.size
+
+            val edits = arrayListOf<Pair<Long, ByteArray>>()
+            fun addFreeBoxEdit(offset: Long, size: Long): Boolean {
+                val boxSize = size.toInt() - 8
+                if (boxSize > BOX_SIZE_DANGER_THRESHOLD) throw Exception("dangerous free box replacement for size=$boxSize")
+                return edits.add(Pair(offset, FreeBox(boxSize).toBytes()))
+            }
+
+            // replace existing movie box by a free box
+            isoFile.getBoxOffset { box -> box.type == MovieBox.TYPE }?.let { offset ->
+                addFreeBoxEdit(offset, isoFile.movieBox.size)
+            }
+
+            // replace existing XMP box by a free box
+            isoFile.getBoxOffset { box -> testXmpBox(box) }?.let { offset ->
+                addFreeBoxEdit(offset, isoFile.xmpBox!!.size)
+            }
+
+            modifier(isoFile)
+
+            // write edited movie box
+            val movieBoxBytes = isoFile.movieBox.toBytes()
+            edits.removeAll { [offset, _] -> offset == appendOffset }
+            edits.add(Pair(appendOffset, movieBoxBytes))
+            appendOffset += movieBoxBytes.size
+
+            // write edited XMP box
+            isoFile.xmpBox?.let { box ->
+                edits.removeAll { [offset, _] -> offset == appendOffset }
+                edits.add(Pair(appendOffset, box.toBytes()))
+                appendOffset += box.size
+            }
+
+            // write trailing free box instead of truncating
+            val trailing = oldFileSize - appendOffset
+            if (trailing > 0) {
+                addFreeBoxEdit(appendOffset, trailing)
+            }
+            return@consumeIso edits
         }
     }
 
@@ -146,28 +170,21 @@ object Mp4ParserHelper {
     // returns the offset and data of the Samsung maker notes box
     fun getSamsungSefd(context: Context, uri: Uri): Pair<Long, ByteArray>? {
         try {
-            // we can skip uninteresting boxes with a seekable data source
-            val pfd = StorageUtils.openInputFileDescriptor(context, uri) ?: throw Exception("failed to open file descriptor for uri=$uri")
-            pfd.use {
-                FileInputStream(it.fileDescriptor).use { stream ->
-                    stream.channel.use { channel ->
-                        IsoFile(channel, metadataBoxParser()).use { isoFile ->
-                            var offset = 0L
-                            for (box in isoFile.boxes) {
-                                if (box is UnknownBox && box.type == SAMSUNG_MAKERNOTE_BOX_TYPE) {
-                                    if (!box.isParsed) {
-                                        box.parseDetails()
-                                    }
-                                    return Pair(offset + 8, box.data.toByteArray()) // skip 8 bytes for box header
-                                }
-                                offset += box.size
-                            }
+            return consumeIso(context, uri, metadataBoxParser()) { isoFile ->
+                var offset = 0L
+                for (box in isoFile.boxes) {
+                    if (box is UnknownBox && box.type == SAMSUNG_MAKERNOTE_BOX_TYPE) {
+                        if (!box.isParsed) {
+                            box.parseDetails()
                         }
+                        return@consumeIso Pair(offset + 8, box.data.toByteArray()) // skip 8 bytes for box header
                     }
+                    offset += box.size
                 }
+                return@consumeIso null
             }
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "failed to read sefd box", e)
+        } catch (ex: Exception) {
+            Log.w(LOG_TAG, "failed to read sefd box", ex)
         }
         return null
     }
@@ -286,14 +303,14 @@ object Mp4ParserHelper {
                     is UserBox -> sb.appendLine("${"\t".repeat(indent)}[$boxType] userType=${box.userType.toHex()} $box")
                     else -> sb.appendLine("${"\t".repeat(indent)}[$boxType] $box")
                 }
-            } catch (e: Exception) {
-                sb.appendLine("${"\t".repeat(indent)}failed to access box type=$boxType exception=${e.message}")
+            } catch (ex: Exception) {
+                sb.appendLine("${"\t".repeat(indent)}failed to access box type=$boxType exception=${ex.message}")
             }
         }
     }
 
     fun Box.toBytes(): ByteArray {
-        if (size > BOX_SIZE_DANGER_THRESHOLD) throw Exception("box (type=$type size=$size) is too large")
+        if (size > BOX_SIZE_DANGER_THRESHOLD) throw Mp4TooLargeException(type, "box (type=$type size=$size) is too large")
         val stream = ByteArrayOutputStream(size.toInt())
         Channels.newChannel(stream).use { getBox(it) }
         return stream.toByteArray()
@@ -311,35 +328,25 @@ object Mp4ParserHelper {
         )
         setBoxSkipper { type, size ->
             if (skippedTypes.contains(type)) return@setBoxSkipper true
-            if (size > BOX_SIZE_DANGER_THRESHOLD && !largerTypeWhitelist.contains(type)) throw Exception("box (type=$type size=$size) is too large")
+            if (size > BOX_SIZE_DANGER_THRESHOLD && !largerTypeWhitelist.contains(type)) throw Mp4TooLargeException(type, "box (type=$type size=$size) is too large")
             false
         }
     }
 
-    fun getUserDataBox(
-        context: Context,
-        mimeType: String,
-        uri: Uri,
-    ): UserDataBox? {
+    fun getUserDataBox(context: Context, contentAddress: ContentAddress): UserDataBox? {
+        val mimeType = contentAddress.mimeType
+        val uri = contentAddress.uri
+
         if (mimeType != MimeTypes.MP4) return null
 
         try {
-            // we can skip uninteresting boxes with a seekable data source
-            val pfd = StorageUtils.openInputFileDescriptor(context, uri) ?: throw Exception("failed to open file descriptor for uri=$uri")
-            pfd.use {
-                FileInputStream(it.fileDescriptor).use { stream ->
-                    stream.channel.use { channel ->
-                        // creating `IsoFile` with a `File` or a `File.inputStream()` yields `No such device`
-                        IsoFile(channel, metadataBoxParser()).use { isoFile ->
-                            return Path.getPath(isoFile.movieBox, UserDataBox.TYPE)
-                        }
-                    }
-                }
+            return consumeIso(context, uri, metadataBoxParser()) { isoFile ->
+                return@consumeIso Path.getPath(isoFile.movieBox, UserDataBox.TYPE)
             }
-        } catch (e: NoClassDefFoundError) {
-            Log.w(LOG_TAG, "failed to parse MP4 for mimeType=$mimeType uri=$uri", e)
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "failed to get User Data box by MP4 parser for mimeType=$mimeType uri=$uri", e)
+        } catch (ex: NoClassDefFoundError) {
+            Log.w(LOG_TAG, "failed to parse MP4 for $contentAddress", ex)
+        } catch (ex: Exception) {
+            Log.w(LOG_TAG, "failed to get User Data box by MP4 parser for $contentAddress", ex)
         }
         return null
     }
@@ -369,11 +376,12 @@ object Mp4ParserHelper {
                         "Altitude" to box.altitude.toString(),
                         "Astronomical Body" to box.astronomicalBody,
                         "Additional Notes" to box.additionalNotes,
-                    ).forEach { (k, v) -> fields["$key/$k"] = v }
+                    ).forEach { [k, v] -> fields["$key/$k"] = v }
                 }
 
                 is MetaBox -> {
-                    val handlerBox = Path.getPath<HandlerBox>(box, HandlerBox.TYPE).apply { parseDetails() }
+                    val handlerBox = Path.getPath<HandlerBox>(box, HandlerBox.TYPE)
+                    handlerBox?.parseDetails()
                     when (val handlerType = handlerBox?.handlerType ?: MetaBox.TYPE) {
                         "mdir" -> fields.putAll(extractBoxFields(box))
                         else -> fields.putAll(extractBoxFields(box).map { Pair("$handlerType/${it.key}", it.value) }.toMap())
@@ -428,5 +436,3 @@ object Mp4ParserHelper {
         else -> type
     }
 }
-
-class Mp4TooLargeException(val type: String, message: String) : RuntimeException(message)

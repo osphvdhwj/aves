@@ -8,28 +8,27 @@ import 'package:aves/theme/icons.dart';
 import 'package:aves/theme/styles.dart';
 import 'package:aves/view/view.dart';
 import 'package:aves/widgets/collection/collection_grid.dart';
+import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/common/basic/font_size_icon_theme.dart';
 import 'package:aves/widgets/common/basic/popup/expansion_panel.dart';
 import 'package:aves/widgets/common/basic/popup/menu_row.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/grid/theme.dart';
 import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
 import 'package:aves/widgets/common/thumbnail/decorated.dart';
+import 'package:aves/widgets/settings/language/locales.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class RenameEntrySetPage extends StatefulWidget {
+class const RenameEntrySetPage ({
+  super.key,
+  required final List<AvesEntry> entries,
+}) extends StatefulWidget {
   static const routeName = '/rename_entry_set';
-
-  final List<AvesEntry> entries;
-
-  const RenameEntrySetPage({
-    super.key,
-    required this.entries,
-  });
 
   @override
   State<RenameEntrySetPage> createState() => _RenameEntrySetPageState();
@@ -38,7 +37,7 @@ class RenameEntrySetPage extends StatefulWidget {
 class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
   final TextEditingController _patternTextController = TextEditingController();
   final ValueNotifier<NamingPattern> _namingPatternNotifier = ValueNotifier<NamingPattern>(const NamingPattern([]));
-  late final String locale;
+  late final KnownLocale locale;
 
   static const int previewMax = 10;
   static const double thumbnailExtent = 48;
@@ -54,7 +53,7 @@ class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
     _patternTextController.addListener(_onUserPatternChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      locale = context.locale;
+      locale = context.knownLocale ?? KnownLocale.english;
       _onUserPatternChanged();
     });
   }
@@ -78,12 +77,12 @@ class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
       ),
       body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: .start,
           children: [
             Padding(
               padding: const EdgeInsets.all(8),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: .end,
                 children: [
                   Expanded(
                     child: TextField(
@@ -114,29 +113,42 @@ class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
                             value: TagsNamingProcessor.key,
                             child: MenuRow(text: l10n.tagPageTitle, icon: const Icon(AIcons.tag)),
                           ),
+                          PopupMenuItem(
+                            value: WidthNamingProcessor.key,
+                            child: MenuRow(text: l10n.exportEntryDialogWidth, icon: const Icon(AIcons.width)),
+                          ),
+                          PopupMenuItem(
+                            value: HeightNamingProcessor.key,
+                            child: MenuRow(text: l10n.exportEntryDialogHeight, icon: const Icon(AIcons.height)),
+                          ),
                           PopupMenuExpansionPanel<String>(
                             value: MetadataFieldNamingProcessor.key,
                             icon: AIcons.more,
-                            title: MaterialLocalizations.of(context).moreButtonTooltip,
+                            title: MaterialLocalizations
+                                .of(context)
+                                .moreButtonTooltip,
                             items: [
                               ...[
                                 MetadataField.exifMake,
                                 MetadataField.exifModel,
-                              ].map((field) => PopupMenuItem(
-                                    value: MetadataFieldNamingProcessor.keyWithField(field),
-                                    child: MenuRow(text: field.title),
-                                  )),
+                              ].map(
+                                    (field) =>
+                                    PopupMenuItem(
+                                      value: MetadataFieldNamingProcessor.keyWithField(field),
+                                      child: MenuRow(text: field.title),
+                                    ),
+                              ),
                               PopupMenuItem(
                                 value: HashNamingProcessor.key,
                                 child: MenuRow(text: l10n.renameProcessorHash),
-                              )
+                              ),
                             ],
                           ),
                         ];
                       },
                       onSelected: (key) async {
                         // wait for the popup menu to hide before proceeding with the action
-                        await Future.delayed(animations.popUpAnimationDelay * timeDilation);
+                        await Future.pause(animations.popUpAnimationDelay * timeDilation);
                         _insertProcessor(key);
                       },
                       tooltip: l10n.renameEntrySetPageInsertTooltip,
@@ -152,7 +164,7 @@ class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 l10n.renameEntrySetPagePreviewSectionTitle,
-                style: AStyles.knownTitleText,
+                style: AStyles.sectionTitleStyle(context.knownLocale),
               ),
             ),
             Expanded(
@@ -163,7 +175,7 @@ class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   itemBuilder: (context, index) {
                     final entry = entries[index];
-                    final sourceName = entry.filenameWithoutExtension ?? '';
+                    final sourceName = entry.fileNameWithoutExtension ?? '';
                     return Row(
                       children: [
                         DecoratedThumbnail(
@@ -175,14 +187,14 @@ class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: .start,
                             children: [
-                              Text(
+                              FadingLine(
                                 sourceName,
-                                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                softWrap: false,
-                                overflow: TextOverflow.fade,
-                                maxLines: 1,
+                                style: TextStyle(color: Theme
+                                    .of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant),
                               ),
                               const SizedBox(height: 4),
                               ValueListenableBuilder<NamingPattern>(
@@ -192,12 +204,7 @@ class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
                                     future: pattern.apply(entry, index),
                                     builder: (context, snapshot) {
                                       final info = snapshot.data;
-                                      return Text(
-                                        info ?? '…',
-                                        softWrap: false,
-                                        overflow: TextOverflow.fade,
-                                        maxLines: 1,
-                                      );
+                                      return FadingLine(info ?? '…');
                                     },
                                   );
                                 },
@@ -208,14 +215,15 @@ class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
                       ],
                     );
                   },
-                  separatorBuilder: (context, index) => const SizedBox(
-                    height: CollectionGrid.fixedExtentLayoutSpacing,
-                  ),
+                  separatorBuilder: (context, index) =>
+                      SizedBox(
+                        height: CollectionGrid.spacingForLayout(TileLayout.list),
+                      ),
                   itemCount: min(entryCount, previewMax),
                 ),
               ),
             ),
-            const Divider(height: 0),
+            const ThinDivider(),
             Center(
               child: Padding(
                 padding: const EdgeInsets.all(8),
@@ -238,7 +246,7 @@ class _RenameEntrySetPageState extends State<RenameEntrySetPage> {
     _namingPatternNotifier.value = NamingPattern.from(
       userPattern: _patternTextController.text,
       entryCount: entryCount,
-      locale: locale,
+      localeBcp47: locale.bcp47,
     );
   }
 

@@ -1,54 +1,56 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-enum EmbeddedDataSource { googleDevice, motionPhotoVideo, mpf, videoCover, xmp }
+enum EmbeddedDataSource { c2paResource, exifThumbnail, googleDevice, motionPhotoVideo, mpf, videoCover, xmp }
 
 @immutable
-class OpenEmbeddedDataNotification extends Notification {
-  final EmbeddedDataSource source;
-  final List<dynamic>? props;
-  final String? mimeType, dataUri;
-  final int? mpfId;
-
-  const OpenEmbeddedDataNotification._private({
-    required this.source,
-    this.props,
-    this.mimeType,
-    this.dataUri,
-    this.mpfId,
-  });
-
-  factory OpenEmbeddedDataNotification.googleDevice({
+class const OpenEmbeddedDataNotification._private({
+  required final EmbeddedDataSource source,
+  final List<Object?>? propPath,
+  final String? mimeType,
+  final String? dataUri,
+  final int? mpfId,
+}) extends Notification {
+  factory c2paResource({
     required String dataUri,
-  }) =>
-      OpenEmbeddedDataNotification._private(
-        source: EmbeddedDataSource.googleDevice,
-        dataUri: dataUri,
-      );
+  }) => OpenEmbeddedDataNotification._private(
+    source: .c2paResource,
+    dataUri: dataUri,
+  );
 
-  factory OpenEmbeddedDataNotification.motionPhotoVideo() => const OpenEmbeddedDataNotification._private(
-        source: EmbeddedDataSource.motionPhotoVideo,
-      );
+  factory exifThumbnail() => const OpenEmbeddedDataNotification._private(
+    source: .exifThumbnail,
+  );
 
-  factory OpenEmbeddedDataNotification.mpf(int id) => OpenEmbeddedDataNotification._private(
-        source: EmbeddedDataSource.mpf,
-        mpfId: id,
-      );
+  factory googleDevice({
+    required String dataUri,
+  }) => OpenEmbeddedDataNotification._private(
+    source: .googleDevice,
+    dataUri: dataUri,
+  );
 
-  factory OpenEmbeddedDataNotification.videoCover() => const OpenEmbeddedDataNotification._private(
-        source: EmbeddedDataSource.videoCover,
-      );
+  factory motionPhotoVideo() => const OpenEmbeddedDataNotification._private(
+    source: .motionPhotoVideo,
+  );
 
-  factory OpenEmbeddedDataNotification.xmp({
-    required List<dynamic> props,
+  factory mpf(int id) => OpenEmbeddedDataNotification._private(
+    source: .mpf,
+    mpfId: id,
+  );
+
+  factory videoCover() => const OpenEmbeddedDataNotification._private(
+    source: .videoCover,
+  );
+
+  factory xmp({
+    required List<Object?> propPath,
     required String mimeType,
-  }) =>
-      OpenEmbeddedDataNotification._private(
-        source: EmbeddedDataSource.xmp,
-        props: props,
-        mimeType: mimeType,
-      );
+  }) => OpenEmbeddedDataNotification._private(
+    source: .xmp,
+    propPath: propPath,
+    mimeType: mimeType,
+  );
 
   @override
-  String toString() => '$runtimeType#${shortHash(this)}{source=$source, props=$props, mimeType=$mimeType, dataUri=$dataUri, index=$mpfId}';
+  String toString() => '$runtimeType#${shortHash(this)}{source=$source, propPath=$propPath, mimeType=$mimeType, dataUri=$dataUri, index=$mpfId}';
 }

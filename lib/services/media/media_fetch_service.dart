@@ -5,17 +5,20 @@ import 'package:aves/image_providers/region_provider.dart';
 import 'package:aves/image_providers/thumbnail_provider.dart';
 import 'package:aves/model/app/support.dart';
 import 'package:aves/model/entry/entry.dart';
+import 'package:aves/model/entry/extensions/props.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/ref/mime_types.dart';
+import 'package:aves/services/common/channel.dart';
 import 'package:aves/services/common/decoding.dart';
 import 'package:aves/services/common/output_buffer.dart';
 import 'package:aves/services/common/service_policy.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves_model/aves_model.dart';
 import 'package:aves_report/aves_report.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
-import 'package:streams_channel/streams_channel.dart';
 
 abstract class MediaFetchService {
   Future<AvesEntry?> getEntry(String uri, String? mimeType, {bool allowUnsized = false});
@@ -45,6 +48,8 @@ abstract class MediaFetchService {
     int? priority,
   });
 
+  Future<void> clearDecoders();
+
   Future<void> clearImageDiskCache();
 
   Future<void> clearImageMemoryCache();
@@ -57,49 +62,60 @@ abstract class MediaFetchService {
 }
 
 class PlatformMediaFetchService implements MediaFetchService {
-  static const _platformObject = MethodChannel('deckers.thibault/aves/media_fetch_object');
-  static final _byteStream = StreamsChannel('deckers.thibault/aves/media_byte_stream');
-  static const double _thumbnailDefaultSize = 64.0;
+  static const _platformObject = AvesMethodChannel('deckers.thibault/aves/media_fetch_object');
+  static final _byteStream = AvesStreamsChannel('deckers.thibault/aves/media_byte_stream');
 
-  static const int formatTrailerLength = 1; // single format byte
-  static const int formatByteEncoded = 0xCA;
-  static const int formatByteDecoded = 0xFE;
+  static const int _formatTrailerLength = 1; // single format byte
+  static const int _formatByteEncoded = 0xCA;
+  static const int _formatByteDecoded = 0xFE;
+
+  static bool applyHdrGainmap = false;
 
   @override
   Future<AvesEntry?> getEntry(String uri, String? mimeType, {bool allowUnsized = false}) async {
     try {
-      final result = await _platformObject.invokeMethod('getEntry', <String, dynamic>{
-        'uri': uri,
+      final result = await _platformObject.invokeMethod('getEntry', <String, Object?>{
         'mimeType': mimeType,
+        'uri': uri,
         'allowUnsized': allowUnsized,
       }) as Map;
       AvesEntry.normalizeMimeTypeFields(result);
       return AvesEntry.fromMap(result);
     } on PlatformException catch (e, stack) {
-      // do not report issues with media content as it is likely an obsolete Media Store entry
+      // ignore media content URIs as it is likely an obsolete Media Store entry
       if (!uri.startsWith('content://media/')) {
-        await reportService.recordError(e, stack);
+        // ignore undefined or undecodable types
+        if (mimeType != null &&
+            !{
+              MimeTypes.any,
+              MimeTypes.anyImage,
+              MimeTypes.anyVideo,
+            }.contains(mimeType) &&
+            AppSupport.canDecode(mimeType)) {
+          await reportService.recordError(e, stack);
+        }
       }
     }
     return null;
   }
 
-  Map<String, dynamic> _requestToArgs(ImageRequest request, {required bool decoded}) {
-    return <String, dynamic>{
+  Map<String, Object?> _requestToArgs(ImageRequest request, {required bool decoded}) {
+    return <String, Object?>{
       'op': 'getFullImage',
       'decoded': decoded,
+      'mimeType': request.mimeType,
       'uri': request.uri,
       'pageId': request.pageId,
-      'mimeType': request.mimeType,
       'sizeBytes': request.sizeBytes,
       'rotationDegrees': request.rotationDegrees ?? 0,
       'isFlipped': request.isFlipped,
+      'videoMethods': request.videoThumbnailMethods?.map((v) => v.name).toList(),
     };
   }
 
   Future<Uint8List> _getBytes({
     required String mimeType,
-    required Map<String, dynamic> arguments,
+    required Map<String, Object?> arguments,
     BytesReceivedCallback? onBytesReceived,
     int? sizeBytes,
   }) async {
@@ -107,7 +123,9 @@ class PlatformMediaFetchService implements MediaFetchService {
     final opCompleter = Completer<Uint8List>();
     final sink = OutputBuffer();
     try {
-      _byteStream.receiveBroadcastStream(arguments).listen(
+      _byteStream
+          .receiveBroadcastStream(arguments)
+          .listen(
             (data) {
               final chunk = data as Uint8List;
               sink.add(chunk);
@@ -132,7 +150,7 @@ class PlatformMediaFetchService implements MediaFetchService {
       return await opCompleter.future;
     } on PlatformException catch (e, stack) {
       debugPrint('$runtimeType _getBytes failed with error=$e');
-      if (_isUnknownVisual(mimeType)) {
+      if (MimeTypes.isVisual(mimeType) && !_knownMediaTypes.contains(mimeType)) {
         await reportService.recordError(e, stack);
       }
     }
@@ -140,22 +158,24 @@ class PlatformMediaFetchService implements MediaFetchService {
   }
 
   Future<ui.Codec> _bytesToCodec(Map<String, dynamic> args, Uint8List bytes, ImageDecoderCallback? decode) async {
-    final byteCount = bytes.lengthInBytes;
-    if (byteCount < formatTrailerLength) {
+    final trailerOffset = bytes.lengthInBytes - _formatTrailerLength;
+    if (trailerOffset < 0) {
       throw UnreportedStateError('failed to get image bytes for args=$args');
     }
 
-    final trailerOffset = byteCount - formatTrailerLength;
     final format = bytes[trailerOffset];
     switch (format) {
-      case formatByteEncoded:
+      case _formatByteEncoded:
+        if (decode == null) {
+          throw Exception('failed to decode encoded image bytes because decoder callback is missing for args=$args');
+        }
         // bytes are expected to be in a basic format decodable by Flutter
         final codec = await InteropDecoding.encodedBytesToCodec(bytes, decode);
         if (codec == null) {
           throw UnreportedStateError('failed to get codec from encoded image bytes for args=$args');
         }
         return codec;
-      case formatByteDecoded:
+      case _formatByteDecoded:
         // bytes are expected to be in ARGB_8888, necessary for wide gamut or HDR
         final descriptor = await InteropDecoding.rawBytesToDescriptor(bytes);
         if (descriptor == null) {
@@ -177,6 +197,7 @@ class PlatformMediaFetchService implements MediaFetchService {
       isAnimated: entry.isAnimated,
       pageId: entry.pageId,
       sizeBytes: entry.sizeBytes,
+      videoThumbnailMethods: entry.isVideo ? settings.videoThumbnailMethods : null,
     );
     final bytes = await _getBytes(
       mimeType: request.mimeType,
@@ -186,13 +207,13 @@ class PlatformMediaFetchService implements MediaFetchService {
     );
 
     final byteCount = bytes.lengthInBytes;
-    if (byteCount <= formatTrailerLength) {
+    if (byteCount <= _formatTrailerLength) {
       throw UnreportedStateError('failed to get image bytes for request=$request');
     }
 
     // trim custom trailer
     // a view does not reallocate memory and uses the underlying buffer
-    return Uint8List.sublistView(bytes, 0, byteCount - formatTrailerLength);
+    return Uint8List.sublistView(bytes, 0, byteCount - _formatTrailerLength);
   }
 
   @override
@@ -219,12 +240,13 @@ class PlatformMediaFetchService implements MediaFetchService {
     Object? taskKey,
     int? priority,
   }) {
-    final args = <String, dynamic>{
+    final args = <String, Object?>{
       'op': 'getRegion',
       'decoded': decoded,
+      'applyGainmap': applyHdrGainmap,
+      'mimeType': request.mimeType,
       'uri': request.uri,
       'pageId': request.pageId,
-      'mimeType': request.mimeType,
       'sizeBytes': request.sizeBytes,
       'sampleSize': request.sampleSize,
       'regionX': request.regionRect.left,
@@ -234,7 +256,7 @@ class PlatformMediaFetchService implements MediaFetchService {
       'imageWidth': request.imageSize.width.toInt(),
       'imageHeight': request.imageSize.height.toInt(),
     };
-    return servicePolicy.call(
+    return platformServicePolicy.call(
       () async {
         final bytes = await _getBytes(
           mimeType: request.mimeType,
@@ -255,37 +277,66 @@ class PlatformMediaFetchService implements MediaFetchService {
     Object? taskKey,
     int? priority,
   }) {
-    final args = <String, dynamic>{
+    final uri = request.uri;
+    final mimeType = request.mimeType;
+    final extentDip = request.extent;
+    final args = <String, Object?>{
       'op': 'getThumbnail',
       'decoded': decoded,
-      'uri': request.uri,
+      'mimeType': mimeType,
+      'uri': uri,
       'pageId': request.pageId,
-      'mimeType': request.mimeType,
       'dateModifiedMillis': request.dateModifiedMillis,
       'rotationDegrees': request.rotationDegrees,
       'isFlipped': request.isFlipped,
-      'widthDip': request.extent,
-      'heightDip': request.extent,
-      'defaultSizeDip': _thumbnailDefaultSize,
-      'quality': 100,
+      'widthDip': extentDip,
+      'heightDip': extentDip,
+      'videoMethods': request.videoThumbnailMethods?.map((v) => v.name).toList(),
     };
-    return servicePolicy.call(
+    return platformServicePolicy.call(
       () async {
         final bytes = await _getBytes(
           mimeType: request.mimeType,
           arguments: args,
         );
-        return await _bytesToCodec(args, bytes, decode);
+
+        if (bytes.isEmpty && (MimeTypes.isVideo(mimeType) || mimeType == MimeTypes.avif)) {
+          final descriptor = await videoThumbnailFetcher.getThumbnailDescriptor(
+            uri: uri,
+            mimeType: mimeType,
+            targetExtentDip: extentDip,
+            methods: request.videoThumbnailMethods ?? [],
+          );
+          final codec = await descriptor?.instantiateCodec(
+            targetWidth: descriptor.width,
+            targetHeight: descriptor.height,
+          );
+          if (codec == null) {
+            throw UnreportedStateError('failed to get codec from video screenshot bytes for args=$args');
+          }
+          return codec;
+        } else {
+          return await _bytesToCodec(args, bytes, decode);
+        }
       },
-      priority: priority ?? (request.extent == 0 ? ServiceCallPriority.getFastThumbnail : ServiceCallPriority.getSizedThumbnail),
+      priority: priority ?? (extentDip == 0 ? ServiceCallPriority.getFastThumbnail : ServiceCallPriority.getSizedThumbnail),
       key: taskKey,
     );
   }
 
   @override
+  Future<void> clearDecoders() async {
+    try {
+      return await _platformObject.invokeMethod('clearDecoders');
+    } on PlatformException catch (e, stack) {
+      await reportService.recordError(e, stack);
+    }
+  }
+
+  @override
   Future<void> clearImageDiskCache() async {
     try {
-      return _platformObject.invokeMethod('clearImageDiskCache');
+      return await _platformObject.invokeMethod('clearImageDiskCache');
     } on PlatformException catch (e, stack) {
       await reportService.recordError(e, stack);
     }
@@ -294,24 +345,22 @@ class PlatformMediaFetchService implements MediaFetchService {
   @override
   Future<void> clearImageMemoryCache() async {
     try {
-      return _platformObject.invokeMethod('clearImageMemoryCache');
+      return await _platformObject.invokeMethod('clearImageMemoryCache');
     } on PlatformException catch (e, stack) {
       await reportService.recordError(e, stack);
     }
   }
 
   @override
-  bool cancelRegion(Object taskKey) => servicePolicy.pause(taskKey, [ServiceCallPriority.getRegion]);
+  bool cancelRegion(Object taskKey) => platformServicePolicy.pause(taskKey, [ServiceCallPriority.getRegion]);
 
   @override
-  bool cancelThumbnail(Object taskKey) => servicePolicy.pause(taskKey, [ServiceCallPriority.getFastThumbnail, ServiceCallPriority.getSizedThumbnail]);
+  bool cancelThumbnail(Object taskKey) => platformServicePolicy.pause(taskKey, [ServiceCallPriority.getFastThumbnail, ServiceCallPriority.getSizedThumbnail]);
 
   @override
-  Future<T>? resumeLoading<T>(Object taskKey) => servicePolicy.resume<T>(taskKey);
+  Future<T>? resumeLoading<T>(Object taskKey) => platformServicePolicy.resume<T>(taskKey);
 
   // convenience methods
-
-  bool _isUnknownVisual(String mimeType) => !_knownMediaTypes.contains(mimeType) && MimeTypes.isVisual(mimeType);
 
   static const Set<String> _knownOpaqueImages = {
     MimeTypes.jpeg,
@@ -320,15 +369,26 @@ class PlatformMediaFetchService implements MediaFetchService {
   static const Set<String> _knownVideos = {
     MimeTypes.v3gpp,
     MimeTypes.asf,
+    MimeTypes.avc,
     MimeTypes.avi,
     MimeTypes.aviMSVideo,
     MimeTypes.aviVnd,
     MimeTypes.aviXMSVideo,
+    MimeTypes.divx,
+    MimeTypes.dlnaMpegTts,
+    MimeTypes.dv,
     MimeTypes.dvd,
+    MimeTypes.flic,
     MimeTypes.flv,
     MimeTypes.flvX,
+    MimeTypes.gl,
+    MimeTypes.lsf,
+    MimeTypes.m4s,
+    MimeTypes.m4v,
+    MimeTypes.matroska,
+    MimeTypes.matroskaX,
     MimeTypes.mkv,
-    MimeTypes.mkvX,
+    MimeTypes.mng,
     MimeTypes.mov,
     MimeTypes.movX,
     MimeTypes.mp2p,
@@ -339,7 +399,18 @@ class PlatformMediaFetchService implements MediaFetchService {
     MimeTypes.ogv,
     MimeTypes.realVideo,
     MimeTypes.webm,
+    MimeTypes.wm,
     MimeTypes.wmv,
+  };
+
+  // bad MIME types seen in the wild
+  static const Set<String> _badTypes = {
+    // image
+    'image/.webp',
+    'image/x.djvu',
+    // video
+    'video/cedarx',
+    'video/dl',
   };
 
   static final Set<String> _knownMediaTypes = {
@@ -350,31 +421,22 @@ class PlatformMediaFetchService implements MediaFetchService {
     ...AppSupport.undecodableImages,
     MimeTypes.anyVideo,
     ..._knownVideos,
+    ..._badTypes,
   };
 }
 
 @immutable
-class ImageRequest extends Equatable {
-  final String uri;
-  final String mimeType;
-  final int? rotationDegrees;
-  final bool isFlipped;
-  final bool isAnimated;
-  final int? pageId;
-  final int? sizeBytes;
-  final BytesReceivedCallback? onBytesReceived;
-
+class const ImageRequest(
+  final String uri,
+  final String mimeType, {
+  required final int? rotationDegrees,
+  required final bool isFlipped,
+  required final bool isAnimated,
+  required final int? pageId,
+  required final int? sizeBytes,
+  required final List<VideoThumbnailMethod>? videoThumbnailMethods,
+  final BytesReceivedCallback? onBytesReceived,
+}) extends Equatable {
   @override
-  List<Object?> get props => [uri, mimeType, rotationDegrees, isFlipped, isAnimated, pageId, sizeBytes, onBytesReceived];
-
-  const ImageRequest(
-    this.uri,
-    this.mimeType, {
-    required this.rotationDegrees,
-    required this.isFlipped,
-    required this.isAnimated,
-    required this.pageId,
-    required this.sizeBytes,
-    this.onBytesReceived,
-  });
+  List<Object?> get props => [uri, mimeType, rotationDegrees, isFlipped, isAnimated, pageId, sizeBytes, videoThumbnailMethods, onBytesReceived];
 }

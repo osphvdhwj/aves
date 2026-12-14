@@ -1,22 +1,17 @@
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/styles.dart';
 import 'package:aves/theme/themes.dart';
 import 'package:aves/widgets/common/basic/text/outlined.dart';
-import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/extensions/theme.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
-class LinearPercentIndicatorText extends StatelessWidget {
-  final double percent;
-
-  const LinearPercentIndicatorText({
-    super.key,
-    required this.percent,
-  });
-
+class const LinearPercentIndicatorText({
+  super.key,
+  required final double percent,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final percentFormatter = NumberFormat.percentPattern(context.locale);
+    final percentFormatter = settings.avesLocale.percentNumberFormat();
 
     return OutlinedText(
       textSpans: [
@@ -25,7 +20,7 @@ class LinearPercentIndicatorText extends StatelessWidget {
           style: TextStyle(
             shadows: Theme.of(context).isDark ? AStyles.embossShadows : null,
           ),
-        )
+        ),
       ],
       outlineColor: Themes.firstLayerColor(context),
     );

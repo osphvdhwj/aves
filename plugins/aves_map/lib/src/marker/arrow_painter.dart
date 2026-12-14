@@ -1,17 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class MarkerArrowPainter extends CustomPainter {
-  final Color color, outlineColor;
-  final double outlineWidth;
-  final Size size;
-
-  const MarkerArrowPainter({
-    required this.color,
-    required this.outlineColor,
-    required this.outlineWidth,
-    required this.size,
-  });
-
+class const MarkerArrowPainter({
+  required final Color color,
+  required final Color outlineColor,
+  required final double outlineWidth,
+  required final Size size,
+}) extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final triangleWidth = this.size.width;
@@ -22,21 +16,23 @@ class MarkerArrowPainter extends CustomPainter {
     final topRight = bottomCenter + Offset(triangleWidth / 2, -triangleHeight);
 
     canvas.drawPath(
-        Path()
-          ..moveTo(bottomCenter.dx, bottomCenter.dy)
-          ..lineTo(topRight.dx, topRight.dy)
-          ..lineTo(topLeft.dx, topLeft.dy)
-          ..close(),
-        Paint()..color = outlineColor);
+      Path()
+        ..moveTo(bottomCenter.dx, bottomCenter.dy)
+        ..lineTo(topRight.dx, topRight.dy)
+        ..lineTo(topLeft.dx, topLeft.dy)
+        ..close(),
+      Paint()..color = outlineColor,
+    );
 
     canvas.translate(0, -outlineWidth.ceilToDouble());
     canvas.drawPath(
-        Path()
-          ..moveTo(bottomCenter.dx, bottomCenter.dy)
-          ..lineTo(topRight.dx, topRight.dy)
-          ..lineTo(topLeft.dx, topLeft.dy)
-          ..close(),
-        Paint()..color = color);
+      Path()
+        ..moveTo(bottomCenter.dx, bottomCenter.dy)
+        ..lineTo(topRight.dx, topRight.dy)
+        ..lineTo(topLeft.dx, topLeft.dy)
+        ..close(),
+      Paint()..color = color,
+    );
   }
 
   @override

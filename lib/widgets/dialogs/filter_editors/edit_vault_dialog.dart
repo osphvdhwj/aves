@@ -4,28 +4,25 @@ import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/vaults/details.dart';
 import 'package:aves/model/vaults/vaults.dart';
+import 'package:aves/services/common/services.dart';
 import 'package:aves/view/view.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/action_mixins/vault_aware.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:aves/widgets/common/identity/aves_caption.dart';
+import 'package:aves/widgets/common/identity/aves_list_subtitle.dart';
 import 'package:aves/widgets/dialogs/aves_confirmation_dialog.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/dialogs/selection_dialogs/common.dart';
 import 'package:aves/widgets/dialogs/selection_dialogs/single_selection.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class EditVaultDialog extends StatefulWidget {
+class const EditVaultDialog({
+  super.key,
+  final VaultDetails? initialDetails,
+}) extends StatefulWidget {
   static const routeName = '/dialog/edit_vault';
-
-  final VaultDetails? initialDetails;
-
-  const EditVaultDialog({
-    super.key,
-    this.initialDetails,
-  });
 
   @override
   State<EditVaultDialog> createState() => _EditVaultDialogState();
@@ -49,12 +46,11 @@ class _EditVaultDialogState extends State<EditVaultDialog> with FeedbackMixin, V
 
   VaultDetails? get initialDetails => widget.initialDetails;
 
-  String get newName => _nameController.text;
-
   @override
   void initState() {
     super.initState();
-    final details = initialDetails ??
+    final details =
+        initialDetails ??
         VaultDetails(
           name: '',
           autoLockScreenOff: true,
@@ -86,23 +82,24 @@ class _EditVaultDialogState extends State<EditVaultDialog> with FeedbackMixin, V
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: ValueListenableBuilder<bool>(
-              valueListenable: _existsNotifier,
-              builder: (context, exists, child) {
-                return TextField(
-                  controller: _nameController,
-                  decoration: InputDecoration(
-                    labelText: l10n.newAlbumDialogNameLabel,
-                    helperText: exists ? l10n.newAlbumDialogNameLabelAlreadyExistsHelper : '',
-                  ),
-                  onChanged: (_) => _validate(),
-                  onSubmitted: (_) => _submit(context),
-                );
-              }),
+            valueListenable: _existsNotifier,
+            builder: (context, exists, child) {
+              return TextField(
+                controller: _nameController,
+                decoration: InputDecoration(
+                  labelText: l10n.newAlbumDialogNameLabel,
+                  helperText: exists ? l10n.newAlbumDialogNameLabelAlreadyExistsHelper : '',
+                ),
+                onChanged: (_) => _validate(),
+                onSubmitted: (_) => _submit(context),
+              );
+            },
+          ),
         ),
         if (_lockTypeOptions.length > 1)
           ListTile(
             title: Text(l10n.vaultDialogLockTypeLabel),
-            subtitle: AvesCaption(_lockType.getText(context)),
+            subtitle: AvesListSubtitle(_lockType.getText(context)),
             onTap: () {
               _unfocus();
               showSelectionDialog<VaultLockType>(
@@ -133,7 +130,7 @@ class _EditVaultDialogState extends State<EditVaultDialog> with FeedbackMixin, V
                     if (!await showConfirmationDialog(
                       context: context,
                       message: l10n.settingsDisablingBinWarningDialogMessage,
-                      confirmationButtonLabel: l10n.applyButtonLabel,
+                      ok: l10n.applyButtonLabel,
                     )) {
                       return;
                     }
@@ -164,11 +161,14 @@ class _EditVaultDialogState extends State<EditVaultDialog> with FeedbackMixin, V
   // after the user is done with the dialog
   void _unfocus() => FocusManager.instance.primaryFocus?.unfocus();
 
+  String _getNewName() => _nameController.text.trim();
+
   Future<void> _validate() async {
-    final notEmpty = newName.isNotEmpty;
-    final exists = notEmpty && vaults.all.map((v) => v.name).contains(newName) && newName != initialDetails?.name;
+    final newName = _getNewName();
+    final validName = newName.isNotEmpty && !newName.contains(pContext.separator) && !newName.startsWith('.');
+    final exists = validName && vaults.all.map((v) => v.name).contains(newName) && newName != initialDetails?.name;
     _existsNotifier.value = exists;
-    _isValidNotifier.value = notEmpty && !exists;
+    _isValidNotifier.value = validName && !exists;
   }
 
   Future<void> _submit(BuildContext context) async {
@@ -177,13 +177,13 @@ class _EditVaultDialogState extends State<EditVaultDialog> with FeedbackMixin, V
     _unfocus();
 
     final details = VaultDetails(
-      name: newName,
+      name: _getNewName(),
       autoLockScreenOff: _autoLockScreenOff,
       useBin: _useBin,
       lockType: _lockType,
     );
     if (!await setVaultPass(context, details)) return;
 
-    Navigator.maybeOf(context)?.pop(details);
+    Navigator.maybeOf(context)?.pop<VaultDetails>(details);
   }
 }

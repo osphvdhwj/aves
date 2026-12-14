@@ -15,18 +15,18 @@ class TrashFilter extends CollectionFilter {
   @override
   List<Object?> get props => [reversed];
 
-  const TrashFilter._private({super.reversed = false});
+  const new _private({super.reversed = false});
 
-  factory TrashFilter.fromMap(Map<String, dynamic> json) {
-    final reversed = json['reversed'] ?? false;
+  factory fromMap(Map<String, Object?> json) {
+    final reversed = json['reversed'] as bool? ?? false;
     return reversed ? instanceReversed : instance;
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
   EntryPredicate get positiveTest => _test;

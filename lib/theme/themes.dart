@@ -1,14 +1,11 @@
+import 'package:aves/theme/styles.dart';
 import 'package:aves/widgets/aves_app.dart';
+import 'package:aves/widgets/settings/language/locales.dart';
 import 'package:aves_utils/aves_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Themes {
-  static const _titleTextStyle = TextStyle(
-    fontSize: 20,
-    fontWeight: FontWeight.normal,
-    fontFeatures: [FontFeature.enable('smcp')],
-  );
-
   static String asButtonLabel(String s) => s.toUpperCase();
 
   static TextStyle searchFieldStyle(BuildContext context) => Theme.of(context).textTheme.bodyLarge!;
@@ -18,9 +15,9 @@ class Themes {
     required bool blurred,
   }) {
     switch (brightness) {
-      case Brightness.dark:
+      case .dark:
         return blurred ? Colors.black26 : Colors.black45;
-      case Brightness.light:
+      case .light:
         return blurred ? Colors.white54 : const Color(0xCCFFFFFF);
     }
   }
@@ -69,7 +66,7 @@ class Themes {
       floatingActionButtonTheme: _floatingActionButtonTheme(colors),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: _schemeFirstLayer(colors),
-        selectedIconTheme: IconThemeData(color: colors.primary),
+        selectedIconTheme: IconThemeData(color: colors.primary, fill: 1),
         unselectedIconTheme: IconThemeData(color: _unselectedWidgetColor(colors)),
         selectedLabelTextStyle: TextStyle(color: colors.primary),
         unselectedLabelTextStyle: TextStyle(color: _unselectedWidgetColor(colors)),
@@ -85,28 +82,28 @@ class Themes {
     final iconTheme = _iconTheme(colors);
     return BottomNavigationBarThemeData(
       elevation: 0,
-      selectedIconTheme: iconTheme.copyWith(color: colors.primary),
+      selectedIconTheme: iconTheme.copyWith(color: colors.primary, fill: 1),
       unselectedIconTheme: iconTheme.copyWith(color: _unselectedWidgetColor(colors)),
     );
   }
 
   static CheckboxThemeData _checkboxTheme(ColorScheme colors) => CheckboxThemeData(
-        side: BorderSide(width: 2.0, color: _unselectedWidgetColor(colors)),
-      );
+    side: BorderSide(width: 2.0, color: _unselectedWidgetColor(colors)),
+  );
 
   static DrawerThemeData _drawerTheme(ColorScheme colors) => DrawerThemeData(
-        backgroundColor: _schemeSecondLayer(colors),
-      );
+    backgroundColor: _schemeSecondLayer(colors),
+  );
 
   static IconThemeData _iconTheme(ColorScheme colors) => IconThemeData(
-        // increased weight (from default 400 to 600)
-        // applied to variable fonts from `material_symbols_icons`,
-        // to match the fixed-weight icons from `material_design_icons_flutter`
-        weight: 600,
-        grade: 0,
-        opticalSize: 48,
-        color: colors.onSurface,
-      );
+    // increased weight (from default 400 to 600)
+    // applied to variable fonts from `material_symbols_icons`,
+    // to match the fixed-weight icons from `flutter_material_design_icons`
+    weight: 600,
+    grade: 0,
+    opticalSize: 48,
+    color: colors.onSurface,
+  );
 
   static const _listTileTheme = ListTileThemeData(
     contentPadding: EdgeInsets.symmetric(horizontal: 16),
@@ -136,37 +133,37 @@ class Themes {
 
   // adapted from M3 defaults
   static RadioThemeData _radioTheme(ColorScheme colors) => RadioThemeData(
-        fillColor: WidgetStateProperty.resolveWith<Color>((states) {
-          if (states.contains(WidgetState.selected)) {
-            if (states.contains(WidgetState.disabled)) {
-              return colors.onSurface.withValues(alpha: .38);
-            }
-            return colors.primary;
-          }
-          if (states.contains(WidgetState.disabled)) {
-            return colors.onSurface.withValues(alpha: .38);
-          }
-          if (states.contains(WidgetState.pressed)) {
-            return colors.onSurface;
-          }
-          if (states.contains(WidgetState.hovered)) {
-            return colors.onSurface;
-          }
-          if (states.contains(WidgetState.focused)) {
-            return colors.onSurface;
-          }
-          return _unselectedWidgetColor(colors);
-        }),
-      );
+    fillColor: WidgetStateProperty.resolveWith<Color>((states) {
+      if (states.contains(WidgetState.selected)) {
+        if (states.contains(WidgetState.disabled)) {
+          return colors.onSurface.withValues(alpha: .38);
+        }
+        return colors.primary;
+      }
+      if (states.contains(WidgetState.disabled)) {
+        return colors.onSurface.withValues(alpha: .38);
+      }
+      if (states.contains(WidgetState.pressed)) {
+        return colors.onSurface;
+      }
+      if (states.contains(WidgetState.hovered)) {
+        return colors.onSurface;
+      }
+      if (states.contains(WidgetState.focused)) {
+        return colors.onSurface;
+      }
+      return _unselectedWidgetColor(colors);
+    }),
+  );
 
   static SliderThemeData _sliderTheme(ColorScheme colors) => SliderThemeData(
-        inactiveTrackColor: colors.primary.withValues(alpha: .24),
-      );
+    inactiveTrackColor: colors.primary.withValues(alpha: .24),
+  );
 
   static SnackBarThemeData _snackBarTheme(ColorScheme colors) => SnackBarThemeData(
-        actionTextColor: colors.primary,
-        behavior: SnackBarBehavior.floating,
-      );
+    actionTextColor: colors.primary,
+    behavior: SnackBarBehavior.floating,
+  );
 
   static const _tooltipTheme = TooltipThemeData(
     verticalOffset: 32,
@@ -180,7 +177,7 @@ class Themes {
   static const _lightActionIconColor = Color(0xAA000000);
   static const _lightOnSurface = Colors.black;
 
-  static ThemeData lightTheme(Color accentColor, bool deviceInitialized) {
+  static ThemeData lightTheme(Color accentColor, bool deviceInitialized, KnownLocale locale) {
     final onAccent = ColorUtils.textColorOn(accentColor);
     final colors = ColorScheme.fromSeed(
       seedColor: accentColor,
@@ -201,12 +198,13 @@ class Themes {
         // `foregroundColor` is used by icons
         foregroundColor: _lightActionIconColor,
         // `titleTextStyle.color` is used by text
-        titleTextStyle: _titleTextStyle.copyWith(color: _lightTitleColor),
-        systemOverlayStyle: deviceInitialized ? AvesApp.systemUIStyleForBrightness(colors.brightness, _schemeFirstLayer(colors)) : null,
+        titleTextStyle: AStyles.pageTitleTextStyle(locale).copyWith(color: _lightTitleColor),
+        // `systemOverlayStyle` is assumed by the app to never be null
+        systemOverlayStyle: deviceInitialized ? AvesApp.systemUIStyleForBrightness(colors.brightness, _schemeFirstLayer(colors)) : const SystemUiOverlayStyle(),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: _schemeSecondLayer(colors),
-        titleTextStyle: _titleTextStyle.copyWith(color: _lightTitleColor),
+        titleTextStyle: AStyles.pageTitleTextStyle(locale).copyWith(color: _lightTitleColor),
       ),
       listTileTheme: _listTileTheme.copyWith(
         iconColor: _lightActionIconColor,
@@ -243,7 +241,7 @@ class Themes {
     return colors;
   }
 
-  static ThemeData _baseDarkTheme(ColorScheme colors, bool deviceInitialized) {
+  static ThemeData _baseDarkTheme(ColorScheme colors, bool deviceInitialized, KnownLocale locale) {
     final textTheme = _darkThemeTypo;
     return _baseTheme(colors, deviceInitialized).copyWith(
       // TYPOGRAPHY & ICONOGRAPHY
@@ -254,12 +252,13 @@ class Themes {
         // `foregroundColor` is used by icons
         foregroundColor: _darkTitleColor,
         // `titleTextStyle.color` is used by text
-        titleTextStyle: _titleTextStyle.copyWith(color: _darkTitleColor),
-        systemOverlayStyle: deviceInitialized ? AvesApp.systemUIStyleForBrightness(colors.brightness, _schemeFirstLayer(colors)) : null,
+        titleTextStyle: AStyles.pageTitleTextStyle(locale).copyWith(color: _darkTitleColor),
+        // `systemOverlayStyle` is assumed by the app to never be null
+        systemOverlayStyle: deviceInitialized ? AvesApp.systemUIStyleForBrightness(colors.brightness, _schemeFirstLayer(colors)) : const SystemUiOverlayStyle(),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: _schemeSecondLayer(colors),
-        titleTextStyle: _titleTextStyle.copyWith(color: _darkTitleColor),
+        titleTextStyle: AStyles.pageTitleTextStyle(locale).copyWith(color: _darkTitleColor),
       ),
       listTileTheme: _listTileTheme,
       popupMenuTheme: _popupMenuTheme(colors, textTheme),
@@ -277,17 +276,17 @@ class Themes {
     );
   }
 
-  static ThemeData darkTheme(Color accentColor, bool deviceInitialized) {
+  static ThemeData darkTheme(Color accentColor, bool deviceInitialized, KnownLocale locale) {
     final colors = _darkColorScheme(accentColor);
-    return _baseDarkTheme(colors, deviceInitialized);
+    return _baseDarkTheme(colors, deviceInitialized, locale);
   }
 
   // black
 
-  static ThemeData blackTheme(Color accentColor, bool deviceInitialized) {
+  static ThemeData blackTheme(Color accentColor, bool deviceInitialized, KnownLocale locale) {
     final colors = _darkColorScheme(accentColor).copyWith(
       surface: Colors.black,
     );
-    return _baseDarkTheme(colors, deviceInitialized);
+    return _baseDarkTheme(colors, deviceInitialized, locale);
   }
 }

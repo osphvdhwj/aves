@@ -1,26 +1,20 @@
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/dialogs/selection_dialogs/common.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class AvesMultiSelectionDialog<T> extends StatefulWidget {
+class const AvesMultiSelectionDialog<T>({
+  super.key,
+  required final Set<T> initialValue,
+  required final Map<T, String> options,
+  final IconBuilder<T>? optionLeadingBuilder,
+  final TextBuilder<T>? optionSubtitleBuilder,
+  final String? title,
+  final String? message,
+  final bool? dense,
+}) extends StatefulWidget {
   static const routeName = '/dialog/multi_selection';
-
-  final Set<T> initialValue;
-  final Map<T, String> options;
-  final TextBuilder<T>? optionSubtitleBuilder;
-  final String? title, message;
-  final bool? dense;
-
-  const AvesMultiSelectionDialog({
-    super.key,
-    required this.initialValue,
-    required this.options,
-    this.optionSubtitleBuilder,
-    this.title,
-    this.message,
-    this.dense,
-  });
 
   @override
   State<AvesMultiSelectionDialog<T>> createState() => _AvesMultiSelectionDialogState<T>();
@@ -51,8 +45,21 @@ class _AvesMultiSelectionDialogState<T> extends State<AvesMultiSelectionDialog<T
           ),
         ...widget.options.entries.map((kv) {
           final value = kv.key;
-          final title = kv.value;
+          final titleText = kv.value;
+          final leading = widget.optionLeadingBuilder?.call(value);
           final subtitle = widget.optionSubtitleBuilder?.call(value);
+
+          Widget title = Text(titleText);
+          if (leading != null) {
+            title = Row(
+              children: [
+                Icon(leading),
+                const SizedBox(width: 16),
+                Expanded(child: title),
+              ],
+            );
+          }
+
           return SwitchListTile(
             value: _selectedValues.contains(value),
             onChanged: (v) {
@@ -64,16 +71,10 @@ class _AvesMultiSelectionDialogState<T> extends State<AvesMultiSelectionDialog<T
               setState(() {});
             },
             title: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(title),
+              alignment: .centerStart,
+              child: title,
             ),
-            subtitle: subtitle != null
-                ? Text(
-                    subtitle,
-                    softWrap: false,
-                    overflow: TextOverflow.fade,
-                  )
-                : null,
+            subtitle: subtitle != null ? FadingLine(subtitle) : null,
             dense: widget.dense,
           );
         }),
@@ -82,7 +83,10 @@ class _AvesMultiSelectionDialogState<T> extends State<AvesMultiSelectionDialog<T
       actions: [
         const CancelButton(),
         TextButton(
-          onPressed: () => Navigator.maybeOf(context)?.pop(widget.options.keys.where(_selectedValues.contains).toList()),
+          onPressed: () {
+            final result = widget.options.keys.where(_selectedValues.contains).toSet();
+            return Navigator.maybeOf(context)?.pop<Set<T>>(result);
+          },
           child: Text(context.l10n.applyButtonLabel),
         ),
       ],

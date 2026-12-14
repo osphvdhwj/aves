@@ -1,48 +1,27 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // `RadioListTile` that can trigger `onChanged` on tap when already selected, if `reselectable` is true
-class ReselectableRadioListTile<T> extends StatelessWidget {
-  final T value;
-  final T groupValue;
-  final ValueChanged<T?>? onChanged;
-  final bool toggleable;
-  final bool reselectable;
-  final Color? activeColor;
-  final Widget? title;
-  final Widget? subtitle;
-  final Widget? secondary;
-  final bool isThreeLine;
-  final bool? dense;
-  final bool selected;
-  final ListTileControlAffinity controlAffinity;
-  final bool autofocus;
-
-  bool get checked => value == groupValue;
-
-  const ReselectableRadioListTile({
-    super.key,
-    required this.value,
-    required this.groupValue,
-    required this.onChanged,
-    this.toggleable = false,
-    this.reselectable = false,
-    this.activeColor,
-    this.title,
-    this.subtitle,
-    this.isThreeLine = false,
-    this.dense,
-    this.secondary,
-    this.selected = false,
-    this.controlAffinity = ListTileControlAffinity.platform,
-    this.autofocus = false,
-  }) : assert(!isThreeLine || subtitle != null);
+class const ReselectableRadioListTile<T>({
+  super.key,
+  required final T value,
+  final bool toggleable = false,
+  final bool reselectable = false,
+  final Color? activeColor,
+  final Widget? title,
+  final Widget? subtitle,
+  final bool isThreeLine = false,
+  final bool? dense,
+  final Widget? secondary,
+  final bool selected = false,
+  final ListTileControlAffinity controlAffinity = ListTileControlAffinity.platform,
+  final bool autofocus = false,
+}) extends StatelessWidget {
+  this : assert(!isThreeLine || subtitle != null);
 
   @override
   Widget build(BuildContext context) {
     final Widget control = Radio<T>(
       value: value,
-      groupValue: groupValue,
-      onChanged: onChanged,
       toggleable: toggleable,
       activeColor: activeColor,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -50,14 +29,15 @@ class ReselectableRadioListTile<T> extends StatelessWidget {
     );
     Widget? leading, trailing;
     switch (controlAffinity) {
-      case ListTileControlAffinity.leading:
-      case ListTileControlAffinity.platform:
+      case .leading:
+      case .platform:
         leading = control;
         trailing = secondary;
-      case ListTileControlAffinity.trailing:
+      case .trailing:
         leading = secondary;
         trailing = control;
     }
+    final groupRegistry = RadioGroup.maybeOf<T>(context);
     return MergeSemantics(
       child: ListTileTheme.merge(
         selectedColor: activeColor ?? Theme.of(context).colorScheme.primary,
@@ -68,15 +48,14 @@ class ReselectableRadioListTile<T> extends StatelessWidget {
           trailing: trailing,
           isThreeLine: isThreeLine,
           dense: dense,
-          enabled: onChanged != null,
-          onTap: onChanged != null
+          enabled: groupRegistry != null,
+          onTap: groupRegistry != null
               ? () {
-                  if (toggleable && checked) {
-                    onChanged!(null);
-                    return;
-                  }
-                  if (reselectable || !checked) {
-                    onChanged!(value);
+                  final selected = value == groupRegistry.groupValue;
+                  if (toggleable && selected) {
+                    groupRegistry.onChanged(null);
+                  } else if (reselectable || !selected) {
+                    groupRegistry.onChanged(value);
                   }
                 }
               : null,

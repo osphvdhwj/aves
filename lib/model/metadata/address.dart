@@ -3,10 +3,13 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 
 @immutable
-class AddressDetails extends Equatable {
-  final int id;
-  final String? countryCode, countryName, adminArea, locality;
-
+class const AddressDetails({
+  required final int id,
+  final String? countryCode,
+  final String? countryName,
+  final String? adminArea,
+  final String? locality,
+}) extends Equatable {
   @override
   List<Object?> get props => [id, countryCode, countryName, adminArea, locality];
 
@@ -14,15 +17,7 @@ class AddressDetails extends Equatable {
 
   String? get stateCode => GeoStates.stateCodeByName[stateName];
 
-  String? get stateName => GeoStates.stateCountryCodes.contains(countryCode) ? adminArea : null;
-
-  const AddressDetails({
-    required this.id,
-    this.countryCode,
-    this.countryName,
-    this.adminArea,
-    this.locality,
-  });
+  String? get stateName => GeoStates.stateCodesByCountryCode.containsKey(countryCode) ? adminArea : null;
 
   AddressDetails copyWith({
     int? id,
@@ -36,7 +31,7 @@ class AddressDetails extends Equatable {
     );
   }
 
-  factory AddressDetails.fromMap(Map map) {
+  factory fromMap(Map map) {
     return AddressDetails(
       id: map['id'] as int,
       countryCode: map['countryCode'] as String?,
@@ -46,11 +41,18 @@ class AddressDetails extends Equatable {
     );
   }
 
-  Map<String, dynamic> toMap() => {
-        'id': id,
-        'countryCode': countryCode,
-        'countryName': countryName,
-        'adminArea': adminArea,
-        'locality': locality,
-      };
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'countryCode': countryCode,
+    'countryName': countryName,
+    'adminArea': adminArea,
+    'locality': locality,
+  };
+
+  Map<String, Object?> toDbMap() => toMap();
+
+  bool get isValid {
+    if (countryName?.isNotEmpty == true && countryCode == null) return false;
+    return true;
+  }
 }

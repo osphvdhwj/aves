@@ -5,6 +5,7 @@ class Dependencies {
   static const String bsd2 = 'BSD 2-Clause “Simplified” License';
   static const String bsd3 = 'BSD 3-Clause “Revised” License';
   static const String eclipse1 = 'Eclipse Public License 1.0';
+  static const String isc = 'ISC License';
   static const String lgpl3 = 'GNU Lesser General Public License v3.0';
   static const String mit = 'MIT License';
   static const String zlib = 'zlib License';
@@ -19,6 +20,16 @@ class Dependencies {
       name: 'AndroidX (Core Kotlin, Exifinterface, Lifecycle Process, Multidex)',
       license: apache2,
       sourceUrl: 'https://android.googlesource.com/platform/frameworks/support/+/androidx-main/core/core-ktx',
+    ),
+    Dependency(
+      name: 'Bouncy Castle',
+      license: mit,
+      sourceUrl: 'https://github.com/bcgit/bc-java',
+    ),
+    Dependency(
+      name: 'C2PA Android',
+      license: '$apache2, $mit',
+      sourceUrl: 'https://github.com/contentauth/c2pa-android',
     ),
     Dependency(
       name: 'CWAC-Document',
@@ -169,27 +180,22 @@ class Dependencies {
   ];
 
   static List<Dependency> flutterPlugins(AppFlavor flavor) => [
-        ..._flutterPluginsCommon,
-        if (flavor == AppFlavor.izzy) ..._flutterPluginsIzzyOnly,
-        if (flavor == AppFlavor.libre) ..._flutterPluginsLibreOnly,
-        if (flavor == AppFlavor.play) ..._flutterPluginsPlayOnly,
-      ];
+    ..._flutterPluginsCommon,
+    if (flavor == AppFlavor.izzy) ..._flutterPluginsIzzyOnly,
+    if (flavor == AppFlavor.libre) ..._flutterPluginsLibreOnly,
+    if (flavor == AppFlavor.play) ..._flutterPluginsPlayOnly,
+  ];
 
   static const List<Dependency> flutterPackages = [
     Dependency(
-      name: 'Charts (Aves fork)',
+      name: 'Community Charts (Aves fork)',
       license: apache2,
-      sourceUrl: 'https://github.com/deckerst/flutter_google_charts',
+      sourceUrl: 'https://github.com/deckerst/flutter_community_charts',
     ),
     Dependency(
       name: 'Custom rounded rectangle border',
       license: mit,
       sourceUrl: 'https://github.com/lekanbar/custom_rounded_rectangle_border',
-    ),
-    Dependency(
-      name: 'Decorated Icon',
-      license: mit,
-      sourceUrl: 'https://github.com/benPesso/flutter_decorated_icon',
     ),
     Dependency(
       name: 'Expansion Tile Card (Aves fork)',
@@ -204,7 +210,12 @@ class Dependencies {
     Dependency(
       name: 'Flutter Highlight',
       license: mit,
-      sourceUrl: 'https://github.com/git-touch/highlight',
+      sourceUrl: 'https://github.com/pd4d10/highlight',
+    ),
+    Dependency(
+      name: 'Flutter Hijri Rrule (Aves fork)',
+      license: mit,
+      sourceUrl: 'https://github.com/deckerst/flutter_hijri_rrule',
     ),
     Dependency(
       name: 'Flutter Map',
@@ -217,14 +228,24 @@ class Dependencies {
       sourceUrl: 'https://github.com/foresightmobile/flutter_markdown_plus',
     ),
     Dependency(
-      name: 'Flutter Staggered Animations',
+      name: 'Flutter Staggered Animations (Aves fork)',
       license: mit,
-      sourceUrl: 'https://github.com/mobiten/flutter_staggered_animations',
+      sourceUrl: 'https://github.com/deckerst/flutter_staggered_animations',
     ),
     Dependency(
-      name: 'Material Design Icons Flutter',
+      name: 'Kurd Localization',
+      license: isc,
+      sourceUrl: 'https://github.com/khalisit/kurd_localization',
+    ),
+    Dependency(
+      name: 'Material Color Utilities',
+      license: apache2,
+      sourceUrl: 'https://github.com/material-foundation/material-color-utilities/tree/main/dart',
+    ),
+    Dependency(
+      name: 'Flutter Material Design Icons',
       license: mit,
-      sourceUrl: 'https://github.com/ziofat/material_design_icons_flutter',
+      sourceUrl: 'https://github.com/FaFre/flutter_material_design_icons',
     ),
     Dependency(
       name: 'Material Symbols Icons for Flutter',
@@ -232,14 +253,9 @@ class Dependencies {
       sourceUrl: 'https://github.com/timmaffett/material_symbols_icons',
     ),
     Dependency(
-      name: 'Overlay Support',
+      name: 'Overlay Support (Aves fork)',
       license: apache2,
-      sourceUrl: 'https://github.com/boyan01/overlay_support',
-    ),
-    Dependency(
-      name: 'Palette Generator',
-      license: bsd3,
-      sourceUrl: 'https://github.com/flutter/packages/tree/main/packages/palette_generator',
+      sourceUrl: 'https://github.com/deckerst/overlay_support',
     ),
     Dependency(
       name: 'Panorama (Aves fork)',
@@ -252,9 +268,9 @@ class Dependencies {
       sourceUrl: 'https://github.com/qwert2603/pattern_lock',
     ),
     Dependency(
-      name: 'Percent Indicator',
+      name: 'Percent Indicator (Aves fork)',
       license: bsd2,
-      sourceUrl: 'https://github.com/diegoveloper/flutter_percent_indicator',
+      sourceUrl: 'https://github.com/deckerst/flutter_percent_indicator',
     ),
     Dependency(
       name: 'Pin Code Fields',
@@ -300,9 +316,9 @@ class Dependencies {
       sourceUrl: 'https://github.com/close2/csv',
     ),
     Dependency(
-      name: 'DLNA Dart',
+      name: 'DLNA Dart (Aves fork)',
       license: bsd3,
-      sourceUrl: 'https://github.com/suconghou/dlna-dart',
+      sourceUrl: 'https://github.com/deckerst/dlna-dart',
     ),
     Dependency(
       name: 'Equatable',
@@ -340,9 +356,19 @@ class Dependencies {
       sourceUrl: 'https://github.com/dart-lang/http',
     ),
     Dependency(
+      name: 'Image',
+      license: mit,
+      sourceUrl: 'https://github.com/brendan-duncan/image',
+    ),
+    Dependency(
       name: 'Intl',
       license: bsd3,
       sourceUrl: 'https://github.com/dart-lang/intl',
+    ),
+    Dependency(
+      name: 'Intl4x',
+      license: bsd3,
+      sourceUrl: 'https://github.com/dart-lang/i18n/tree/main/pkgs/intl4x',
     ),
     Dependency(
       name: 'LatLong2',
@@ -368,6 +394,11 @@ class Dependencies {
       name: 'Proj4dart',
       license: mit,
       sourceUrl: 'https://github.com/maRci002/proj4dart',
+    ),
+    Dependency(
+      name: 'Shamsi Date',
+      license: bsd3,
+      sourceUrl: 'https://github.com/FatulM/shamsi_date',
     ),
     Dependency(
       name: 'Shelf',
@@ -402,7 +433,7 @@ class Dependency {
   final String license;
   final String sourceUrl;
 
-  const Dependency({
+  const new({
     required this.name,
     required this.license,
     required this.sourceUrl,

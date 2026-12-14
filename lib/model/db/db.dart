@@ -42,11 +42,15 @@ abstract class LocalMediaDb {
 
   Future<void> clearDates();
 
-  Future<Map<int?, int?>> loadDates();
+  Future<void> clearDatesWithoutTimeZone();
+
+  Future<Map<int, DateAndZone>> loadDates();
 
   // catalog metadata
 
   Future<void> clearCatalogMetadata();
+
+  Future<void> clearCatalogMetadataWithoutTimeZone();
 
   Future<Set<CatalogMetadata>> loadCatalogMetadata();
 
@@ -133,4 +137,12 @@ abstract class LocalMediaDb {
   Future<void> addVideoPlayback(Set<VideoPlaybackRow> rows);
 
   Future<void> removeVideoPlayback(Set<int> ids);
+
+  // debug
+
+  Future<void> clearDebugLog();
+
+  Future<List<String>> loadAllDebugLog();
+
+  Future<void> addDebugLog(String message);
 }

@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:aves_model/aves_model.dart';
 import 'package:aves_video/aves_video.dart';
-import 'package:flutter/widgets.dart';
+import 'package:aves_video_mpv/src/background_player.dart';
+import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
 class MpvVideoMetadataFetcher extends AvesVideoMetadataFetcher {
@@ -11,116 +13,88 @@ class MpvVideoMetadataFetcher extends AvesVideoMetadataFetcher {
   static const mpvTypeVideo = 'video';
   static const mpvTypeSub = 'sub';
 
-  static const probeTimeoutImage = 500;
-  static const probeTimeoutVideo = 5000;
-
   @override
   void init() => MediaKit.ensureInitialized();
 
   @override
-  Future<Map> getMetadata(AvesEntryBase entry) async {
-    final player = Player(
-      configuration: PlayerConfiguration(
-        logLevel: MPVLogLevel.warn,
-        protocolWhitelist: [
-          ...const PlayerConfiguration().protocolWhitelist,
-          // Android `content` URIs are considered unsafe by default,
-          // as they are transferred via a custom `fd` protocol
-          'fd',
-        ],
-      ),
-    );
-    final platform = player.platform;
-    if (platform is! NativePlayer) {
-      throw Exception('Platform player ${platform.runtimeType} does not support property retrieval');
-    }
+  Future<Map<String, Object?>> getMetadata({required String uri, required String mimeType}) async {
+    final player = await BackgroundPlayer.open(uri: uri, mimeType: mimeType);
+    if (player == null) return {};
 
-    // We need to enable video decoding to retrieve video params,
-    // but it is disabled by default unless a `VideoController` is attached.
-    // Attaching a `VideoController` is problematic, because `player.open()` may not return
-    // unless a new frame is rendered, and triggering fails from a background service.
-    // It is simpler to enable the video track via properties.
-    await platform.setProperty('vid', 'auto');
-
-    // deselect audio track to prevent triggering Android audio sessions
-    await platform.setProperty('aid', 'no');
-
-    final videoDecodedCompleter = Completer();
-    StreamSubscription? subscription;
-    subscription = player.stream.videoParams.listen((v) {
-      if (v.par != null) {
-        subscription?.cancel();
-        videoDecodedCompleter.complete();
-      }
-    });
-
-    await player.open(Media(entry.uri), play: false);
-
-    final timeoutMillis = entry.mimeType.startsWith('image') ? probeTimeoutImage : probeTimeoutVideo;
-    await Future.any([videoDecodedCompleter.future, Future.delayed(Duration(milliseconds: timeoutMillis))]);
-
-    final fields = <String, dynamic>{};
-
-    final videoParams = player.state.videoParams;
-    if (videoParams.par == null) {
-      debugPrint('failed to probe video metadata within $timeoutMillis ms for entry=$entry');
-    } else {
-      // mpv properties: https://mpv.io/manual/stable/#property-list
-
-      // mpv doc: "duration with milliseconds"
-      final durationMs = await platform.getProperty('duration/full');
-      if (durationMs.isNotEmpty) {
-        fields[Keys.duration] = durationMs;
-      }
-
-      // mpv doc: "metadata key/value pairs"
-      // note: seems to match FFprobe "format" > "tags" fields
-      final metadata = await platform.getProperty('metadata');
-      if (metadata.isNotEmpty) {
-        try {
-          jsonDecode(metadata).forEach((key, value) {
-            fields[key] = value;
-          });
-        } catch (error) {
-          debugPrint('failed to parse metadata=$metadata with error=$error');
-        }
-      }
-
-      final tracks = await platform.getProperty('track-list');
-      if (tracks.isNotEmpty) {
-        try {
-          final tracksJson = jsonDecode(tracks);
-          if (tracksJson is List && tracksJson.isNotEmpty) {
-            fields[Keys.streams] = tracksJson.whereType<Map>().map((stream) {
-              return _normalizeStream(stream.cast<String, dynamic>(), videoParams);
-            }).toList();
-          }
-        } catch (error) {
-          debugPrint('failed to parse tracks=$tracks with error=$error');
-        }
-      }
-
-      final chapters = await platform.getProperty('chapter-list');
-      if (chapters.isNotEmpty) {
-        try {
-          final chaptersJson = jsonDecode(chapters);
-          if (chaptersJson is List && chaptersJson.isNotEmpty) {
-            final chapterMaps = chaptersJson.whereType<Map>().toList();
-            if (chapterMaps.isNotEmpty) {
-              fields[Keys.chapters] = chapterMaps;
-            }
-          }
-        } catch (error) {
-          debugPrint('failed to parse chapters=$chapters with error=$error');
-        }
-      }
-    }
+    final fields = await _describeAllMetadataFields(player);
 
     await player.dispose();
     return fields;
   }
 
-  Map<String, dynamic> _normalizeStream(Map<String, dynamic> stream, VideoParams videoParams) {
+  // mpv properties: https://mpv.io/manual/stable/#property-list
+  static const _propertyChapterList = 'chapter-list';
+  static const _propertyDurationFull = 'duration/full';
+  static const _propertyMetadata = 'metadata';
+  static const _propertyTrackList = 'track-list';
+
+  static Future<Map<String, Object?>> _describeAllMetadataFields(Player player) async {
+    final platform = player.platform;
+    if (platform is! NativePlayer) {
+      throw Exception('Platform player ${platform.runtimeType} does not support property retrieval');
+    }
+
+    final fields = <String, Object?>{};
+
+    // mpv doc: "duration with milliseconds"
+    final durationSecs = await platform.getProperty(_propertyDurationFull);
+    if (durationSecs.isNotEmpty) {
+      fields[Keys.duration] = durationSecs;
+    }
+
+    // mpv doc: "metadata key/value pairs"
+    // note: seems to match FFprobe "format" > "tags" fields
+    final metadata = await platform.getProperty(_propertyMetadata);
+    if (metadata.isNotEmpty) {
+      try {
+        final jsonMap = jsonDecode(metadata) as Map<String, Object?>;
+        jsonMap.forEach((key, value) {
+          fields[key] = value;
+        });
+      } catch (error) {
+        debugPrint('failed to parse metadata=$metadata with error=$error');
+      }
+    }
+
+    final tracks = await platform.getProperty(_propertyTrackList);
+    if (tracks.isNotEmpty) {
+      try {
+        final tracksJson = jsonDecode(tracks);
+        if (tracksJson is List && tracksJson.isNotEmpty) {
+          final videoParams = player.state.videoParams;
+          fields[Keys.streams] = tracksJson.whereType<Map>().map((track) {
+            return _normalizeTrack(track.cast<String, Object?>(), videoParams);
+          }).toList();
+        }
+      } catch (error) {
+        debugPrint('failed to parse tracks=$tracks with error=$error');
+      }
+    }
+
+    final chapters = await platform.getProperty(_propertyChapterList);
+    if (chapters.isNotEmpty) {
+      try {
+        final chaptersJson = jsonDecode(chapters);
+        if (chaptersJson is List && chaptersJson.isNotEmpty) {
+          final chapterMaps = chaptersJson.whereType<Map>().toList();
+          if (chapterMaps.isNotEmpty) {
+            fields[Keys.chapters] = chapterMaps;
+          }
+        }
+      } catch (error) {
+        debugPrint('failed to parse chapters=$chapters with error=$error');
+      }
+    }
+
+    return fields;
+  }
+
+  static Map<String, Object?> _normalizeTrack(Map<String, Object?> stream, VideoParams videoParams) {
     void replaceKey(String k1, String k2) {
       final v = stream.remove(k1);
       if (v != null) {
@@ -164,14 +138,14 @@ class MpvVideoMetadataFetcher extends AvesVideoMetadataFetcher {
         stream[Keys.streamType] = MediaStreamTypes.audio;
       case mpvTypeVideo:
         stream[Keys.streamType] = MediaStreamTypes.video;
-        if (isImage) {
+        if (isImage is bool && isImage) {
           stream.remove(Keys.fps);
         }
 
         // Some video properties are not in the video track props but accessible via `video-params` (or `video-out-params`).
         // These parameters are already stored in the player state, as `videoParams`.
         // Parameters `sigPeak` and `averageBpp` are ignored.
-        final videoParamsTags = <String, dynamic>{
+        final videoParamsTags = <String, Object?>{
           Keys.alpha: videoParams.alpha,
           Keys.chromaLocation: videoParams.chromaLocation,
           Keys.codecPixelFormat: videoParams.pixelformat,
@@ -195,5 +169,131 @@ class MpvVideoMetadataFetcher extends AvesVideoMetadataFetcher {
         stream[Keys.streamType] = MediaStreamTypes.subtitle;
     }
     return stream;
+  }
+
+  static Future<double?> _getPlaybackDurationSecs(Player player) async {
+    final platform = player.platform;
+    if (platform is NativePlayer) {
+      final durationString = await platform.getProperty(_propertyDurationFull);
+      return _toDoubleValue(durationString);
+    }
+    return null;
+  }
+
+  static Future<Map<String, Object?>> _getFields(
+    Player player,
+    Set<String> keys,
+    Future<Map<String, Object?>> Function(NativePlayer platform) toJsonMap,
+  ) async {
+    final result = <String, Object?>{};
+    final platform = player.platform;
+    if (platform is NativePlayer) {
+      final jsonMap = await toJsonMap(platform);
+      result.addAll(
+        Map.fromEntries(
+          keys.map((key) {
+            Object? value = jsonMap[key];
+            switch (key) {
+              case Keys.androidCaptureFramerate:
+              case Keys.demuxFps:
+                value = _toDoubleValue(value);
+              case Keys.xiaomiSlowMoment:
+                if (value is String) {
+                  value = value == '1';
+                }
+            }
+            return MapEntry(key, value);
+          }),
+        ),
+      );
+    }
+    return result;
+  }
+
+  static Future<Map<String, Object?>> _getMetadataFields(Player player, Set<String> keys) async {
+    return _getFields(player, keys, (platform) async {
+      final metadata = await platform.getProperty(_propertyMetadata);
+      if (metadata.isNotEmpty) {
+        try {
+          return jsonDecode(metadata) as Map<String, Object?>;
+        } catch (error) {
+          debugPrint('failed to parse metadata=$metadata with error=$error');
+        }
+      }
+      return {};
+    });
+  }
+
+  static Future<Map<String, Object?>> _getVideoTrackFields(Player player, Set<String> keys) async {
+    return _getFields(player, keys, (platform) async {
+      final tracks = await platform.getProperty(_propertyTrackList);
+      if (tracks.isNotEmpty) {
+        try {
+          final tracksJson = jsonDecode(tracks);
+          if (tracksJson is List && tracksJson.isNotEmpty) {
+            final videoTrack = tracksJson.whereType<Map>().map((track) => track.cast<String, Object?>()).firstWhereOrNull((kv) => kv['type'] == mpvTypeVideo);
+            return videoTrack ?? {};
+          }
+        } catch (error) {
+          debugPrint('failed to parse tracks=$tracks with error=$error');
+        }
+      }
+      return {};
+    });
+  }
+
+  static double? _toDoubleValue(Object? value) {
+    if (value is String) {
+      return double.tryParse(value);
+    } else if (value is num) {
+      return value.toDouble();
+    }
+    return null;
+  }
+
+  @override
+  Future<(int, int?)> computeSlowMotionFactorAndDuration({required String uri, required String mimeType}) async {
+    final player = await BackgroundPlayer.open(uri: uri, mimeType: mimeType);
+    if (player == null) return (1, null);
+
+    final playbackFps = (await _getVideoTrackFields(player, {Keys.demuxFps}))[Keys.demuxFps];
+
+    int? slowMotionFactor;
+    if (playbackFps is double) {
+      slowMotionFactor = await computeSlowMotionFactor(player, playbackFps);
+    }
+    if (slowMotionFactor == null) return (1, null);
+
+    final playbackDurationSecs = await _getPlaybackDurationSecs(player);
+    await player.dispose();
+
+    int? captureDurationMillis;
+    if (playbackDurationSecs is double) {
+      captureDurationMillis = (playbackDurationSecs * 1000 / slowMotionFactor).round();
+    }
+    return (slowMotionFactor, captureDurationMillis);
+  }
+
+  static Future<int> computeSlowMotionFactor(Player player, double? playbackFps) async {
+    int slowMotionFactor = 1;
+
+    if (playbackFps != null && playbackFps != 0) {
+      final result = await _getMetadataFields(player, {
+        Keys.androidCaptureFramerate,
+        Keys.xiaomiSlowMoment,
+      });
+      final captureFps = result[Keys.androidCaptureFramerate];
+      if (captureFps is double && captureFps != 0) {
+        slowMotionFactor = (captureFps / playbackFps).round();
+        if (slowMotionFactor == 1) {
+          // Xiaomi slow motion videos set both FPS to 120
+          final slowMoment = result[Keys.xiaomiSlowMoment];
+          if (slowMoment is bool && slowMoment) {
+            slowMotionFactor = (captureFps / SlowMotionMixin.fallbackPlaybackFps).round();
+          }
+        }
+      }
+    }
+    return slowMotionFactor.isFinite && slowMotionFactor != 0 ? slowMotionFactor : 1;
   }
 }

@@ -75,11 +75,11 @@ void main() {
 
     final source = MediaStoreSource();
     unawaited(source.init(scope: CollectionSource.fullScope));
-    await Future.delayed(const Duration(milliseconds: 10));
+    await Future.pause(const Duration(milliseconds: 10));
     expect(source.targetScope, CollectionSource.fullScope);
     await source.refreshUris({refreshEntry.uri});
 
-    await Future.delayed(const Duration(seconds: 1));
+    await Future.pause(const Duration(seconds: 1));
     expect(source.allEntries.length, 1);
   });
 
@@ -169,7 +169,7 @@ void main() {
 
     await covers.set(filter: albumFilter, entryId: image1.id, packageName: null, color: null);
     expect(covers.count, 1);
-    expect(covers.of(albumFilter)?.$1, image1.id);
+    expect(covers.of(albumFilter)?.entryId, image1.id);
 
     await covers.set(filter: albumFilter, entryId: null, packageName: null, color: null);
     expect(covers.count, 0);
@@ -197,7 +197,7 @@ void main() {
     expect(favourites.count, 1);
     expect(image1.isFavourite, true);
     expect(covers.count, 1);
-    expect(covers.of(albumFilter)?.$1, image1.id);
+    expect(covers.of(albumFilter)?.entryId, image1.id);
   });
 
   test('favourites and covers are cleared when removing entries', () async {
@@ -306,17 +306,20 @@ void main() {
     await image1.toggleFavourite();
     var albumFilter = StoredAlbumFilter(sourceAlbum, 'whatever');
     await covers.set(filter: albumFilter, entryId: image1.id, packageName: null, color: null);
-    await source.renameStoredAlbum(sourceAlbum, destinationAlbum, {
-      image1
-    }, {
-      FakeMediaStoreService.moveOpEventForMove(image1, sourceAlbum, destinationAlbum),
-    });
+    await source.renameStoredAlbum(
+      sourceAlbum,
+      destinationAlbum,
+      {image1},
+      {
+        FakeMediaStoreService.moveOpEventForMove(image1, sourceAlbum, destinationAlbum),
+      },
+    );
     albumFilter = StoredAlbumFilter(destinationAlbum, 'whatever');
 
     expect(favourites.count, 1);
     expect(image1.isFavourite, true);
     expect(covers.count, 1);
-    expect(covers.of(albumFilter)?.$1, image1.id);
+    expect(covers.of(albumFilter)?.entryId, image1.id);
   });
 
   testWidgets('unique album names', (tester) async {
@@ -382,8 +385,9 @@ void main() {
 
     await source.removeEntries({image1.uri}, includeTrash: true);
 
-    // waiting for microtask to make sure event bus listeners executed
-    await Future.microtask(() {});
+    // ensure event bus listeners executed
+    // `Future.microtask(() {})` is not as reliable as `Future.pause(Duration.zero)`
+    await Future.pause(Duration.zero);
 
     expect(source.rawAlbums.length, 0);
     expect(albumGrouping.exists(groupUri), false);

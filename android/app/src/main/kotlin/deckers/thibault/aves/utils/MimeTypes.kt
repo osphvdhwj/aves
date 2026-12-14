@@ -6,6 +6,7 @@ import androidx.exifinterface.media.ExifInterfaceFork as ExifInterface
 
 object MimeTypes {
     const val ANY = "*/*"
+    const val ANY_IMAGE = "image/*"
 
     // generic raster
     private const val AVIF = "image/avif"
@@ -13,9 +14,11 @@ object MimeTypes {
     private const val DJVU = "image/vnd.djvu"
     const val GIF = "image/gif"
     const val HEIC = "image/heic"
+    const val HEIC_SEQUENCE = "image/heic-sequence"
     const val HEIF = "image/heif"
     private const val ICO = "image/x-icon"
     const val JPEG = "image/jpeg"
+    private const val JPEG2000 = "image/jp2"
     const val PNG = "image/png"
     const val PSD_VND = "image/vnd.adobe.photoshop"
     const val PSD_X = "image/x-photoshop"
@@ -68,7 +71,12 @@ object MimeTypes {
 
     fun isVideo(mimeType: String?) = mimeType != null && mimeType.startsWith("video")
 
-    fun isHeic(mimeType: String?) = mimeType != null && (mimeType == HEIC || mimeType == HEIF)
+    // assume that `HEIF` is a `HEIC` (using the default `HEVC` codec)
+    fun isHeic(mimeType: String?) = mimeType == HEIC || mimeType == HEIC_SEQUENCE || mimeType == HEIF
+
+    // `AVIF` and `HEIC` both derive from `HEIF`, which derives from `ISOBMFF`.
+    // `MP4` also derives from `ISOBMFF` but is not an image format.
+    fun isIsoBMFFImage(mimeType: String?) = mimeType == AVIF || isHeic(mimeType)
 
     fun isRaw(mimeType: String): Boolean {
         return when (mimeType) {
@@ -90,20 +98,19 @@ object MimeTypes {
         else -> false
     }
 
-    // as of `metadata-extractor` v2.14.0
+    // as of `metadata-extractor` v2.22.0
     fun canReadWithMetadataExtractor(mimeType: String?) = when (mimeType) {
-        DJVU, SVG, WBMP -> false
+        DJVU, JPEG2000, SVG, WBMP -> false
         MKV, MP2T, MP2TS, OGV, WEBM -> false
         else -> true
     }
 
-    // as of `ExifInterface` v1.4.1, method `isSupportedMimeType` reports no support for AVIF,
+    // as of `ExifInterface` v1.4.2, method `isSupportedMimeType` reports no support for AVIF,
     // but documentation reports:
     // * Supported for reading: JPEG, PNG, WebP, HEIC, DNG, CR2, NEF, NRW, ARW, RW2, ORF, PEF, SRW, RAF, AVIF (on API 31+).
     // * Supported for writing: JPEG, PNG, WebP.
     fun canReadWithExifInterface(mimeType: String, strict: Boolean = true): Boolean {
-        if (!strict) return true
-        return ExifInterface.isSupportedMimeType(mimeType) || mimeType == AVIF
+        return !strict || ExifInterface.isSupportedMimeType(mimeType) || mimeType == DNG || mimeType == AVIF
     }
 
     // as of latest PixyMeta
@@ -138,21 +145,19 @@ object MimeTypes {
         else -> false
     }
 
-    // Glide automatically applies EXIF orientation when decoding images of known formats
-    // but we need to rotate the decoded bitmap for the other formats
-    // maybe related to ExifInterface version used by Glide:
-    // https://github.com/bumptech/glide/blob/master/gradle.properties#L21
+    // Glide automatically applies EXIF orientation when decoding images of known formats,
+    // but we need to rotate the decoded bitmap for the other formats.
+    // Maybe related to `ExifInterface` version used by Glide:
+    // https://github.com/bumptech/glide/blob/master/gradle/libs.versions.toml#L29
     fun needRotationAfterGlide(mimeType: String, pageId: Int?): Boolean {
-        return if (pageId != null && MultiPageImage.isSupported(mimeType)) {
-            true
-        } else when (mimeType) {
-            AVIF, HEIC, HEIF, PNG, WEBP -> true
+        return pageId != null && MultiPageImage.isSupported(mimeType) || when (mimeType) {
+            AVIF, PNG, TIFF, WEBP -> true
             else -> isRaw(mimeType)
         }
     }
 
     // Thumbnails obtained from the Media Store are automatically rotated
-    // according to EXIF orientation when decoding images of known formats
+    // according to EXIF orientation when decoding images of known formats,
     // but we need to rotate the decoded bitmap for the other formats
     fun needRotationAfterContentResolverThumbnail(mimeType: String) = when (mimeType) {
         DNG, DNG_ADOBE, PNG -> true
@@ -166,7 +171,7 @@ object MimeTypes {
     fun extensionFor(mimeType: String, defaultExtension: String?): String = when (mimeType) {
         AVI, AVI_VND -> ".avi"
         DNG, DNG_ADOBE -> ".dng"
-        HEIC, HEIF -> ".heif"
+        HEIC, HEIC_SEQUENCE, HEIF -> ".heif"
         MP2T, MP2TS -> ".m2ts"
         PSD_VND, PSD_X -> ".psd"
         else -> {

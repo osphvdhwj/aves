@@ -1,70 +1,46 @@
-import 'package:aves/ref/unicode.dart';
+import 'package:aves/ref/emoji_state_codes.dart';
 import 'package:country_code/country_code.dart';
 
+// cf https://en.wikipedia.org/wiki/Federated_state
 class GeoStates {
-  static final aus = CountryCode.AU.alpha2;
-  static final gbr = CountryCode.GB.alpha2;
-  static final ind = CountryCode.IN.alpha2;
-  static final mex = CountryCode.MX.alpha2;
-  static final usa = CountryCode.US.alpha2;
-
-  static final Set<String> stateCountryCodes = {
-    aus,
-    gbr,
-    ind,
-    mex,
-    usa,
+  static final countriesWithStateFlagAssets = {
+    // Australia (public domain)
+    // https://commons.wikimedia.org/wiki/Flags_of_subdivisions_of_Australia
+    CountryCode.AU.alpha2,
+    // Brazil (public domain)
+    // https://commons.wikimedia.org/wiki/Flags_of_states_of_Brazil
+    CountryCode.BR.alpha2,
+    // Canada (public domain)
+    // https://commons.wikimedia.org/wiki/Flags_of_provinces_and_territories_of_Canada
+    CountryCode.CA.alpha2,
+    // Germany (public domain)
+    // https://commons.wikimedia.org/wiki/Flags_of_states_of_Germany
+    CountryCode.DE.alpha2,
+    // USA (public domain, except CC BY-SA for Maine's)
+    // https://commons.wikimedia.org/wiki/Flags_of_the_U.S._states_and_territories
+    CountryCode.US.alpha2,
   };
 
-  static final stateCodesByCountryCode = {
-    aus: EmojiStateCodes.aus,
-    gbr: EmojiStateCodes.gbr,
-    ind: EmojiStateCodes.ind,
-    mex: EmojiStateCodes.mex,
-    usa: EmojiStateCodes.usa,
+  static final stateCodesByCountryCode = <String, Set<String>>{
+    CountryCode.AU.alpha2: EmojiStateCodes.australia,
+    CountryCode.BR.alpha2: EmojiStateCodes.brazil,
+    CountryCode.CA.alpha2: EmojiStateCodes.canada,
+    CountryCode.DE.alpha2: EmojiStateCodes.germany,
+    CountryCode.GB.alpha2: EmojiStateCodes.unitedKingdom,
+    CountryCode.IN.alpha2: EmojiStateCodes.india,
+    CountryCode.MX.alpha2: EmojiStateCodes.mexico,
+    CountryCode.US.alpha2: EmojiStateCodes.unitedStates,
   };
 
-  static const stateCodeByName = {
+  static const stateCodeByName = <String, String>{
     ..._australiaEnglish,
+    ..._brazilPortuguese,
+    ..._canadaEnglish,
+    ..._germanyGerman,
     ..._indiaEnglish,
     ..._mexicoSpanish,
     ..._unitedKingdomEnglish,
     ..._unitedStatesEnglish,
-  };
-
-  static const _mexicoSpanish = {
-    'Aguascalientes': EmojiStateCodes.mxAguascalientes,
-    'Baja California': EmojiStateCodes.mxBajaCalifornia,
-    'Baja California Sur': EmojiStateCodes.mxBajaCaliforniaSur,
-    'Campeche': EmojiStateCodes.mxCampeche,
-    'Chiapas': EmojiStateCodes.mxChiapas,
-    'Chihuahua': EmojiStateCodes.mxChihuahua,
-    'Ciudad de México': EmojiStateCodes.mxCiudadDeMexico,
-    'Coahuila': EmojiStateCodes.mxCoahuila,
-    'Colima': EmojiStateCodes.mxColima,
-    'Durango': EmojiStateCodes.mxDurango,
-    'Guanajuato': EmojiStateCodes.mxGuanajuato,
-    'Guerrero': EmojiStateCodes.mxGuerrero,
-    'Hidalgo': EmojiStateCodes.mxHidalgo,
-    'Jalisco': EmojiStateCodes.mxJalisco,
-    'Estado de México': EmojiStateCodes.mxMexicoState,
-    'Michoacán': EmojiStateCodes.mxMichoacan,
-    'Morelos': EmojiStateCodes.mxMorelos,
-    'Nayarit': EmojiStateCodes.mxNayarit,
-    'Nuevo León': EmojiStateCodes.mxNuevoLeon,
-    'Oaxaca': EmojiStateCodes.mxOaxaca,
-    'Puebla': EmojiStateCodes.mxPuebla,
-    'Querétaro': EmojiStateCodes.mxQueretaro,
-    'Quintana Roo': EmojiStateCodes.mxQuintanaRoo,
-    'San Luis Potosí': EmojiStateCodes.mxSanLuisPotosi,
-    'Sinaloa': EmojiStateCodes.mxSinaloa,
-    'Sonora': EmojiStateCodes.mxSonora,
-    'Tabasco': EmojiStateCodes.mxTabasco,
-    'Tamaulipas': EmojiStateCodes.mxTamaulipas,
-    'Tlaxcala': EmojiStateCodes.mxTlaxcala,
-    'Veracruz': EmojiStateCodes.mxVeracruz,
-    'Yucatán': EmojiStateCodes.mxYucatan,
-    'Zacatecas': EmojiStateCodes.mxZacatecas,
   };
 
   static const _australiaEnglish = {
@@ -76,6 +52,71 @@ class GeoStates {
     'Tasmania': EmojiStateCodes.auTasmania,
     'Victoria': EmojiStateCodes.auVictoria,
     'Western Australia': EmojiStateCodes.auWesternAustralia,
+  };
+
+  static const _brazilPortuguese = {
+    'Acre': EmojiStateCodes.brAcre,
+    'Alagoas': EmojiStateCodes.brAlagoas,
+    'Amapá': EmojiStateCodes.brAmapa,
+    'Amazonas': EmojiStateCodes.brAmazonas,
+    'Bahia': EmojiStateCodes.brBahia,
+    'Ceará': EmojiStateCodes.brCeara,
+    'Distrito Federal': EmojiStateCodes.brDistritoFederal,
+    'Espírito Santo': EmojiStateCodes.brEspiritoSanto,
+    'Goiás': EmojiStateCodes.brGoias,
+    'Maranhão': EmojiStateCodes.brMaranhao,
+    'Mato Grosso': EmojiStateCodes.brMatoGrosso,
+    'Mato Grosso do Sul': EmojiStateCodes.brMatoGrossoDoSul,
+    'Minas Gerais': EmojiStateCodes.brMinasGerais,
+    'Pará': EmojiStateCodes.brPara,
+    'Paraíba': EmojiStateCodes.brParaiba,
+    'Paraná': EmojiStateCodes.brParana,
+    'Pernambuco': EmojiStateCodes.brPernambuco,
+    'Piauí': EmojiStateCodes.brPiaui,
+    'Rio de Janeiro': EmojiStateCodes.brRioDeJaneiro,
+    'Rio Grande do Norte': EmojiStateCodes.brRioGrandeDoNorte,
+    'Rio Grande do Sul': EmojiStateCodes.brRioGrandeDoSul,
+    'Rondônia': EmojiStateCodes.brRondonia,
+    'Roraima': EmojiStateCodes.brRoraima,
+    'Santa Catarina': EmojiStateCodes.brSantaCatarina,
+    'São Paulo': EmojiStateCodes.brSaoPaulo,
+    'Sergipe': EmojiStateCodes.brSergipe,
+    'Tocantins': EmojiStateCodes.brTocantins,
+  };
+
+  static const _canadaEnglish = {
+    'Ontario': EmojiStateCodes.caOntario,
+    'Quebec': EmojiStateCodes.caQuebec,
+    'Nova Scotia': EmojiStateCodes.caNovaScotia,
+    'New Brunswick': EmojiStateCodes.caNewBrunswick,
+    'Manitoba': EmojiStateCodes.caManitoba,
+    'British Columbia': EmojiStateCodes.caBritishColumbia,
+    'Prince Edward Island': EmojiStateCodes.caPrinceEdwardIsland,
+    'Saskatchewan': EmojiStateCodes.caSaskatchewan,
+    'Alberta': EmojiStateCodes.caAlberta,
+    'Newfoundland and Labrador': EmojiStateCodes.caNewfoundlandAndLabrador,
+    'Northwest Territories': EmojiStateCodes.caNorthwestTerritories,
+    'Yukon': EmojiStateCodes.caYukon,
+    'Nunavut': EmojiStateCodes.caNunavut,
+  };
+
+  static const _germanyGerman = {
+    'Baden-Württemberg': EmojiStateCodes.deBadenWurttemberg,
+    'Bayern': EmojiStateCodes.deBayern,
+    'Berlin': EmojiStateCodes.deBerlin,
+    'Brandenburg': EmojiStateCodes.deBrandenburg,
+    'Bremen': EmojiStateCodes.deBremen,
+    'Hamburg': EmojiStateCodes.deHamburg,
+    'Hessen': EmojiStateCodes.deHessen,
+    'Niedersachsen': EmojiStateCodes.deNiedersachsen,
+    'Mecklenburg-Vorpommern': EmojiStateCodes.deMecklenburgVorpommern,
+    'Nordrhein-Westfalen': EmojiStateCodes.deNordrheinWestfalen,
+    'Rheinland-Pfalz': EmojiStateCodes.deRheinlandPfalz,
+    'Saarland': EmojiStateCodes.deSaarland,
+    'Sachsen': EmojiStateCodes.deSachsen,
+    'Sachsen-Anhalt': EmojiStateCodes.deSachsenAnhalt,
+    'Schleswig-Holstein': EmojiStateCodes.deSchleswigHolstein,
+    'Thüringen': EmojiStateCodes.deThuringen,
   };
 
   static const _indiaEnglish = {
@@ -115,6 +156,41 @@ class GeoStates {
     'Uttar Pradesh': EmojiStateCodes.inUttarPradesh,
     'Uttarakhand': EmojiStateCodes.inUttarakhand,
     'West Bengal': EmojiStateCodes.inWestBengal,
+  };
+
+  static const _mexicoSpanish = {
+    'Aguascalientes': EmojiStateCodes.mxAguascalientes,
+    'Baja California': EmojiStateCodes.mxBajaCalifornia,
+    'Baja California Sur': EmojiStateCodes.mxBajaCaliforniaSur,
+    'Campeche': EmojiStateCodes.mxCampeche,
+    'Chiapas': EmojiStateCodes.mxChiapas,
+    'Chihuahua': EmojiStateCodes.mxChihuahua,
+    'Ciudad de México': EmojiStateCodes.mxCiudadDeMexico,
+    'Coahuila': EmojiStateCodes.mxCoahuila,
+    'Colima': EmojiStateCodes.mxColima,
+    'Durango': EmojiStateCodes.mxDurango,
+    'Guanajuato': EmojiStateCodes.mxGuanajuato,
+    'Guerrero': EmojiStateCodes.mxGuerrero,
+    'Hidalgo': EmojiStateCodes.mxHidalgo,
+    'Jalisco': EmojiStateCodes.mxJalisco,
+    'Estado de México': EmojiStateCodes.mxMexicoState,
+    'Michoacán': EmojiStateCodes.mxMichoacan,
+    'Morelos': EmojiStateCodes.mxMorelos,
+    'Nayarit': EmojiStateCodes.mxNayarit,
+    'Nuevo León': EmojiStateCodes.mxNuevoLeon,
+    'Oaxaca': EmojiStateCodes.mxOaxaca,
+    'Puebla': EmojiStateCodes.mxPuebla,
+    'Querétaro': EmojiStateCodes.mxQueretaro,
+    'Quintana Roo': EmojiStateCodes.mxQuintanaRoo,
+    'San Luis Potosí': EmojiStateCodes.mxSanLuisPotosi,
+    'Sinaloa': EmojiStateCodes.mxSinaloa,
+    'Sonora': EmojiStateCodes.mxSonora,
+    'Tabasco': EmojiStateCodes.mxTabasco,
+    'Tamaulipas': EmojiStateCodes.mxTamaulipas,
+    'Tlaxcala': EmojiStateCodes.mxTlaxcala,
+    'Veracruz': EmojiStateCodes.mxVeracruz,
+    'Yucatán': EmojiStateCodes.mxYucatan,
+    'Zacatecas': EmojiStateCodes.mxZacatecas,
   };
 
   static const _unitedKingdomEnglish = {
@@ -167,6 +243,7 @@ class GeoStates {
     'South Carolina': EmojiStateCodes.usSouthCarolina,
     'South Dakota': EmojiStateCodes.usSouthDakota,
     'Tennessee': EmojiStateCodes.usTennessee,
+    'Texas': EmojiStateCodes.usTexas,
     'Utah': EmojiStateCodes.usUtah,
     'Vermont': EmojiStateCodes.usVermont,
     'Virginia': EmojiStateCodes.usVirginia,

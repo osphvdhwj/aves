@@ -9,11 +9,11 @@ import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/aves_expansion_tile.dart';
 import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class Licenses extends StatefulWidget {
-  const Licenses({super.key});
+  const new({super.key});
 
   @override
   State<Licenses> createState() => _LicensesState();
@@ -26,10 +26,10 @@ class _LicensesState extends State<Licenses> {
   @override
   void initState() {
     super.initState();
-    _platform = List<Dependency>.from(Dependencies.androidDependencies);
-    _flutterPlugins = List<Dependency>.from(Dependencies.flutterPlugins(context.read<AppFlavor>()));
-    _flutterPackages = List<Dependency>.from(Dependencies.flutterPackages);
-    _dartPackages = List<Dependency>.from(Dependencies.dartPackages);
+    _platform = List<Dependency>.of(Dependencies.androidDependencies);
+    _flutterPlugins = List<Dependency>.of(Dependencies.flutterPlugins(context.read<AppFlavor>()));
+    _flutterPackages = List<Dependency>.of(Dependencies.flutterPackages);
+    _dartPackages = List<Dependency>.of(Dependencies.dartPackages);
     _sortPackages();
   }
 
@@ -50,6 +50,7 @@ class _LicensesState extends State<Licenses> {
   @override
   Widget build(BuildContext context) {
     final colors = context.watch<AvesColorsData>();
+    final knownLocale = context.knownLocale;
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       sliver: SliverList(
@@ -59,24 +60,28 @@ class _LicensesState extends State<Licenses> {
             const SizedBox(height: 16),
             AvesExpansionTile(
               title: context.l10n.aboutLicensesAndroidLibrariesSectionTitle,
+              locale: knownLocale,
               highlightColor: colors.fromBrandColor(BrandColors.android),
               expandedNotifier: _expandedNotifier,
               children: _platform.map((package) => _LicenseRow(package: package)).toList(),
             ),
             AvesExpansionTile(
               title: context.l10n.aboutLicensesFlutterPluginsSectionTitle,
+              locale: knownLocale,
               highlightColor: colors.fromBrandColor(BrandColors.flutter),
               expandedNotifier: _expandedNotifier,
               children: _flutterPlugins.map((package) => _LicenseRow(package: package)).toList(),
             ),
             AvesExpansionTile(
               title: context.l10n.aboutLicensesFlutterPackagesSectionTitle,
+              locale: knownLocale,
               highlightColor: colors.fromBrandColor(BrandColors.flutter),
               expandedNotifier: _expandedNotifier,
               children: _flutterPackages.map((package) => _LicenseRow(package: package)).toList(),
             ),
             AvesExpansionTile(
               title: context.l10n.aboutLicensesDartPackagesSectionTitle,
+              locale: knownLocale,
               highlightColor: colors.fromBrandColor(BrandColors.flutter),
               expandedNotifier: _expandedNotifier,
               children: _dartPackages.map((package) => _LicenseRow(package: package)).toList(),
@@ -108,7 +113,7 @@ class _LicensesState extends State<Licenses> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: .start,
         children: [
           AboutSectionTitle(text: context.l10n.aboutLicensesSectionTitle),
           const SizedBox(height: 8),
@@ -122,7 +127,7 @@ class _LicensesState extends State<Licenses> {
 class _LicenseRow extends StatelessWidget {
   final Dependency package;
 
-  const _LicenseRow({
+  const new({
     required this.package,
   });
 

@@ -6,7 +6,7 @@ import 'package:aves/theme/durations.dart';
 import 'package:aves/widgets/common/grid/sections/list_layout.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class GridItemTracker<T> extends StatefulWidget {
@@ -16,7 +16,7 @@ class GridItemTracker<T> extends StatefulWidget {
   final ScrollController scrollController;
   final Widget child;
 
-  const GridItemTracker({
+  const new({
     super.key,
     required this.scrollableKey,
     required this.appBarHeightNotifier,
@@ -47,9 +47,9 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
   final Set<StreamSubscription> _subscriptions = {};
 
   // grid section metrics before the app is laid out with the new orientation
-  late SectionedListLayout<T> _lastSectionedListLayout;
-  late Size _lastScrollableSize;
-  Orientation _lastOrientation = Orientation.portrait;
+  SectionedListLayout<T>? _lastSectionedListLayout;
+  Size? _lastScrollableSize;
+  Orientation _lastOrientation = .portrait;
 
   @override
   void initState() {
@@ -75,7 +75,7 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
     // w.r.t. the `View` update, and consequentially to this widget update:
     // `WidgetsBindingObserver` is notified mostly before, sometimes after, the widget update
     final size = View.of(context).physicalSize;
-    final orientation = size.width > size.height ? Orientation.landscape : Orientation.portrait;
+    final Orientation orientation = size.width > size.height ? .landscape : .portrait;
     if (_lastOrientation != orientation) {
       _lastOrientation = orientation;
       _onLayoutChanged();
@@ -120,7 +120,7 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
         );
       } else {
         scrollController.jumpTo(scrollOffset);
-        await Future.delayed(ADurations.highlightJumpDelay);
+        await Future.pause(ADurations.highlightJumpDelay);
       }
     }
 
@@ -134,7 +134,7 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
     // use a delay to obtain current layout metrics
     // so that we can handle window orientation change with the previous metrics,
     // regardless of the `View`/`WidgetsBindingObserver` order uncertainty
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.pause(const Duration(milliseconds: 500));
     if (!mounted) return;
     _lastSectionedListLayout = context.read<SectionedListLayout<T>>();
     _lastScrollableSize = scrollableSize;
@@ -147,7 +147,10 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
     if (scrollController.offset == 0) return;
 
     final layout = _lastSectionedListLayout;
-    final halfSize = _lastScrollableSize / 2;
+    final scrollableSize = _lastScrollableSize;
+    if (layout == null || scrollableSize == null) return;
+
+    final halfSize = scrollableSize / 2;
     final center = Offset(
       halfSize.width,
       halfSize.height + scrollController.offset - appBarHeightNotifier.value,

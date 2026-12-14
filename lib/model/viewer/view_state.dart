@@ -2,11 +2,12 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
 
 @immutable
-class ViewState extends Equatable {
-  final Offset position;
-  final double? scale;
-  final Size? viewportSize, contentSize;
-
+class const ViewState({
+  required final Offset position,
+  required final double? scale,
+  required final Size? viewportSize,
+  required final Size? contentSize,
+}) extends Equatable {
   static const ViewState zero = ViewState(
     position: Offset.zero,
     scale: 0,
@@ -16,13 +17,6 @@ class ViewState extends Equatable {
 
   @override
   List<Object?> get props => [position, scale, viewportSize, contentSize];
-
-  const ViewState({
-    required this.position,
-    required this.scale,
-    required this.viewportSize,
-    required this.contentSize,
-  });
 
   ViewState copyWith({
     Offset? position,
@@ -47,8 +41,8 @@ class ViewState extends Equatable {
     final viewOffset = _viewportSize.center(Offset.zero) - scaledContentSize.center(Offset.zero);
 
     return Matrix4.identity()
-      ..translate(position.dx, position.dy)
-      ..translate(viewOffset.dx, viewOffset.dy)
-      ..scale(_scale, _scale, 1);
+      ..translateByDouble(position.dx, position.dy, 0, 1)
+      ..translateByDouble(viewOffset.dx, viewOffset.dy, 0, 1)
+      ..scaleByDouble(_scale, _scale, 1, 1);
   }
 }

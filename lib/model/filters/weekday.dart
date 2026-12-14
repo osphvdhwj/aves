@@ -14,23 +14,23 @@ class WeekDayFilter extends CollectionFilter {
   List<Object?> get props => [weekday, reversed];
 
   // `weekday` should be in [1, 7], with 1 as Monday
-  WeekDayFilter(this.weekday, {super.reversed = false}) {
+  new(this.weekday, {super.reversed = false}) {
     _test = (entry) => entry.bestDate?.weekday == weekday;
   }
 
-  factory WeekDayFilter.fromMap(Map<String, dynamic> json) {
+  factory fromMap(Map<String, Object?> json) {
     return WeekDayFilter(
       json['weekday'] as int,
-      reversed: json['reversed'] ?? false,
+      reversed: json['reversed'] as bool? ?? false,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'weekday': weekday,
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'weekday': weekday,
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
   EntryPredicate get positiveTest => _test;
@@ -43,7 +43,7 @@ class WeekDayFilter extends CollectionFilter {
 
   @override
   String getLabel(BuildContext context) {
-    final dateSymbols = DateFormat(null, context.locale).dateSymbols;
+    final dateSymbols = DateFormat(null, context.localeBcp47).dateSymbols;
     return dateSymbols.STANDALONEWEEKDAYS[weekday % 7];
   }
 

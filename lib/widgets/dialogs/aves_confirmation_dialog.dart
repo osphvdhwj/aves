@@ -1,25 +1,23 @@
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'aves_dialog.dart';
 
 Future<bool> showConfirmationDialog({
   required BuildContext context,
   required String message,
-  required String confirmationButtonLabel,
+  String? ok,
+  String? cancel,
 }) async {
-  final confirmed = await showDialog<bool>(
+  final confirmed = await showAvesDialog<bool>(
     context: context,
-    builder: (context) => AvesDialog(
-      content: Text(message),
+    builder: (context) => AvesMessageDialog(
+      message: message,
       actions: [
-        const CancelButton(),
-        TextButton(
-          onPressed: () => Navigator.maybeOf(context)?.pop(true),
-          child: Text(confirmationButtonLabel),
-        ),
+        CancelButton<bool>(text: cancel, result: false),
+        OkButton<bool>(text: ok, result: true),
       ],
     ),
     routeSettings: const RouteSettings(name: AvesDialog.confirmationRouteName),
@@ -38,7 +36,7 @@ Future<bool> showSkippableConfirmationDialog({
 
   assert((message != null) ^ (delegate != null));
   final effectiveDelegate = delegate ?? MessageConfirmationDialogDelegate(message!);
-  final confirmed = await showDialog<bool>(
+  final confirmed = await showAvesDialog<bool>(
     context: context,
     builder: (context) => _SkippableConfirmationDialog(
       type: type,
@@ -57,27 +55,23 @@ Future<bool> showSkippableConfirmationDialog({
 
 bool _shouldConfirm(ConfirmationDialog type) {
   switch (type) {
-    case ConfirmationDialog.createVault:
+    case .createVault:
       return settings.confirmCreateVault;
-    case ConfirmationDialog.deleteForever:
+    case .deleteForever:
       return settings.confirmDeleteForever;
-    case ConfirmationDialog.moveToBin:
+    case .moveToBin:
       return settings.confirmMoveToBin;
-    case ConfirmationDialog.moveUndatedItems:
-      return settings.confirmMoveUndatedItems;
   }
 }
 
 void _skipConfirmation(ConfirmationDialog type) {
   switch (type) {
-    case ConfirmationDialog.createVault:
+    case .createVault:
       settings.confirmCreateVault = false;
-    case ConfirmationDialog.deleteForever:
+    case .deleteForever:
       settings.confirmDeleteForever = false;
-    case ConfirmationDialog.moveToBin:
+    case .moveToBin:
       settings.confirmMoveToBin = false;
-    case ConfirmationDialog.moveUndatedItems:
-      settings.confirmMoveUndatedItems = false;
   }
 }
 
@@ -90,15 +84,15 @@ abstract class ConfirmationDialogDelegate {
 class MessageConfirmationDialogDelegate extends ConfirmationDialogDelegate {
   final String message;
 
-  MessageConfirmationDialogDelegate(this.message);
+  new(this.message);
 
   @override
   List<Widget> build(BuildContext context) => [
-        Padding(
-          padding: const EdgeInsets.all(16) + const EdgeInsets.only(top: 8),
-          child: Text(message),
-        ),
-      ];
+    Padding(
+      padding: const EdgeInsets.all(16) + const EdgeInsets.only(top: 8),
+      child: Text(message),
+    ),
+  ];
 }
 
 class _SkippableConfirmationDialog extends StatefulWidget {
@@ -108,7 +102,7 @@ class _SkippableConfirmationDialog extends StatefulWidget {
   final ConfirmationDialogDelegate delegate;
   final String confirmationButtonLabel;
 
-  const _SkippableConfirmationDialog({
+  const new({
     required this.type,
     required this.delegate,
     required this.confirmationButtonLabel,
@@ -148,7 +142,7 @@ class _SkippableConfirmationDialogState extends State<_SkippableConfirmationDial
             if (_skipNotifier.value) {
               _skipConfirmation(widget.type);
             }
-            Navigator.maybeOf(context)?.pop(true);
+            Navigator.maybeOf(context)?.pop<bool>(true);
           },
           child: Text(widget.confirmationButtonLabel),
         ),

@@ -1,19 +1,14 @@
 import 'package:aves/model/grouping/common.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class RenameGroupDialog extends StatefulWidget {
+class const RenameGroupDialog({
+  super.key,
+  required final FilterGrouping grouping,
+  required final Uri groupUri,
+}) extends StatefulWidget {
   static const routeName = '/dialog/rename_group';
-
-  final FilterGrouping grouping;
-  final Uri groupUri;
-
-  const RenameGroupDialog({
-    super.key,
-    required this.grouping,
-    required this.groupUri,
-  });
 
   @override
   State<RenameGroupDialog> createState() => _RenameGroupDialogState();
@@ -95,7 +90,7 @@ class _RenameGroupDialogState extends State<RenameGroupDialog> {
 
   void _submit(BuildContext context) {
     if (_isValidNotifier.value) {
-      Navigator.maybeOf(context)?.pop(_getNewGroupUri());
+      Navigator.maybeOf(context)?.pop<Uri>(_getNewGroupUri());
     }
   }
 }

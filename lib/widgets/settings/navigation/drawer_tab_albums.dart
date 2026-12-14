@@ -1,18 +1,19 @@
 import 'package:aves/model/filters/container/album_group.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/icons.dart';
+import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
 import 'package:aves/widgets/dialogs/pick_dialogs/album_pick_page.dart';
 import 'package:aves/widgets/filter_grids/common/enums.dart';
 import 'package:aves/widgets/navigation/drawer/tile.dart';
 import 'package:aves/widgets/settings/navigation/drawer_editor_banner.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DrawerAlbumTab extends StatefulWidget {
   final List<AlbumBaseFilter> items;
 
-  const DrawerAlbumTab({
+  const new({
     super.key,
     required this.items,
   });
@@ -30,7 +31,7 @@ class _DrawerAlbumTabState extends State<DrawerAlbumTab> {
       children: [
         if (!settings.useTvLayout) ...[
           const DrawerEditorBanner(),
-          const Divider(height: 0),
+          const ThinDivider(),
         ],
         Flexible(
           child: ReorderableListView.builder(
@@ -50,16 +51,15 @@ class _DrawerAlbumTabState extends State<DrawerAlbumTab> {
               );
             },
             itemCount: items.length,
-            onReorder: (oldIndex, newIndex) {
+            onReorderItem: (oldIndex, newIndex) {
               setState(() {
-                if (oldIndex < newIndex) newIndex -= 1;
                 items.insert(newIndex, items.removeAt(oldIndex));
               });
             },
             shrinkWrap: true,
           ),
         ),
-        const Divider(height: 0),
+        const ThinDivider(),
         const SizedBox(height: 8),
         SafeArea(
           child: AvesOutlinedButton(
@@ -69,7 +69,7 @@ class _DrawerAlbumTabState extends State<DrawerAlbumTab> {
               final albumFilter = await pickAlbum(
                 context: context,
                 moveType: null,
-                chipTypes: AlbumChipType.values,
+                chipTypes: AlbumChipType.values.toSet(),
                 initialGroup: null,
               );
               if (albumFilter == null || items.contains(albumFilter)) return;

@@ -2,19 +2,13 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 
 @immutable
-class TrashDetails extends Equatable {
-  final int id;
-  final String path;
-  final int dateMillis;
-
+class const TrashDetails({
+  required final int id,
+  required final String path,
+  required final int dateMillis,
+}) extends Equatable {
   @override
   List<Object?> get props => [id, path, dateMillis];
-
-  const TrashDetails({
-    required this.id,
-    required this.path,
-    required this.dateMillis,
-  });
 
   TrashDetails copyWith({
     int? id,
@@ -26,7 +20,7 @@ class TrashDetails extends Equatable {
     );
   }
 
-  factory TrashDetails.fromMap(Map map) {
+  factory fromMap(Map map) {
     return TrashDetails(
       id: map['id'] as int,
       path: map['path'] as String,
@@ -34,9 +28,11 @@ class TrashDetails extends Equatable {
     );
   }
 
-  Map<String, dynamic> toMap() => {
-        'id': id,
-        'path': path,
-        'dateMillis': dateMillis,
-      };
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'path': path,
+    'dateMillis': dateMillis,
+  };
+
+  Map<String, Object?> toDbMap() => toMap();
 }

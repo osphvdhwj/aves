@@ -4,39 +4,44 @@ import 'package:aves/widgets/common/basic/link_chip.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SectionRow extends StatelessWidget {
   final IconData icon;
+  final EdgeInsets padding;
 
-  const SectionRow({
+  const new({
     super.key,
     required this.icon,
+    this.padding = const EdgeInsets.symmetric(vertical: 16),
   });
 
   @override
   Widget build(BuildContext context) {
     const dim = 32.0;
     Widget buildDivider() => const SizedBox(
-          width: dim,
-          child: Divider(
-            thickness: AvesFilterChip.outlineWidth,
+      width: dim,
+      child: Divider(
+        thickness: AvesFilterChip.outlineWidth,
+      ),
+    );
+    return Padding(
+      padding: padding,
+      child: Row(
+        mainAxisAlignment: .center,
+        children: [
+          buildDivider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Icon(
+              icon,
+              size: dim,
+            ),
           ),
-        );
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        buildDivider(),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Icon(
-            icon,
-            size: dim,
-          ),
-        ),
-        buildDivider(),
-      ],
+          buildDivider(),
+        ],
+      ),
     );
   }
 }
@@ -57,7 +62,7 @@ class InfoRowGroup extends StatefulWidget {
     return theme.textTheme.bodySmall!.copyWith(color: theme.colorScheme.onSurfaceVariant).merge(_keyStyle);
   }
 
-  const InfoRowGroup({
+  const new({
     super.key,
     required this.info,
     this.maxValueLength = defaultMaxValueLength,
@@ -86,7 +91,7 @@ class InfoRowGroup extends StatefulWidget {
             // open link on tap
             onTap: () => onTap(context),
           ),
-          alignment: PlaceholderAlignment.middle,
+          alignment: .middle,
         ),
       ];
     };
@@ -95,12 +100,20 @@ class InfoRowGroup extends StatefulWidget {
 
 class _InfoRowGroupState extends State<InfoRowGroup> {
   final List<String> _expandedKeys = [];
+  final Set<GestureRecognizer> _gestureRecognizers = {};
 
   Map<String, String> get keyValues => widget.info;
 
   int get maxValueLength => widget.maxValueLength;
 
   Map<String, InfoValueSpanBuilder> get spanBuilders => widget.spanBuilders;
+
+  @override
+  void dispose() {
+    _gestureRecognizers.forEach((v) => v.dispose());
+    _gestureRecognizers.clear();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -166,11 +179,12 @@ class _InfoRowGroupState extends State<InfoRowGroup> {
   double _getSpanWidth(TextSpan span, TextScaler textScaler) {
     final paragraph = RenderParagraph(
       span,
-      textDirection: TextDirection.ltr,
+      textDirection: .ltr,
       textScaler: textScaler,
     )..layout(const BoxConstraints(), parentUsesSize: true);
     final width = paragraph.getMaxIntrinsicWidth(double.infinity);
     paragraph.dispose();
+
     return width;
   }
 
@@ -183,6 +197,7 @@ class _InfoRowGroupState extends State<InfoRowGroup> {
       value = '${value.substring(0, maxValueLength)}…';
       // show full value on tap
       recognizer = TapGestureRecognizer()..onTap = () => setState(() => _expandedKeys.add(key));
+      _gestureRecognizers.add(recognizer);
     }
 
     return [TextSpan(text: _buildTextValue(value), recognizer: recognizer)];

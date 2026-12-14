@@ -1,26 +1,51 @@
 import 'package:aves/ref/mime_types.dart';
 
 class AppSupport {
-  // TODO TLAD [codec] make it dynamic if it depends on OS/lib versions
   static const Set<String> undecodableImages = {
+    // unsupported
+    MimeTypes.aces,
     MimeTypes.art,
+    MimeTypes.base64,
     MimeTypes.cdr,
-    MimeTypes.crw,
-    MimeTypes.djvu,
+    MimeTypes.cdrt,
+    MimeTypes.cpt,
+    MimeTypes.djvuVnd,
+    MimeTypes.djvuX,
     MimeTypes.dwg,
     MimeTypes.dxf,
-    MimeTypes.flic,
+    MimeTypes.emf,
+    MimeTypes.fits,
+    MimeTypes.fst,
+    MimeTypes.jng,
     MimeTypes.jpeg2000,
+    MimeTypes.jpx,
     MimeTypes.jxl,
     MimeTypes.pat,
     MimeTypes.pcx,
+    MimeTypes.pcxX,
+    MimeTypes.pbm,
+    MimeTypes.pgm,
     MimeTypes.pnm,
+    MimeTypes.ppm,
     MimeTypes.psdVnd,
     MimeTypes.psdX,
-    MimeTypes.octetStream,
+    MimeTypes.ras,
+    MimeTypes.rgb,
     MimeTypes.rgbe,
+    MimeTypes.sgif,
     MimeTypes.tap,
+    MimeTypes.tga,
+    MimeTypes.tgaX,
+    MimeTypes.vtf,
     MimeTypes.wmf,
+    MimeTypes.xbm,
+    MimeTypes.xcf,
+    MimeTypes.xpm,
+    MimeTypes.xwd,
+    // RAW
+    MimeTypes.crw,
+    // non-media
+    MimeTypes.octetStream,
     MimeTypes.zip,
   };
 

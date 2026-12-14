@@ -20,7 +20,6 @@ import 'package:flutter/widgets.dart';
 
 /// Build the Scroll Thumb and label using the current configuration
 typedef ScrollThumbBuilder = Widget Function(
-  Color backgroundColor,
   Animation<double> thumbAnimation,
   Animation<double> labelAnimation,
   double height, {
@@ -33,63 +32,42 @@ typedef TextLabelBuilder = Widget Function(String label);
 
 /// A widget that will display a BoxScrollView with a ScrollThumb that can be dragged
 /// for quick navigation of the BoxScrollView.
-class DraggableScrollbar extends StatefulWidget {
-  /// The background color of the label and thumb
-  final Color backgroundColor;
+class const DraggableScrollbar({
+  super.key,
 
-  final Map<double, String> Function()? crumbsBuilder;
-
-  final Size scrollThumbSize;
+  required final Size scrollThumbSize,
 
   /// A function that builds a thumb using the current configuration
-  final ScrollThumbBuilder scrollThumbBuilder;
-
-  /// The amount of padding that should surround the thumb
-  final EdgeInsets padding;
-
-  /// Determines how quickly the scrollbar will animate in and out
-  final Duration scrollbarAnimationDuration;
-
-  /// How long should the thumb be visible before fading out
-  final Duration scrollbarTimeToFade;
-
-  /// Build a Text widget from the current offset in the BoxScrollView
-  final OffsetLabelBuilder labelTextBuilder;
-
-  final TextLabelBuilder crumbTextBuilder;
+  required final ScrollThumbBuilder scrollThumbBuilder,
 
   /// The ScrollController for the BoxScrollView
-  final ScrollController controller;
+  required final ScrollController controller,
+  final double Function(double scrollOffset, double offsetIncrement)? dragOffsetSnapper,
+  final Map<double, String> Function()? scrollCrumbsBuilder,
 
-  final double Function(double scrollOffset, double offsetIncrement)? dragOffsetSnapper;
+  /// The amount of padding that should surround the thumb
+  final EdgeInsets padding = EdgeInsets.zero,
+
+  /// Determines how quickly the scrollbar will animate in and out
+  final Duration scrollbarAnimationDuration = const Duration(milliseconds: 300),
+
+  /// How long should the thumb be visible before fading out
+  final Duration scrollbarTimeToFade = const Duration(milliseconds: 1000),
+
+  /// Build a Text widget from the current offset in the BoxScrollView
+  required final OffsetLabelBuilder labelTextBuilder,
+  required final TextLabelBuilder crumbTextBuilder,
 
   /// The view that will be scrolled with the scroll thumb
-  final Widget child;
-
-  const DraggableScrollbar({
-    super.key,
-    required this.backgroundColor,
-    required this.scrollThumbSize,
-    required this.scrollThumbBuilder,
-    required this.controller,
-    this.dragOffsetSnapper,
-    this.crumbsBuilder,
-    this.padding = EdgeInsets.zero,
-    this.scrollbarAnimationDuration = const Duration(milliseconds: 300),
-    this.scrollbarTimeToFade = const Duration(milliseconds: 1000),
-    required this.labelTextBuilder,
-    required this.crumbTextBuilder,
-    required this.child,
-  });
-
+  required final Widget child,
+}) extends StatefulWidget {
   @override
   State<DraggableScrollbar> createState() => _DraggableScrollbarState();
 
-  static const double labelThumbPadding = 16;
+  static const double labelThumbPadding = 8;
 
   static Widget buildScrollThumbAndLabel({
     required Widget scrollThumb,
-    required Color backgroundColor,
     required Animation<double> thumbAnimation,
     required Animation<double> labelAnimation,
     required Widget? labelText,
@@ -97,12 +75,11 @@ class DraggableScrollbar extends StatefulWidget {
     final scrollThumbAndLabel = labelText == null
         ? scrollThumb
         : Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisSize: .min,
+            mainAxisAlignment: .end,
             children: [
               ScrollLabel(
                 animation: labelAnimation,
-                backgroundColor: backgroundColor,
                 child: labelText,
               ),
               const SizedBox(width: labelThumbPadding),
@@ -130,7 +107,7 @@ class _DraggableScrollbarState extends State<DraggableScrollbar> with TickerProv
   Map<double, String>? _percentCrumbs;
   final Map<double, String> _viewportCrumbs = {};
 
-  static const double crumbPadding = 30;
+  static const double crumbVerticalPadding = 30;
   static const double crumbMinViewportRatio = 4;
 
   @override
@@ -162,13 +139,15 @@ class _DraggableScrollbarState extends State<DraggableScrollbar> with TickerProv
   void didUpdateWidget(covariant DraggableScrollbar oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.crumbsBuilder != widget.crumbsBuilder) {
+    if (oldWidget.scrollCrumbsBuilder != widget.scrollCrumbsBuilder) {
       _percentCrumbs = null;
     }
   }
 
   @override
   void dispose() {
+    _thumbOffsetNotifier.dispose();
+    _viewOffsetNotifier.dispose();
     _thumbAnimation.dispose();
     _thumbAnimationController.dispose();
     _labelAnimation.dispose();
@@ -212,7 +191,6 @@ class _DraggableScrollbarState extends State<DraggableScrollbar> with TickerProv
                     child: Center(
                       child: ScrollLabel(
                         animation: kAlwaysCompleteAnimation,
-                        backgroundColor: widget.backgroundColor,
                         child: widget.crumbTextBuilder(label),
                       ),
                     ),
@@ -241,10 +219,9 @@ class _DraggableScrollbarState extends State<DraggableScrollbar> with TickerProv
                 child: ValueListenableBuilder<double>(
                   valueListenable: _thumbOffsetNotifier,
                   builder: (context, thumbOffset, child) => Container(
-                    alignment: AlignmentDirectional.topEnd,
+                    alignment: .topEnd,
                     padding: EdgeInsets.only(top: thumbOffset) + widget.padding,
                     child: widget.scrollThumbBuilder(
-                      widget.backgroundColor,
                       _thumbAnimation,
                       _labelAnimation,
                       widget.scrollThumbSize.height,
@@ -337,18 +314,18 @@ class _DraggableScrollbarState extends State<DraggableScrollbar> with TickerProv
 
   void _updateViewportCrumbs() {
     _viewportCrumbs.clear();
-    final crumbsBuilder = widget.crumbsBuilder;
+    final crumbsBuilder = widget.scrollCrumbsBuilder;
     if (crumbsBuilder != null) {
       final maxOffset = thumbMaxScrollExtent;
       final position = controller.position;
       if (position.maxScrollExtent / position.viewportDimension > crumbMinViewportRatio) {
-        double lastLabelOffset = -crumbPadding;
+        double lastLabelOffset = -crumbVerticalPadding;
         _percentCrumbs ??= crumbsBuilder();
         _percentCrumbs!.entries.forEach((kv) {
           final percent = kv.key;
           final label = kv.value;
           final labelOffset = percent * maxOffset;
-          if (labelOffset >= lastLabelOffset + crumbPadding) {
+          if (labelOffset >= lastLabelOffset + crumbVerticalPadding) {
             lastLabelOffset = labelOffset;
             _viewportCrumbs[labelOffset] = label;
           }

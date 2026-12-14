@@ -5,32 +5,20 @@ import 'package:flutter/widgets.dart';
 
 enum QuickActionPlacement { header, action, footer }
 
-class QuickActionButton<T extends Object> extends StatelessWidget {
-  final QuickActionPlacement placement;
-  final T? action;
-  final ValueNotifier<bool> panelHighlight;
-  final ValueNotifier<T?> draggedQuickAction;
-  final ValueNotifier<T?> draggedAvailableAction;
-  final bool Function(T action, QuickActionPlacement placement, T? overAction) insertAction;
-  final bool Function(T action) removeAction;
-  final VoidCallback onTargetLeave;
-  final Widget Function(T action)? draggableFeedbackBuilder;
-  final Widget? child;
-
-  const QuickActionButton({
-    super.key,
-    required this.placement,
-    this.action,
-    required this.panelHighlight,
-    required this.draggedQuickAction,
-    required this.draggedAvailableAction,
-    required this.insertAction,
-    required this.removeAction,
-    required this.onTargetLeave,
-    this.draggableFeedbackBuilder,
-    this.child,
-  });
-
+// `T extends Object` because of `DragTarget` constraint
+class const QuickActionButton<T extends Object>({
+  super.key,
+  required final QuickActionPlacement placement,
+  final T? action,
+  required final ValueNotifier<bool> panelHighlight,
+  required final ValueNotifier<T?> draggedQuickAction,
+  required final ValueNotifier<T?> draggedAvailableAction,
+  required final bool Function(T action, QuickActionPlacement placement, T? overAction) insertAction,
+  required final bool Function(T action) removeAction,
+  required final VoidCallback onTargetLeave,
+  final Widget Function(T action)? draggableFeedbackBuilder,
+  final Widget? child,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     var child = this.child;
@@ -60,23 +48,23 @@ class QuickActionButton<T extends Object> extends StatelessWidget {
   }
 
   Widget _buildDraggable(Widget child, T action) => LongPressDraggable(
-        feedback: MediaQueryDataProvider(
-          child: draggableFeedbackBuilder!(action),
-        ),
-        data: action,
-        dragAnchorStrategy: (draggable, context, position) {
-          return childDragAnchorStrategy(draggable, context, position) + Offset(0, OverlayButton.getSize(context));
-        },
-        maxSimultaneousDrags: 1,
-        onDragStarted: () => _setDraggedQuickAction(action),
-        // `onDragEnd` is only called when the widget is mounted,
-        // so we rely on `onDraggableCanceled` and `onDragCompleted` instead
-        onDraggableCanceled: (velocity, offset) => _setDraggedQuickAction(null),
-        onDragCompleted: () => _setDraggedQuickAction(null),
-        delay: settings.longPressTimeout,
-        childWhenDragging: child,
-        child: child,
-      );
+    feedback: MediaQueryDataProvider(
+      child: draggableFeedbackBuilder!(action),
+    ),
+    data: action,
+    dragAnchorStrategy: (draggable, context, position) {
+      return childDragAnchorStrategy(draggable, context, position) + Offset(0, OverlayButton.getSize(context));
+    },
+    maxSimultaneousDrags: 1,
+    onDragStarted: () => _setDraggedQuickAction(action),
+    // `onDragEnd` is only called when the widget is mounted,
+    // so we rely on `onDraggableCanceled` and `onDragCompleted` instead
+    onDraggableCanceled: (velocity, offset) => _setDraggedQuickAction(null),
+    onDragCompleted: () => _setDraggedQuickAction(null),
+    delay: settings.longPressTimeout,
+    childWhenDragging: child,
+    child: child,
+  );
 
   void _setDraggedQuickAction(T? action) => draggedQuickAction.value = action;
 

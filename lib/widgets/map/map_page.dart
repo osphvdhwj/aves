@@ -18,6 +18,7 @@ import 'package:aves/theme/icons.dart';
 import 'package:aves/view/view.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/collection/entry_set_action_delegate.dart';
+import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/common/basic/font_size_icon_theme.dart';
 import 'package:aves/widgets/common/basic/insets.dart';
 import 'package:aves/widgets/common/basic/popup/menu_row.dart';
@@ -36,9 +37,9 @@ import 'package:aves/widgets/viewer/entry_viewer_page.dart';
 import 'package:aves_map/aves_map.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class MapPage extends StatelessWidget {
@@ -49,9 +50,9 @@ class MapPage extends StatelessWidget {
   final double? initialZoom;
   final AvesEntry? initialEntry;
   final MappedGeoTiff? overlayEntry;
-  final Set<List<LatLng>>? tracks;
+  final List<GeoTrack>? tracks;
 
-  const MapPage({
+  const new({
     super.key,
     required this.collection,
     this.initialLocation,
@@ -98,9 +99,9 @@ class _Content extends StatefulWidget {
   final double? initialZoom;
   final AvesEntry? initialEntry;
   final MappedGeoTiff? overlayEntry;
-  final Set<List<LatLng>>? tracks;
+  final List<GeoTrack>? tracks;
 
-  const _Content({
+  const new({
     required this.collection,
     this.initialLocation,
     this.initialZoom,
@@ -137,7 +138,7 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
 
     if (settings.mapStyle?.isHeavy ?? false) {
       _isPageAnimatingNotifier.value = true;
-      Future.delayed(ADurations.pageTransitionLoose * timeDilation).then((_) {
+      Future.delayed(ADurations.pageTransitionLoose * timeDilation, () {
         if (!mounted) return;
         _isPageAnimatingNotifier.value = false;
       });
@@ -237,8 +238,9 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
             scroller = FadeTransition(
               opacity: _scrollerSize,
               child: SizeTransition(
+                axis: Axis.vertical,
                 sizeFactor: _scrollerSize,
-                axisAlignment: 1.0,
+                alignment: const Alignment(-1, 1),
                 child: child,
               ),
             );
@@ -252,10 +254,10 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
           );
         },
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: .min,
           children: [
             const SizedBox(height: 8),
-            const Divider(height: 0),
+            const ThinDivider(),
             _buildOverlayControls(),
             MapEntryScroller(
               regionCollectionNotifier: _regionCollectionNotifier,
@@ -297,7 +299,7 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
           if (index != null && _selectedIndexNotifier.value != index) {
             _selectedIndexNotifier.value = index;
           }
-          await Future.delayed(const Duration(milliseconds: 500));
+          await Future.pause(const Duration(milliseconds: 500));
           context.read<HighlightInfo>().set(entry);
         },
         onMarkerLongPress: appMode.canEditEntry ? _onMarkerLongPress : null,
@@ -311,22 +313,25 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
         child: Row(
           children: [
             Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                MapAction.selectStyle,
-                MapAction.zoomIn,
-                MapAction.zoomOut,
-              ]
-                  .mapIndexed((i, action) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: CaptionedButton(
-                          icon: action.getIcon(),
-                          caption: action.getText(context),
-                          autofocus: i == 0,
-                          onPressed: () => MapActionDelegate(_mapController).onActionSelected(context, action),
+              mainAxisSize: .min,
+              children:
+                  [
+                        MapAction.selectStyle,
+                        MapAction.zoomIn,
+                        MapAction.zoomOut,
+                      ]
+                      .mapIndexed(
+                        (i, action) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: CaptionedButton(
+                            icon: action.getIcon(),
+                            caption: action.getText(context),
+                            autofocus: i == 0,
+                            onPressed: () => MapActionDelegate(_mapController).onActionSelected(context, action),
+                          ),
                         ),
-                      ))
-                  .toList(),
+                      )
+                      .toList(),
             ),
             const SizedBox(width: 16),
             Expanded(child: child),
@@ -395,8 +400,8 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
     final selectedIndex = (selectedEntry != null && regionEntries.contains(selectedEntry))
         ? regionEntries.indexOf(selectedEntry)
         : regionEntries.isEmpty
-            ? null
-            : 0;
+        ? null
+        : 0;
     _selectedIndexNotifier.value = selectedIndex;
     // force update, as the region entries may change without a change of index
     _onThumbnailIndexChanged();
@@ -428,14 +433,18 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
   void _goToViewer(AvesEntry? initialEntry) {
     if (initialEntry == null) return;
 
+    // derive a stable collection out of the route builder,
+    // as the region collection may change on rebuild,
+    // when the map view size updates on device rotation
+    final viewerCollection = regionCollection?.copyWith(
+      listenToSource: false,
+    );
     final appModeNotifier = context.read<ValueNotifier<AppMode>>();
     Navigator.maybeOf(context)?.push(
       TransparentMaterialPageRoute(
         settings: const RouteSettings(name: EntryViewerPage.routeName),
-        pageBuilder: (context, a, sa) {
-          final viewerCollection = regionCollection?.copyWith(
-            listenToSource: false,
-          );
+        transitionDuration: context.read<DurationsData>().viewerRouteTransitionDuration,
+        pageBuilder: (context, _, _) {
           // propagate app mode from the map page, as it could be locally overridden
           // and differ from the real app mode above the `Navigator`
           return ListenableProvider<ValueNotifier<AppMode>>.value(
@@ -451,24 +460,17 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
   }
 
   void _goToCollection(CollectionFilter filter) {
-    final isMainMode = context.read<ValueNotifier<AppMode>>().value == AppMode.main;
+    final isMainMode = context.read<ValueNotifier<AppMode>>().value == .main;
     if (!isMainMode) return;
 
-    Navigator.maybeOf(context)?.pushAndRemoveUntil(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: CollectionPage.routeName),
-        builder: (context) {
-          final filters = {...openingCollection.filters, filter};
-          if (filter is CoordinateFilter) {
-            filters.removeWhere((v) => (v is CoordinateFilter && v != filter) || v == LocationFilter.located);
-          }
-          return CollectionPage(
-            source: openingCollection.source,
-            filters: filters,
-          );
-        },
-      ),
-      (route) => false,
+    final routeFilters = {...openingCollection.filters, filter};
+    if (filter is CoordinateFilter) {
+      routeFilters.removeWhere((v) => (v is CoordinateFilter && v != filter) || v == LocationFilter.located);
+    }
+    CollectionPage.goToTopLevel(
+      context: context,
+      source: openingCollection.source,
+      filters: routeFilters,
     );
   }
 
@@ -519,7 +521,7 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
       items: [
         PopupMenuItem(
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             children: [
               markerBuilder(context),
               const SizedBox(width: 16),
@@ -537,10 +539,10 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
     );
     if (selectedAction != null) {
       // wait for the popup menu to hide before proceeding with the action
-      await Future.delayed(animations.popUpAnimationDelay * timeDilation);
+      await Future.pause(animations.popUpAnimationDelay * timeDilation);
       final delegate = EntrySetActionDelegate();
       switch (selectedAction) {
-        case MapClusterAction.editLocation:
+        case .editLocation:
           final regionEntries = regionCollection?.sortedEntries ?? [];
           final markerIndex = regionEntries.indexOf(markerEntry);
           final location = await delegate.editLocationByMap(context, clusterEntries, markerLocation, openingCollection.copyWith());
@@ -550,7 +552,7 @@ class _ContentState extends State<_Content> with SingleTickerProviderStateMixin 
             }
             _mapController.moveTo(location);
           }
-        case MapClusterAction.removeLocation:
+        case .removeLocation:
           await delegate.removeLocation(context, clusterEntries);
       }
     }

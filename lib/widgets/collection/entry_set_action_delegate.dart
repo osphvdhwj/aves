@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:aves/app_mode.dart';
+import 'package:aves/locale/intl.dart';
 import 'package:aves/model/device.dart';
 import 'package:aves/model/dynamic_albums.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/favourites.dart';
+import 'package:aves/model/entry/extensions/location.dart';
 import 'package:aves/model/entry/extensions/metadata_edition.dart';
 import 'package:aves/model/entry/extensions/multipage.dart';
 import 'package:aves/model/entry/extensions/props.dart';
+import 'package:aves/model/entry/sort.dart';
 import 'package:aves/model/favourites.dart';
 import 'package:aves/model/filters/container/dynamic_album.dart';
 import 'package:aves/model/filters/container/set_and.dart';
@@ -23,14 +27,15 @@ import 'package:aves/model/source/analysis_controller.dart';
 import 'package:aves/model/source/collection_lens.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/vaults/vaults.dart';
+import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/app_service.dart';
 import 'package:aves/services/common/image_op_events.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves/services/intent_service.dart';
 import 'package:aves/services/media/media_edit_service.dart';
 import 'package:aves/theme/durations.dart';
-import 'package:aves/theme/themes.dart';
-import 'package:aves/utils/collection_utils.dart';
 import 'package:aves/utils/mime_utils.dart';
+import 'package:aves/widgets/about/app_ref.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/common/action_mixins/entry_editor.dart';
 import 'package:aves/widgets/common/action_mixins/entry_storage.dart';
@@ -39,7 +44,6 @@ import 'package:aves/widgets/common/action_mixins/permission_aware.dart';
 import 'package:aves/widgets/common/action_mixins/size_aware.dart';
 import 'package:aves/widgets/common/action_mixins/vault_aware.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:aves/widgets/common/search/route.dart';
 import 'package:aves/widgets/dialogs/add_shortcut_dialog.dart';
 import 'package:aves/widgets/dialogs/aves_confirmation_dialog.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
@@ -49,14 +53,18 @@ import 'package:aves/widgets/dialogs/filter_editors/create_dynamic_album_dialog.
 import 'package:aves/widgets/dialogs/pick_dialogs/location_pick_page.dart';
 import 'package:aves/widgets/filter_grids/albums_page.dart';
 import 'package:aves/widgets/map/map_page.dart';
-import 'package:aves/widgets/search/collection_search_delegate.dart';
+import 'package:aves/widgets/search/collection_search_page_route.dart';
 import 'package:aves/widgets/stats/stats_page.dart';
 import 'package:aves/widgets/viewer/slideshow_page.dart';
+import 'package:aves_map/aves_map.dart';
 import 'package:aves_model/aves_model.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:gpx/gpx.dart';
+import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, EntryEditorMixin, EntryStorageMixin, VaultAwareMixin {
@@ -64,64 +72,69 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     EntrySetAction action, {
     required AppMode appMode,
     required bool isSelecting,
-    required int itemCount,
-    required int selectedItemCount,
     required bool isTrash,
   }) {
     final canWrite = !settings.isReadOnly;
-    final isMain = appMode == AppMode.main;
+    final isMain = appMode == .main;
     final useTvLayout = settings.useTvLayout;
     switch (action) {
       // general
-      case EntrySetAction.configureView:
+      case .changeLayout:
         return true;
-      case EntrySetAction.select:
+      case .select:
         return appMode.canSelectMedia && !isSelecting;
-      case EntrySetAction.selectAll:
-        return (isSelecting && selectedItemCount < itemCount) || (!isSelecting && settings.collectionBrowsingQuickActions.contains(action));
-      case EntrySetAction.selectNone:
-        return isSelecting && selectedItemCount == itemCount;
+      case .selectAllNone:
+        return isSelecting || settings.collectionBrowsingQuickActions.contains(action);
       // browsing
-      case EntrySetAction.searchCollection:
-        return appMode.canNavigate && !isSelecting && !useTvLayout;
-      case EntrySetAction.toggleTitleSearch:
-        return !isSelecting && !useTvLayout;
-      case EntrySetAction.addShortcut:
+      case .searchCollection:
+        return appMode.canNavigate && !useTvLayout;
+      case .toggleLayoutBar:
+      case .toggleTitleSearch:
+        return !useTvLayout;
+      case .addShortcut:
         return isMain && !isSelecting && !isTrash && device.canPinShortcut;
-      case EntrySetAction.addDynamicAlbum:
-      case EntrySetAction.setHome:
+      case .addDynamicAlbum:
+      case .setHome:
         return isMain && !isSelecting && !isTrash && !useTvLayout;
-      case EntrySetAction.emptyBin:
+      case .emptyBin:
         return isMain && isTrash && canWrite;
       // browsing or selecting
-      case EntrySetAction.map:
-      case EntrySetAction.slideshow:
-      case EntrySetAction.stats:
-        return isMain;
-      case EntrySetAction.rescan:
-        return isMain && isSelecting && !useTvLayout;
+      case .map:
+      case .slideshow:
+      case .stats:
+        return isMain && !isTrash;
+      case .rescan:
+        return isMain && isSelecting && !isTrash && !useTvLayout;
       // selecting
-      case EntrySetAction.share:
-      case EntrySetAction.toggleFavourite:
+      case .share:
+      case .toggleFavourite:
         return isMain && isSelecting && !isTrash;
-      case EntrySetAction.delete:
+      case .copyToClipboard:
+        return isMain && isSelecting && !isTrash && !useTvLayout;
+      case .delete:
         return isMain && isSelecting && canWrite;
-      case EntrySetAction.copy:
-      case EntrySetAction.move:
-      case EntrySetAction.rename:
-      case EntrySetAction.convert:
-      case EntrySetAction.rotateCCW:
-      case EntrySetAction.rotateCW:
-      case EntrySetAction.flip:
-      case EntrySetAction.editDate:
-      case EntrySetAction.editLocation:
-      case EntrySetAction.editTitleDescription:
-      case EntrySetAction.editRating:
-      case EntrySetAction.editTags:
-      case EntrySetAction.removeMetadata:
+      case .copy:
+      case .move:
+      case .rename:
+      case .convert:
+      case .exportGpx:
+      case .rotateCCW:
+      case .rotateCW:
+      case .flip:
+      case .editDate:
+      case .editLocation:
+      case .editTitleDescription:
+      case .editRating:
+      case .editTags:
+      case .removeMetadata:
         return isMain && isSelecting && !isTrash && canWrite;
-      case EntrySetAction.restore:
+      case .restore:
         return isMain && isSelecting && isTrash && canWrite;
+      // fab
+      case .pickCollectionFilters:
+        return appMode == .pickCollectionFiltersExternal;
+      case .pickMultipleMedia:
+        return appMode == .pickMultipleMediaExternal;
     }
   }
 
@@ -129,53 +142,62 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     EntrySetAction action, {
     required bool isSelecting,
     required CollectionLens collection,
+    required int selectableItemCount,
     required int selectedItemCount,
   }) {
-    final itemCount = collection.entryCount;
-    final hasItems = itemCount > 0;
+    final hasItems = selectableItemCount > 0;
     final hasSelection = selectedItemCount > 0;
 
     switch (action) {
-      case EntrySetAction.configureView:
+      // general
+      case .changeLayout:
         return true;
-      case EntrySetAction.select:
+      case .select:
+      case .selectAllNone:
         return hasItems;
-      case EntrySetAction.selectAll:
-        return selectedItemCount < itemCount || (!isSelecting && settings.collectionBrowsingQuickActions.contains(action));
-      case EntrySetAction.selectNone:
-        return hasSelection;
-      case EntrySetAction.searchCollection:
-      case EntrySetAction.toggleTitleSearch:
-      case EntrySetAction.addShortcut:
-      case EntrySetAction.setHome:
+      // browsing
+      case .searchCollection:
+      case .toggleTitleSearch:
+        return !isSelecting;
+      case .toggleLayoutBar:
+      case .addShortcut:
+      case .setHome:
         return true;
-      case EntrySetAction.addDynamicAlbum:
+      case .addDynamicAlbum:
         return collection.filters.isNotEmpty;
-      case EntrySetAction.emptyBin:
+      case .emptyBin:
         return !isSelecting && hasItems;
-      case EntrySetAction.map:
-      case EntrySetAction.slideshow:
-      case EntrySetAction.stats:
-      case EntrySetAction.rescan:
+      // browsing or selecting
+      case .map:
+      case .slideshow:
+      case .stats:
+      case .rescan:
         return (!isSelecting && hasItems) || (isSelecting && hasSelection);
       // selecting
-      case EntrySetAction.share:
-      case EntrySetAction.delete:
-      case EntrySetAction.restore:
-      case EntrySetAction.copy:
-      case EntrySetAction.move:
-      case EntrySetAction.rename:
-      case EntrySetAction.convert:
-      case EntrySetAction.toggleFavourite:
-      case EntrySetAction.rotateCCW:
-      case EntrySetAction.rotateCW:
-      case EntrySetAction.flip:
-      case EntrySetAction.editDate:
-      case EntrySetAction.editLocation:
-      case EntrySetAction.editTitleDescription:
-      case EntrySetAction.editRating:
-      case EntrySetAction.editTags:
-      case EntrySetAction.removeMetadata:
+      case .share:
+      case .delete:
+      case .restore:
+      case .copy:
+      case .move:
+      case .rename:
+      case .convert:
+      case .copyToClipboard:
+      case .exportGpx:
+      case .toggleFavourite:
+      case .rotateCCW:
+      case .rotateCW:
+      case .flip:
+      case .editDate:
+      case .editLocation:
+      case .editTitleDescription:
+      case .editRating:
+      case .editTags:
+      case .removeMetadata:
+        return hasSelection;
+      // fab
+      case .pickCollectionFilters:
+        return true;
+      case .pickMultipleMedia:
         return hasSelection;
     }
   }
@@ -184,74 +206,80 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     reportService.log('$runtimeType handles $action');
     switch (action) {
       // general
-      case EntrySetAction.configureView:
-      case EntrySetAction.select:
-      case EntrySetAction.selectAll:
-      case EntrySetAction.selectNone:
+      case .changeLayout:
+      case .select:
+      case .selectAllNone:
         break;
       // browsing
-      case EntrySetAction.searchCollection:
+      case .searchCollection:
         _goToSearch(context);
-      case EntrySetAction.toggleTitleSearch:
+      case .toggleLayoutBar:
+        settings.showCollectionLayoutBar = !settings.showCollectionLayoutBar;
+      case .toggleTitleSearch:
         final routeName = context.currentRouteName!;
         settings.setShowTitleQuery(routeName, !settings.getShowTitleQuery(routeName));
         context.read<Query>().toggle();
-      case EntrySetAction.addDynamicAlbum:
+      case .addDynamicAlbum:
         _addDynamicAlbum(context);
-      case EntrySetAction.addShortcut:
+      case .addShortcut:
         _addShortcut(context);
-      case EntrySetAction.setHome:
+      case .setHome:
         _setHome(context);
       // browsing or selecting
-      case EntrySetAction.map:
+      case .map:
         _goToMap(context);
-      case EntrySetAction.slideshow:
+      case .slideshow:
         _goToSlideshow(context);
-      case EntrySetAction.stats:
+      case .stats:
         _goToStats(context);
-      case EntrySetAction.rescan:
+      case .rescan:
         _rescan(context);
       // selecting
-      case EntrySetAction.share:
+      case .share:
         _share(context);
-      case EntrySetAction.delete:
-      case EntrySetAction.emptyBin:
+      case .delete:
+      case .emptyBin:
         _delete(context);
-      case EntrySetAction.restore:
+      case .restore:
         _move(context, moveType: MoveType.fromBin);
-      case EntrySetAction.copy:
+      case .copy:
         _move(context, moveType: MoveType.copy);
-      case EntrySetAction.move:
+      case .move:
         _move(context, moveType: MoveType.move);
-      case EntrySetAction.rename:
+      case .rename:
         _rename(context);
-      case EntrySetAction.convert:
+      case .convert:
         _convert(context);
-      case EntrySetAction.toggleFavourite:
+      case .copyToClipboard:
+        _copyToClipboard(context);
+      case .exportGpx:
+        _exportGpx(context);
+      case .toggleFavourite:
         _toggleFavourite(context);
-      case EntrySetAction.rotateCCW:
+      case .rotateCCW:
         _rotate(context, clockwise: false);
-      case EntrySetAction.rotateCW:
+      case .rotateCW:
         _rotate(context, clockwise: true);
-      case EntrySetAction.flip:
+      case .flip:
         _flip(context);
-      case EntrySetAction.editDate:
+      case .editDate:
         editDate(context);
-      case EntrySetAction.editLocation:
+      case .editLocation:
         _editLocation(context);
-      case EntrySetAction.editTitleDescription:
+      case .editTitleDescription:
         _editTitleDescription(context);
-      case EntrySetAction.editRating:
+      case .editRating:
         _editRating(context);
-      case EntrySetAction.editTags:
+      case .editTags:
         _editTags(context);
-      case EntrySetAction.removeMetadata:
+      case .removeMetadata:
         _removeMetadata(context);
+      // fab
+      case .pickCollectionFilters:
+        _pickCollectionFilters(context);
+      case .pickMultipleMedia:
+        _pickMultipleMedia(context);
     }
-  }
-
-  void _browse(BuildContext context) {
-    context.read<Selection<AvesEntry>?>()?.browse();
   }
 
   Set<AvesEntry> _getTargetItems(BuildContext context) {
@@ -267,13 +295,9 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
         await showNoMatchingAppDialog(context);
       }
     } on TooManyItemsException catch (_) {
-      await showDialog(
+      await showWarningDialog(
         context: context,
-        builder: (context) => AvesDialog(
-          content: Text(context.l10n.tooManyItemsErrorDialogMessage),
-          actions: const [OkButton()],
-        ),
-        routeSettings: const RouteSettings(name: AvesDialog.warningRouteName),
+        message: context.l10n.tooManyItemsErrorDialogMessage,
       );
     }
   }
@@ -284,8 +308,6 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     final controller = AnalysisController(canStartService: true, force: true);
     final collection = context.read<CollectionLens>();
     collection.source.analyze(controller, entries: entries).then((_) => controller.dispose());
-
-    _browse(context);
   }
 
   Future<void> _delete(BuildContext context) async {
@@ -294,18 +316,13 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
       final details = vaults.getVault(entry.directory);
       return details?.useBin ?? settings.enableBin;
     });
-    var completed = true;
     await Future.forEach(byBinUsage.entries, (kv) async {
-      completed &= await doDelete(
+      await doDelete(
         context: context,
         entries: kv.value.toSet(),
         enableBin: kv.key,
       );
     });
-
-    if (completed) {
-      _browse(context);
-    }
   }
 
   // returns whether it completed the action (with or without failures)
@@ -321,7 +338,7 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
 
     final l10n = context.l10n;
     final source = context.read<CollectionSource>();
-    final storageDirs = entries.map((e) => e.storageDirectory).nonNulls.toSet();
+    final storageDirs = entries.map((entry) => entry.storageDirectory).nonNulls.toSet();
     final todoCount = entries.length;
 
     if (!await showSkippableConfirmationDialog(
@@ -366,26 +383,18 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     if (!await unlockAlbum(context, destinationAlbum)) return;
 
     final entries = _getTargetItems(context);
-    final completed = await doQuickMove(
+    await doQuickMove(
       context,
       moveType: copy ? MoveType.copy : MoveType.move,
       entriesByDestination: {
         destinationAlbum: entries,
       },
     );
-
-    if (completed) {
-      _browse(context);
-    }
   }
 
   Future<void> _move(BuildContext context, {required MoveType moveType}) async {
     final entries = _getTargetItems(context);
-    final completed = await doMove(context, moveType: moveType, entries: entries);
-
-    if (completed) {
-      _browse(context);
-    }
+    await doMove(context, moveType: moveType, entries: entries);
   }
 
   Future<void> _rename(BuildContext context) async {
@@ -406,17 +415,13 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
       return MapEntry(entry, '$newName${entry.extension}');
     });
     final entriesToNewName = Map.fromEntries(await Future.wait(namingFutures)).whereNotNullValue();
-    final completed = await rename(context, entriesToNewName: entriesToNewName, persist: true);
-
-    if (completed) {
-      _browse(context);
-    }
+    await rename(context, entriesToNewName: entriesToNewName, persist: true);
   }
 
   Future<void> _convert(BuildContext context) async {
     final entries = _getTargetItems(context);
 
-    final options = await showDialog<EntryConvertOptions>(
+    final options = await showAvesDialog<EntryConvertOptions>(
       context: context,
       builder: (context) => ConvertEntryDialog(entries: entries),
       routeSettings: const RouteSettings(name: ConvertEntryDialog.routeName),
@@ -424,14 +429,86 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     if (options == null) return;
 
     switch (options.action) {
-      case EntryConvertAction.convert:
-        final completed = await doExport(context, entries, options);
-        if (completed) {
-          _browse(context);
-        }
-      case EntryConvertAction.convertMotionPhotoToStillImage:
-        final todoItems = entries.where((entry) => entry.isMotionPhoto).toSet();
-        await _edit(context, todoItems, (entry) => entry.removeTrailerVideo());
+      case .convert:
+        await doExport(context, entries, options);
+      case .convertMotionPhotoToStillImage:
+        final todoEntries = entries.where((entry) => entry.isMotionPhoto).toSet();
+        await _edit(context, todoEntries, (entry) => entry.removeTrailerVideo());
+    }
+  }
+
+  Future<void> _copyToClipboard(BuildContext context) async {
+    final entries = _getTargetItems(context);
+    final success = entries.isNotEmpty && await appService.copyToClipboard(label: entries.first.bestTitle, uris: entries.map((entry) => entry.uri).toList());
+    if (success) {
+      showFeedback(context, FeedbackType.info, context.l10n.genericSuccessFeedback);
+    } else {
+      showFeedback(context, FeedbackType.warn, context.l10n.genericFailureFeedback);
+    }
+  }
+
+  Future<void> _exportGpx(BuildContext context) async {
+    final entries = _getTargetItems(context).where((entry) => entry.hasGps).sorted(AvesEntrySort.compareByDate).toList();
+    if (entries.isEmpty) return;
+
+    final waypoints = entries
+        .map((entry) {
+          final latLng = entry.latLng;
+          return latLng != null
+              ? Wpt(
+                  lat: latLng.latitude,
+                  lon: latLng.longitude,
+                  time: entry.bestDate,
+                  desc: entry.bestTitle,
+                )
+              : null;
+        })
+        .nonNulls
+        .toList();
+    final bounds = ZoomedBounds.fromPoints(points: waypoints.map((v) => LatLng(v.lat!, v.lon!)).toSet());
+
+    final gpxDate = DateTime.now();
+    final gpx = Gpx()
+      ..creator = device.userAgent
+      ..metadata = Metadata(
+        author: Person(
+          name: device.userAgent,
+          link: Link(href: AppReference.avesGithub),
+        ),
+        time: gpxDate,
+        bounds: Bounds(
+          minlat: bounds.sw.latitude,
+          minlon: bounds.sw.longitude,
+          maxlat: bounds.ne.latitude,
+          maxlon: bounds.ne.longitude,
+        ),
+      )
+      ..wpts = waypoints
+      ..rtes = [
+        Rte(rtepts: waypoints),
+      ]
+      ..trks = [
+        Trk(
+          trksegs: [
+            Trkseg(trkpts: waypoints),
+          ],
+        ),
+      ];
+
+    final gpxContent = GpxWriter().asString(gpx);
+    const mimeType = MimeTypes.gpx;
+    final date = DateFormat('yyyyMMdd_HHmmss', IntlUtils.rootLocaleName).format(gpxDate);
+    final success = await storageService.createFile(
+      basename: 'aves-gpx-$date',
+      mimeType: mimeType,
+      bytes: utf8.encode(gpxContent),
+    );
+    if (success != null) {
+      if (success) {
+        showFeedback(context, FeedbackType.info, context.l10n.genericSuccessFeedback);
+      } else {
+        showFeedback(context, FeedbackType.warn, context.l10n.genericFailureFeedback);
+      }
     }
   }
 
@@ -442,24 +519,25 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     } else {
       await favourites.add(entries);
     }
-
-    _browse(context);
   }
 
   Future<void> _edit(
     BuildContext context,
-    Set<AvesEntry> todoItems,
-    Future<Set<EntryDataType>> Function(AvesEntry entry) op, {
+    Set<AvesEntry> todoEntries,
+    Future<Set<EntryDataType>> Function(AvesEntry entry) applyOp, {
+    bool shouldCheckUndatedItems = true,
     bool showResult = true,
   }) async {
-    final selectionDirs = todoItems.map((e) => e.directory).nonNulls.toSet();
-    final todoCount = todoItems.length;
+    final selectionDirs = todoEntries.map((entry) => entry.directory).nonNulls.toSet();
+    final todoCount = todoEntries.length;
 
-    if (!await checkStoragePermissionForAlbums(context, selectionDirs, entries: todoItems)) return;
+    if (!await checkStoragePermissionForAlbums(context, selectionDirs, entries: todoEntries)) return;
 
-    Set<String> obsoleteTags = todoItems.expand((entry) => entry.tags).toSet();
-    Set<String> obsoleteCountryCodes = todoItems.where((entry) => entry.hasAddress).map((entry) => entry.addressDetails?.countryCode).nonNulls.toSet();
-    Set<String> obsoleteStateCodes = todoItems.where((entry) => entry.hasAddress).map((entry) => entry.addressDetails?.stateCode).nonNulls.toSet();
+    if (shouldCheckUndatedItems && !await checkUndatedItems(context, todoEntries)) return;
+
+    Set<String> obsoleteCountryCodes = todoEntries.where((entry) => entry.hasAddress).map((entry) => entry.addressDetails?.countryCode).nonNulls.toSet();
+    Set<String> obsoleteStateCodes = todoEntries.where((entry) => entry.hasAddress).map((entry) => entry.addressDetails?.stateCode).nonNulls.toSet();
+    Set<String> obsoleteTags = todoEntries.expand((entry) => entry.tags).toSet();
 
     final dataTypes = <EntryDataType>{};
     final source = context.read<CollectionSource>();
@@ -467,11 +545,11 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     var cancelled = false;
     await showOpReport<ImageOpEvent>(
       context: context,
-      opStream: Stream.fromIterable(todoItems).asyncMap((entry) async {
+      opStream: Stream.fromIterable(todoEntries).asyncMap((entry) async {
         if (cancelled) {
           return ImageOpEvent(success: true, skipped: true, uri: entry.uri);
         } else {
-          final opDataTypes = await op(entry);
+          final opDataTypes = await applyOp(entry);
           dataTypes.addAll(opDataTypes);
           return ImageOpEvent(success: opDataTypes.isNotEmpty, skipped: false, uri: entry.uri);
         }
@@ -483,23 +561,24 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
         final editedOps = successOps.where((op) => !op.skipped).toSet();
         source.resumeMonitoring();
 
-        unawaited(source.refreshUris(editedOps.map((op) => op.uri).toSet()).then((_) {
-          // invalidate filters derived from values before edition
-          // this invalidation must happen after the source is refreshed,
-          // otherwise filter chips may eagerly rebuild in between with the old state
-          if (obsoleteCountryCodes.isNotEmpty) {
-            source.invalidateCountryFilterSummary(countryCodes: obsoleteCountryCodes);
-          }
-          if (obsoleteStateCodes.isNotEmpty) {
-            source.invalidateStateFilterSummary(stateCodes: obsoleteStateCodes);
-          }
-          if (obsoleteTags.isNotEmpty) {
-            source.invalidateTagFilterSummary(tags: obsoleteTags);
-          }
-        }));
+        final editedUris = editedOps.map((op) => op.uri).toSet();
+        final editedEntries = todoEntries.where((entry) => editedUris.contains(entry.uri)).toSet();
 
-        if (dataTypes.contains(EntryDataType.aspectRatio)) {
-          source.onAspectRatioChanged();
+        // we need to wait entry refreshing, as some fields like file size
+        // may be modified, and are essential for further chained edits
+        await source.refreshEntries(editedEntries, dataTypes);
+
+        // invalidate filters derived from values before edition
+        // this invalidation must happen after the source is refreshed,
+        // otherwise filter chips may eagerly rebuild in between with the old state
+        if (obsoleteCountryCodes.isNotEmpty) {
+          source.invalidateCountryFilterSummary(countryCodes: obsoleteCountryCodes);
+        }
+        if (obsoleteStateCodes.isNotEmpty) {
+          source.invalidateStateFilterSummary(stateCodes: obsoleteStateCodes);
+        }
+        if (obsoleteTags.isNotEmpty) {
+          source.invalidateTagFilterSummary(tags: obsoleteTags);
         }
 
         if (showResult) {
@@ -515,14 +594,12 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
         }
       },
     );
-    _browse(context);
   }
 
   Future<Set<AvesEntry>?> _getEditableTargetItems(
     BuildContext context, {
     required bool Function(AvesEntry entry) canEdit,
-  }) =>
-      _getEditableItems(context, _getTargetItems(context), canEdit: canEdit);
+  }) => _getEditableItems(context, _getTargetItems(context), canEdit: canEdit);
 
   Future<Set<AvesEntry>?> _getEditableItems(
     BuildContext context,
@@ -537,25 +614,25 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
 
     final unsupportedTypes = unsupported.map((entry) => entry.mimeType).toSet().map(MimeUtils.displayType).toList()..sort();
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
+    final message = l10n.unsupportedTypeDialogMessage(unsupportedTypes.length, unsupportedTypes.join(', '));
+    if (supported.isEmpty) {
+      await showWarningDialog(
+        context: context,
+        message: message,
+      );
+      return null;
+    }
+
+    if (!await showConfirmationDialog(
       context: context,
-      builder: (context) => AvesDialog(
-        content: Text(l10n.unsupportedTypeDialogMessage(unsupportedTypes.length, unsupportedTypes.join(', '))),
-        actions: [
-          const CancelButton(),
-          if (supported.isNotEmpty)
-            TextButton(
-              onPressed: () => Navigator.maybeOf(context)?.pop(true),
-              child: Text(l10n.continueButtonLabel),
-            ),
-        ],
-      ),
-      routeSettings: const RouteSettings(name: AvesDialog.warningRouteName),
-    );
-    if (confirmed == null || !confirmed) return null;
+      message: message,
+      ok: l10n.continueButtonLabel,
+    )) {
+      return null;
+    }
 
     // wait for the dialog to hide
-    await Future.delayed(ADurations.dialogTransitionLoose * timeDilation);
+    await Future.pause(ADurations.dialogTransitionLoose * timeDilation);
     return supported;
   }
 
@@ -573,7 +650,12 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     await _edit(context, entries, (entry) => entry.flip());
   }
 
-  Future<void> editDate(BuildContext context, {Set<AvesEntry>? entries, DateModifier? modifier, bool showResult = true}) async {
+  Future<void> editDate(
+    BuildContext context, {
+    Set<AvesEntry>? entries,
+    DateModifier? modifier,
+    bool showResult = true,
+  }) async {
     entries ??= await _getEditableTargetItems(context, canEdit: (entry) => entry.canEditDate);
     if (entries == null || entries.isEmpty) return;
 
@@ -583,7 +665,7 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     }
     if (modifier == null) return;
 
-    await _edit(context, entries, (entry) => entry.editDate(modifier!), showResult: showResult);
+    await _edit(context, entries, (entry) => entry.editDate(modifier!), shouldCheckUndatedItems: false, showResult: showResult);
   }
 
   Future<void> _editLocation(BuildContext context) async {
@@ -592,16 +674,17 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
 
     final collection = context.read<CollectionLens>();
     final locationByEntry = await selectLocation(context, entries, collection);
-    if (locationByEntry == null) return;
+    if (locationByEntry == null || locationByEntry.isEmpty) return;
 
-    await _edit(context, locationByEntry.keys.toSet(), (entry) => entry.editLocation(locationByEntry[entry]));
+    final todoEntries = locationByEntry.keys.toSet();
+    await _edit(context, todoEntries, (entry) => entry.editLocation(locationByEntry[entry]));
   }
 
   Future<LatLng?> editLocationByMap(BuildContext context, Set<AvesEntry> entries, LatLng clusterLocation, CollectionLens mapCollection) async {
-    final editableEntries = await _getEditableItems(context, entries, canEdit: (entry) => entry.canEditLocation);
-    if (editableEntries == null || editableEntries.isEmpty) return null;
+    final todoEntries = await _getEditableItems(context, entries, canEdit: (entry) => entry.canEditLocation);
+    if (todoEntries == null || todoEntries.isEmpty) return null;
 
-    final location = await Navigator.maybeOf(context)?.push(
+    final location = await Navigator.maybeOf(context)?.push<LatLng>(
       MaterialPageRoute(
         settings: const RouteSettings(name: LocationPickPage.routeName),
         builder: (context) => LocationPickPage(
@@ -613,32 +696,24 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     );
     if (location == null) return null;
 
-    await _edit(context, editableEntries, (entry) => entry.editLocation(location));
+    await _edit(context, todoEntries, (entry) => entry.editLocation(location));
     return location;
   }
 
   Future<void> removeLocation(BuildContext context, Set<AvesEntry> entries) async {
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
+    if (!await showConfirmationDialog(
       context: context,
-      builder: (context) => AvesDialog(
-        content: Text(l10n.genericDangerWarningDialogMessage),
-        actions: [
-          const CancelButton(),
-          TextButton(
-            onPressed: () => Navigator.maybeOf(context)?.pop(true),
-            child: Text(l10n.applyButtonLabel),
-          ),
-        ],
-      ),
-      routeSettings: const RouteSettings(name: AvesDialog.warningRouteName),
-    );
-    if (confirmed == null || !confirmed) return;
+      message: l10n.genericDangerWarningDialogMessage,
+      ok: l10n.applyButtonLabel,
+    )) {
+      return;
+    }
 
-    final editableEntries = await _getEditableItems(context, entries, canEdit: (entry) => entry.canEditLocation);
-    if (editableEntries == null || editableEntries.isEmpty) return;
+    final todoEntries = await _getEditableItems(context, entries, canEdit: (entry) => entry.canEditLocation);
+    if (todoEntries == null || todoEntries.isEmpty) return;
 
-    await _edit(context, editableEntries, (entry) => entry.editLocation(ExtraAvesEntryMetadataEdition.removalLocation));
+    await _edit(context, todoEntries, (entry) => entry.editLocation(ExtraAvesEntryMetadataEdition.removalLocation));
   }
 
   Future<void> _editTitleDescription(BuildContext context) async {
@@ -663,7 +738,7 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     await _edit(context, entries, (entry) => entry.editRating(rating));
   }
 
-  Future<void> quickTag(BuildContext context, CollectionFilter filter) async {
+  Future<void> quickTag(BuildContext context, Set<CollectionFilter> filters) async {
     final entries = await _getEditableTargetItems(context, canEdit: (entry) => entry.canEditTags);
     if (entries == null || entries.isEmpty) return;
 
@@ -671,11 +746,11 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     await Future.forEach(entries, (entry) async {
       newTagsByEntry[entry] = {
         ...entry.tags,
-        ...await getTagsFromFilters({filter}, entry),
+        ...await getTagsFromFilters(filters, entry),
       };
     });
 
-    await _doEditTags(context, newTagsByEntry);
+    await doEditTags(context, newTagsByEntry);
   }
 
   Future<void> _editTags(BuildContext context) async {
@@ -685,10 +760,10 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     final newTagsByEntry = await selectTags(context, entries);
     if (newTagsByEntry == null) return;
 
-    await _doEditTags(context, newTagsByEntry);
+    await doEditTags(context, newTagsByEntry);
   }
 
-  Future<void> _doEditTags(BuildContext context, Map<AvesEntry, Set<String>> newTagsByEntry) async {
+  Future<void> doEditTags(BuildContext context, Map<AvesEntry, Set<String>> newTagsByEntry) async {
     final entries = newTagsByEntry.keys.toSet();
 
     // only process modified items
@@ -703,9 +778,11 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
   }
 
   Future<void> removeTags(BuildContext context, {required Set<AvesEntry> entries, required Set<String> tags}) async {
-    final newTagsByEntry = Map.fromEntries(entries.map((v) {
-      return MapEntry(v, v.tags.whereNot(tags.contains).toSet());
-    }));
+    final newTagsByEntry = Map.fromEntries(
+      entries.map((v) {
+        return MapEntry(v, v.tags.whereNot(tags.contains).toSet());
+      }),
+    );
 
     await _edit(context, entries, (entry) => entry.editTags(newTagsByEntry[entry]!));
   }
@@ -739,19 +816,16 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
   }
 
   void _goToSlideshow(BuildContext context) {
-    final collection = context.read<CollectionLens>();
-    final entries = _getTargetItems(context);
+    final source = context.read<CollectionSource>();
+    final entries = _getTargetItems(context).toList();
 
     Navigator.maybeOf(context)?.push(
       MaterialPageRoute(
         settings: const RouteSettings(name: SlideshowPage.routeName),
         builder: (context) {
           return SlideshowPage(
-            collection: CollectionLens(
-              source: collection.source,
-              filters: collection.filters,
-              fixedSelection: entries.toList(),
-            ),
+            source: source,
+            sortedEntries: entries,
           );
         },
       ),
@@ -775,16 +849,10 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
   }
 
   void _goToSearch(BuildContext context) {
-    final collection = context.read<CollectionLens>();
-
     Navigator.maybeOf(context)?.push(
-      SearchPageRoute(
-        delegate: CollectionSearchDelegate(
-          searchFieldLabel: context.l10n.searchCollectionFieldHint,
-          searchFieldStyle: Themes.searchFieldStyle(context),
-          source: collection.source,
-          parentCollection: collection,
-        ),
+      CollectionSearchPageRoute(
+        context: context,
+        parentCollection: context.read<CollectionLens>(),
       ),
     );
   }
@@ -794,7 +862,7 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     if (filters.isNotEmpty) {
       // we compute the default name beforehand
       // because some filter labels need localization
-      final sortedFilters = List<CollectionFilter>.from(filters)..sort();
+      final sortedFilters = List<CollectionFilter>.of(filters)..sort();
       defaultName = sortedFilters.first.getLabel(context).replaceAll('\n', ' ');
     }
     return defaultName;
@@ -810,7 +878,7 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     // local context may be deactivated when action is triggered after navigation
     final navigator = Navigator.maybeOf(context);
 
-    final name = await showDialog<String>(
+    final name = await showAvesDialog<String>(
       context: context,
       builder: (context) => const CreateDynamicAlbumDialog(),
       routeSettings: const RouteSettings(name: CreateDynamicAlbumDialog.routeName),
@@ -859,7 +927,7 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     final filters = collection.filters;
 
     String? defaultName = _getDefaultNameForFilters(context, filters);
-    final result = await showDialog<(AvesEntry?, String)>(
+    final result = await showAvesDialog<(AvesEntry?, String)>(
       context: context,
       builder: (context) => AddShortcutDialog(
         defaultName: defaultName ?? '',
@@ -881,5 +949,23 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
   void _setHome(BuildContext context) async {
     settings.setHome(HomePageSetting.collection, customCollection: context.read<CollectionLens>().filters);
     showFeedback(context, FeedbackType.info, context.l10n.genericSuccessFeedback);
+  }
+
+  Future<void> _pickCollectionFilters(BuildContext context) async {
+    final filters = context.read<CollectionLens>().filters;
+    await IntentService.submitPickedCollectionFilters(filters);
+  }
+
+  Future<void> _pickMultipleMedia(BuildContext context) async {
+    final selection = context.read<Selection<AvesEntry>>();
+    final uris = selection.selectedItems.map((entry) => entry.uri).toList();
+    try {
+      await IntentService.submitPickedItems(uris);
+    } on TooManyItemsException catch (_) {
+      await showWarningDialog(
+        context: context,
+        message: context.l10n.tooManyItemsErrorDialogMessage,
+      );
+    }
   }
 }

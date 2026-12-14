@@ -2,16 +2,14 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 class FilterGroupProvider extends ListenableProvider<FilterGroupNotifier> {
-  FilterGroupProvider({
+  new({
     super.key,
     Uri? initialValue,
     super.child,
   }) : super(
-          create: (context) => FilterGroupNotifier(initialValue),
-          dispose: (context, value) => value.dispose(),
-        );
+         create: (context) => FilterGroupNotifier(initialValue),
+         dispose: (context, value) => value.dispose(),
+       );
 }
 
-class FilterGroupNotifier extends ValueNotifier<Uri?> {
-  FilterGroupNotifier(super.value);
-}
+class FilterGroupNotifier(super.value) extends ValueNotifier<Uri?>;

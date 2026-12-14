@@ -17,14 +17,14 @@ import 'package:aves/widgets/common/action_mixins/entry_editor.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/action_mixins/permission_aware.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:aves/widgets/dialogs/aves_dialog.dart';
+import 'package:aves/widgets/dialogs/aves_confirmation_dialog.dart';
 import 'package:aves/widgets/map/map_page.dart';
 import 'package:aves/widgets/viewer/action/single_entry_editor.dart';
 import 'package:aves/widgets/viewer/debug/debug_page.dart';
 import 'package:aves/widgets/viewer/info/embedded/notifications.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class EntryInfoActionDelegate with FeedbackMixin, PermissionAwareMixin, EntryEditorMixin, SingleEntryEditorMixin {
   final StreamController<ActionEvent<EntryAction>> _eventStreamController = StreamController.broadcast();
@@ -39,25 +39,25 @@ class EntryInfoActionDelegate with FeedbackMixin, PermissionAwareMixin, EntryEdi
     final canWrite = appMode.canEditEntry && !settings.isReadOnly;
     switch (action) {
       // general
-      case EntryAction.editDate:
-      case EntryAction.editLocation:
-      case EntryAction.editTitleDescription:
-      case EntryAction.editRating:
-      case EntryAction.editTags:
-      case EntryAction.removeMetadata:
+      case .editDate:
+      case .editLocation:
+      case .editTitleDescription:
+      case .editRating:
+      case .editTags:
+      case .removeMetadata:
         return canWrite;
-      case EntryAction.exportMetadata:
+      case .exportMetadata:
         return true;
       // GeoTIFF
-      case EntryAction.showGeoTiffOnMap:
+      case .showGeoTiffOnMap:
         return appMode.canNavigate && targetEntry.isGeotiff;
       // motion photo
-      case EntryAction.convertMotionPhotoToStillImage:
+      case .convertMotionPhotoToStillImage:
         return canWrite && targetEntry.isMotionPhoto;
-      case EntryAction.viewMotionPhotoVideo:
+      case .viewMotionPhotoVideo:
         return appMode.canNavigate && targetEntry.isMotionPhoto;
       // debug
-      case EntryAction.debug:
+      case .debug:
         return !kReleaseMode;
       default:
         return false;
@@ -67,32 +67,32 @@ class EntryInfoActionDelegate with FeedbackMixin, PermissionAwareMixin, EntryEdi
   bool canApply(AvesEntry targetEntry, EntryAction action) {
     switch (action) {
       // general
-      case EntryAction.rotateCCW:
-      case EntryAction.rotateCW:
+      case .rotateCCW:
+      case .rotateCW:
         return targetEntry.canRotate;
-      case EntryAction.flip:
+      case .flip:
         return targetEntry.canFlip;
-      case EntryAction.editDate:
+      case .editDate:
         return targetEntry.canEditDate;
-      case EntryAction.editLocation:
+      case .editLocation:
         return targetEntry.canEditLocation;
-      case EntryAction.editTitleDescription:
+      case .editTitleDescription:
         return targetEntry.canEditTitleDescription;
-      case EntryAction.editRating:
+      case .editRating:
         return targetEntry.canEditRating;
-      case EntryAction.editTags:
+      case .editTags:
         return targetEntry.canEditTags;
-      case EntryAction.removeMetadata:
+      case .removeMetadata:
         return targetEntry.canEdit && targetEntry.isMetadataRemovalSupported;
-      case EntryAction.exportMetadata:
+      case .exportMetadata:
         return !availability.isLocked;
       // GeoTIFF
-      case EntryAction.showGeoTiffOnMap:
+      case .showGeoTiffOnMap:
         return true;
       // motion photo
-      case EntryAction.convertMotionPhotoToStillImage:
+      case .convertMotionPhotoToStillImage:
         return targetEntry.canEdit && targetEntry.isXmpEditionSupported;
-      case EntryAction.viewMotionPhotoVideo:
+      case .viewMotionPhotoVideo:
         return true;
       default:
         return false;
@@ -104,30 +104,30 @@ class EntryInfoActionDelegate with FeedbackMixin, PermissionAwareMixin, EntryEdi
     _eventStreamController.add(ActionStartedEvent(action));
     switch (action) {
       // general
-      case EntryAction.editDate:
+      case .editDate:
         await _editDate(context, targetEntry, collection);
-      case EntryAction.editLocation:
+      case .editLocation:
         await _editLocation(context, targetEntry, collection);
-      case EntryAction.editTitleDescription:
+      case .editTitleDescription:
         await _editTitleDescription(context, targetEntry);
-      case EntryAction.editRating:
+      case .editRating:
         await _editRating(context, targetEntry);
-      case EntryAction.editTags:
+      case .editTags:
         await _editTags(context, targetEntry);
-      case EntryAction.removeMetadata:
+      case .removeMetadata:
         await _removeMetadata(context, targetEntry);
-      case EntryAction.exportMetadata:
+      case .exportMetadata:
         await _exportMetadata(context, targetEntry);
       // GeoTIFF
-      case EntryAction.showGeoTiffOnMap:
+      case .showGeoTiffOnMap:
         await _showGeoTiffOnMap(context, targetEntry, collection);
       // motion photo
-      case EntryAction.convertMotionPhotoToStillImage:
+      case .convertMotionPhotoToStillImage:
         await _convertMotionPhotoToStillImage(context, targetEntry);
-      case EntryAction.viewMotionPhotoVideo:
+      case .viewMotionPhotoVideo:
         OpenEmbeddedDataNotification.motionPhotoVideo().dispatch(context);
       // debug
-      case EntryAction.debug:
+      case .debug:
         _goToDebug(context, targetEntry);
       default:
         break;
@@ -139,7 +139,7 @@ class EntryInfoActionDelegate with FeedbackMixin, PermissionAwareMixin, EntryEdi
     final modifier = await selectDateModifier(context, {targetEntry}, collection);
     if (modifier == null) return;
 
-    await edit(context, targetEntry, () => targetEntry.editDate(modifier));
+    await edit(context, targetEntry, () => targetEntry.editDate(modifier), shouldCheckUndatedItems: false);
   }
 
   Future<void> _editLocation(BuildContext context, AvesEntry targetEntry, CollectionLens? collection) async {
@@ -179,10 +179,10 @@ class EntryInfoActionDelegate with FeedbackMixin, PermissionAwareMixin, EntryEdi
     await _applyTags(context, targetEntry, newTags);
   }
 
-  Future<void> quickTag(BuildContext context, AvesEntry targetEntry, CollectionFilter filter) async {
+  Future<void> quickTag(BuildContext context, AvesEntry targetEntry, Set<CollectionFilter> filters) async {
     final newTags = {
       ...targetEntry.tags,
-      ...await getTagsFromFilters({filter}, targetEntry),
+      ...await getTagsFromFilters(filters, targetEntry),
     };
     await _applyTags(context, targetEntry, newTags);
   }
@@ -217,12 +217,12 @@ class EntryInfoActionDelegate with FeedbackMixin, PermissionAwareMixin, EntryEdi
         lines.add('$padding$tag: $value');
       });
     });
-    final metadataString = lines.join('\n');
+    final customContent = lines.join('\n');
 
     final success = await storageService.createFile(
-      '${targetEntry.filenameWithoutExtension}-metadata.txt',
-      MimeTypes.plainText,
-      Uint8List.fromList(utf8.encode(metadataString)),
+      basename: '${targetEntry.fileNameWithoutExtension}-metadata',
+      mimeType: MimeTypes.plainText,
+      bytes: utf8.encode(customContent),
     );
     if (success != null) {
       if (success) {
@@ -235,21 +235,14 @@ class EntryInfoActionDelegate with FeedbackMixin, PermissionAwareMixin, EntryEdi
 
   Future<void> _convertMotionPhotoToStillImage(BuildContext context, AvesEntry targetEntry) async {
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
+
+    if (!await showConfirmationDialog(
       context: context,
-      builder: (context) => AvesDialog(
-        content: Text(l10n.genericDangerWarningDialogMessage),
-        actions: [
-          const CancelButton(),
-          TextButton(
-            onPressed: () => Navigator.maybeOf(context)?.pop(true),
-            child: Text(l10n.applyButtonLabel),
-          ),
-        ],
-      ),
-      routeSettings: const RouteSettings(name: AvesDialog.warningRouteName),
-    );
-    if (confirmed == null || !confirmed) return;
+      message: l10n.genericDangerWarningDialogMessage,
+      ok: l10n.applyButtonLabel,
+    )) {
+      return;
+    }
 
     await edit(context, targetEntry, targetEntry.removeTrailerVideo);
   }

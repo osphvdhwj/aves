@@ -3,25 +3,18 @@ import 'package:aves/widgets/common/extensions/theme.dart';
 import 'package:aves/widgets/common/grid/sections/mosaic/scale_grid.dart';
 import 'package:aves/widgets/common/providers/media_query_data_provider.dart';
 import 'package:aves_utils/aves_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef MosaicItemBuilder = Widget Function(int index, double targetExtent);
 
-class MosaicScaleOverlay extends StatelessWidget {
-  final Rect contentRect;
-  final double spacing, extentMax;
-  final ValueNotifier<Size> scaledSizeNotifier;
-  final MosaicItemBuilder itemBuilder;
-
-  const MosaicScaleOverlay({
-    super.key,
-    required this.contentRect,
-    required this.spacing,
-    required this.extentMax,
-    required this.scaledSizeNotifier,
-    required this.itemBuilder,
-  });
-
+class const MosaicScaleOverlay({
+  super.key,
+  required final Rect contentRect,
+  required final double spacing,
+  required final double extentMax,
+  required final ValueNotifier<Size> scaledSizeNotifier,
+  required final MosaicItemBuilder itemBuilder,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MediaQueryDataProvider(
@@ -33,13 +26,13 @@ class MosaicScaleOverlay extends StatelessWidget {
               final theme = Theme.of(context);
               final colorScheme = theme.colorScheme;
               Widget _buildBar(double width, Color color) => ClipRRect(
-                    borderRadius: const BorderRadius.all(Radius.circular(4)),
-                    child: Container(
-                      color: color,
-                      width: width,
-                      height: 4,
-                    ),
-                  );
+                borderRadius: const BorderRadius.all(Radius.circular(4)),
+                child: Container(
+                  color: color,
+                  width: width,
+                  height: 4,
+                ),
+              );
               return SafeArea(
                 left: false,
                 right: false,
@@ -49,7 +42,7 @@ class MosaicScaleOverlay extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Stack(
-                        alignment: Alignment.center,
+                        alignment: .center,
                         children: [
                           _buildBar(extentMax, colorScheme.onSurface.withValues(alpha: .2)),
                           _buildBar(scaledSize.width, colorScheme.primary),
@@ -75,13 +68,9 @@ class MosaicScaleOverlay extends StatelessWidget {
   }
 }
 
-class _OverlayBackground extends StatefulWidget {
-  final Widget child;
-
-  const _OverlayBackground({
-    required this.child,
-  });
-
+class const _OverlayBackground({
+  required final Widget child,
+}) extends StatefulWidget {
   @override
   State<_OverlayBackground> createState() => _OverlayBackgroundState();
 }

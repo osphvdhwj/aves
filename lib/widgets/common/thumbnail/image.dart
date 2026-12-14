@@ -14,33 +14,22 @@ import 'package:aves/widgets/common/grid/sections/mosaic/section_layout_builder.
 import 'package:aves/widgets/common/providers/media_query_data_provider.dart';
 import 'package:aves/widgets/common/thumbnail/error.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class ThumbnailImage extends StatefulWidget {
-  final AvesEntry entry;
-  final double extent, devicePixelRatio;
-  final bool isMosaic, progressive;
-  final BoxFit? fit;
-  final bool showLoadingBackground;
-  final ValueNotifier<bool>? cancellableNotifier;
-  final Object? heroTag;
-  final HeroPlaceholderBuilder? heroPlaceholderBuilder;
-
-  const ThumbnailImage({
-    super.key,
-    required this.entry,
-    required this.extent,
-    required this.devicePixelRatio,
-    this.progressive = true,
-    this.isMosaic = false,
-    this.fit,
-    this.showLoadingBackground = true,
-    this.cancellableNotifier,
-    this.heroTag,
-    this.heroPlaceholderBuilder,
-  });
-
+class const ThumbnailImage({
+  super.key,
+  required final AvesEntry entry,
+  required final double extent,
+  required final double devicePixelRatio,
+  final bool progressive = true,
+  final bool isMosaic = false,
+  final BoxFit? fit,
+  final bool showLoadingBackground = true,
+  final ValueNotifier<bool>? cancellableNotifier,
+  final Object? heroTag,
+  final HeroPlaceholderBuilder? heroPlaceholderBuilder,
+}) extends StatefulWidget {
   @override
   State<ThumbnailImage> createState() => _ThumbnailImageState();
 
@@ -89,8 +78,10 @@ class _ThumbnailImageState extends State<ThumbnailImage> {
   }
 
   void _registerWidget(ThumbnailImage widget) {
-    // TODO TLAD [leak] `widget.entry.visualChangeNotifier`
-    widget.entry.visualChangeNotifier.addListener(_onVisualChanged);
+    final visualChangeNotifier = widget.entry.visualChangeNotifier;
+    if (!visualChangeNotifier.isDisposed) {
+      visualChangeNotifier.addListener(_onVisualChanged);
+    }
     _initProvider();
   }
 
@@ -202,7 +193,8 @@ class _ThumbnailImageState extends State<ThumbnailImage> {
     final thumbnailHeight = extent;
     final double thumbnailWidth;
     if (isMosaic) {
-      thumbnailWidth = thumbnailHeight *
+      thumbnailWidth =
+          thumbnailHeight *
           entry.displayAspectRatio.clamp(
             MosaicSectionLayoutBuilder.minThumbnailAspectRatio,
             MosaicSectionLayoutBuilder.maxThumbnailAspectRatio,
@@ -332,19 +324,16 @@ class _ThumbnailImageState extends State<ThumbnailImage> {
   }
 }
 
-class _ConditionalImageProvider {
-  final ImageProvider provider;
-  final bool Function(ImageInfo?)? predicate;
+class const _ConditionalImageProvider(
+  final ImageProvider provider, [
+  final bool Function(ImageInfo?)? predicate,
+]);
 
-  const _ConditionalImageProvider(this.provider, [this.predicate]);
-}
-
-class _ProviderStream {
-  final _ConditionalImageProvider provider;
-  final ImageStream _stream;
-  final ImageStreamListener listener;
-
-  _ProviderStream(this.provider, this.listener) : _stream = provider.provider.resolve(ImageConfiguration.empty);
+class _ProviderStream(
+  final _ConditionalImageProvider provider,
+  final ImageStreamListener listener,
+) {
+  final ImageStream _stream = provider.provider.resolve(ImageConfiguration.empty);
 
   void startListening() => _stream.addListener(listener);
 

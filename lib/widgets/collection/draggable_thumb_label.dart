@@ -1,75 +1,80 @@
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/filters/rating.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_lens.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/utils/file_utils.dart';
-import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/grid/draggable_thumb_label.dart';
 import 'package:aves/widgets/common/grid/sections/list_layout.dart';
-import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class CollectionDraggableThumbLabel extends StatelessWidget {
-  final CollectionLens collection;
-  final double offsetY;
-
-  const CollectionDraggableThumbLabel({
-    super.key,
-    required this.collection,
-    required this.offsetY,
-  });
-
+class const CollectionDraggableThumbLabel({
+  super.key,
+  required final CollectionLens collection,
+  required final double offsetY,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DraggableThumbLabel<AvesEntry>(
       offsetY: offsetY,
       lineBuilder: (context, entry) {
         switch (collection.sortFactor) {
-          case EntrySortFactor.date:
+          case .date:
+            final locale = settings.avesLocale;
             final date = entry.bestDate;
             switch (collection.sectionFactor) {
-              case EntrySectionFactor.album:
+              case .album:
                 return [
-                  DraggableThumbLabel.formatMonthThumbLabel(context, date),
+                  DraggableThumbLabel.formatMonthThumbLabel(context, locale, date),
                   if (_showAlbumName(context, entry)) _getAlbumName(context, entry),
                 ];
-              case EntrySectionFactor.month:
-              case EntrySectionFactor.none:
+              case .month:
+              case .none:
                 return [
-                  DraggableThumbLabel.formatMonthThumbLabel(context, date),
+                  DraggableThumbLabel.formatMonthThumbLabel(context, locale, date),
                 ];
-              case EntrySectionFactor.day:
+              case .day:
                 return [
-                  DraggableThumbLabel.formatDayThumbLabel(context, date),
+                  DraggableThumbLabel.formatDayThumbLabel(context, locale, date),
                 ];
+              case .name:
+              case .rating:
+                throw UnimplementedError();
             }
-          case EntrySortFactor.name:
-            final entryTitle = entry.bestTitle;
+          case .albumItemName:
             return [
               if (_showAlbumName(context, entry)) _getAlbumName(context, entry),
-              if (entryTitle != null) entryTitle,
+              ?entry.bestTitle,
             ];
-          case EntrySortFactor.rating:
+          case .rating:
+            final locale = settings.avesLocale;
+            final date = entry.bestDate;
             return [
               RatingFilter.formatRating(context, entry.rating),
-              DraggableThumbLabel.formatMonthThumbLabel(context, entry.bestDate),
+              DraggableThumbLabel.formatMonthThumbLabel(context, locale, date),
             ];
-          case EntrySortFactor.size:
+          case .size:
+            final locale = settings.avesLocale;
             final sizeBytes = entry.sizeBytes;
             return [
-              if (sizeBytes != null) formatFileSize(context.locale, sizeBytes, round: 0),
+              if (sizeBytes != null) formatFileSize(locale, sizeBytes, round: 0),
             ];
-          case EntrySortFactor.duration:
+          case .duration:
             return [
               if (entry.durationMillis != null) entry.durationText,
             ];
-          case EntrySortFactor.path:
-            final entryFilename = entry.filenameWithoutExtension;
+          case .path:
+            final entryFileName = entry.fileNameWithoutExtension;
             return [
               if (_showAlbumName(context, entry)) _getAlbumName(context, entry),
-              if (entryFilename != null) entryFilename,
+              ?entryFileName,
             ];
+          case .random:
+            return [];
+          case .chipName:
+          case .count:
+            throw UnimplementedError();
         }
       },
     );

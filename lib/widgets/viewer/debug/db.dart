@@ -4,16 +4,18 @@ import 'package:aves/model/metadata/catalog.dart';
 import 'package:aves/model/metadata/trash.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/viewer/video_playback.dart';
+import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves/widgets/viewer/debug/utils.dart';
 import 'package:aves/widgets/viewer/info/common.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class DbTab extends StatefulWidget {
   final AvesEntry entry;
 
-  const DbTab({
+  const new({
     super.key,
     required this.entry,
   });
@@ -23,7 +25,7 @@ class DbTab extends StatefulWidget {
 }
 
 class _DbTabState extends State<DbTab> {
-  late Future<int?> _dbDateLoader;
+  late Future<DateAndZone?> _dbDateLoader;
   late Future<AvesEntry?> _dbEntryLoader;
   late Future<CatalogMetadata?> _dbMetadataLoader;
   late Future<AddressDetails?> _dbAddressLoader;
@@ -54,20 +56,21 @@ class _DbTabState extends State<DbTab> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        FutureBuilder<int?>(
+        FutureBuilder<DateAndZone?>(
           future: _dbDateLoader,
           builder: (context, snapshot) {
             if (snapshot.hasError) return Text(snapshot.error.toString());
             if (snapshot.connectionState != ConnectionState.done) return const SizedBox();
-            final data = snapshot.data;
+            final (dateMillis, timeZoneOffsetMinutes) = snapshot.data ?? (null, null);
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: .start,
               children: [
-                Text('DB date:${data == null ? ' no row' : ''}'),
-                if (data != null)
+                Text('DB date:${dateMillis == null ? ' no row' : ''}'),
+                if (dateMillis != null)
                   InfoRowGroup(
                     info: {
-                      'dateMillis': '$data',
+                      'dateMillis': ViewerDebugUtils.toDateValue(dateMillis, isUtc: timeZoneOffsetMinutes != null),
+                      'timeZoneOffsetMinutes': '$timeZoneOffsetMinutes',
                     },
                   ),
               ],
@@ -82,7 +85,7 @@ class _DbTabState extends State<DbTab> {
             if (snapshot.connectionState != ConnectionState.done) return const SizedBox();
             final data = snapshot.data;
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: .start,
               children: [
                 Text('DB entry:${data == null ? ' no row' : ''}'),
                 if (data != null) ...[
@@ -102,6 +105,24 @@ class _DbTabState extends State<DbTab> {
                     },
                     child: const Text('Duplicate entry'),
                   ),
+                  ElevatedButton(
+                    onPressed: () async {
+                      await localMediaDb.updateEntry(entry.id, entry.copyWith(mimeType: MimeTypes.jpeg));
+                      await localMediaDb.updateCatalogMetadata(
+                        entry.id,
+                        entry.catalogMetadata?.copyWith(
+                          isAnimated: false,
+                        ),
+                      );
+                    },
+                    child: const Text('Update as JPEG in DB'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () async {
+                      await appService.open(Uri.file(entry.path!).toString(), MimeTypes.jpeg, forceChooser: true);
+                    },
+                    child: const Text('Open as JPEG content'),
+                  ),
                   InfoRowGroup(
                     info: Map.fromEntries(data.toDatabaseMap().entries.map((kv) => MapEntry(kv.key, kv.value?.toString() ?? ''))),
                   ),
@@ -118,7 +139,7 @@ class _DbTabState extends State<DbTab> {
             if (snapshot.connectionState != ConnectionState.done) return const SizedBox();
             final data = snapshot.data;
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: .start,
               children: [
                 Text('DB metadata:${data == null ? ' no row' : ''}'),
                 if (data != null)
@@ -137,7 +158,7 @@ class _DbTabState extends State<DbTab> {
             if (snapshot.connectionState != ConnectionState.done) return const SizedBox();
             final data = snapshot.data;
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: .start,
               children: [
                 Text('DB address:${data == null ? ' no row' : ''}'),
                 if (data != null)
@@ -156,7 +177,7 @@ class _DbTabState extends State<DbTab> {
             if (snapshot.connectionState != ConnectionState.done) return const SizedBox();
             final data = snapshot.data;
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: .start,
               children: [
                 Text('DB trash details:${data == null ? ' no row' : ''}'),
                 if (data != null) ...[
@@ -170,7 +191,7 @@ class _DbTabState extends State<DbTab> {
                   ),
                   InfoRowGroup(
                     info: {
-                      'dateMillis': '${data.dateMillis}',
+                      'dateMillis': ViewerDebugUtils.toDateValue(data.dateMillis),
                       'path': data.path,
                     },
                   ),
@@ -187,7 +208,7 @@ class _DbTabState extends State<DbTab> {
             if (snapshot.connectionState != ConnectionState.done) return const SizedBox();
             final data = snapshot.data;
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: .start,
               children: [
                 Text('DB video playback:${data == null ? ' no row' : ''}'),
                 if (data != null)

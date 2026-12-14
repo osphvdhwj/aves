@@ -3,31 +3,28 @@ import 'dart:ui' as ui;
 
 import 'package:aves/services/common/services.dart';
 import 'package:aves/services/media/media_fetch_service.dart';
+import 'package:aves_model/aves_model.dart';
 import 'package:aves_report/aves_report.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 @immutable
-class FullImage extends ImageProvider<FullImage> with EquatableMixin {
-  final String uri, mimeType;
-  final int? pageId, rotationDegrees, sizeBytes;
-  final bool isFlipped, isAnimated;
-  final double scale;
-
+class const FullImage({
+  // do not store the entry as it is, because the key should be constant
+  // but the entry attributes may change over time
+  required final String uri,
+  required final String mimeType,
+  required final int? pageId,
+  required final int? rotationDegrees,
+  required final bool isFlipped,
+  required final bool isAnimated,
+  final int? sizeBytes,
+  final double scale = 1.0,
+  required final List<VideoThumbnailMethod>? videoThumbnailMethods,
+}) extends ImageProvider<FullImage> with Equatable {
   @override
-  List<Object?> get props => [uri, pageId, rotationDegrees, isFlipped, isAnimated, scale];
-
-  const FullImage({
-    required this.uri,
-    required this.mimeType,
-    required this.pageId,
-    required this.rotationDegrees,
-    required this.isFlipped,
-    required this.isAnimated,
-    this.sizeBytes,
-    this.scale = 1.0,
-  });
+  List<Object?> get props => [uri, mimeType, pageId, rotationDegrees, isFlipped, isAnimated, sizeBytes, scale, videoThumbnailMethods];
 
   @override
   Future<FullImage> obtainKey(ImageConfiguration configuration) {
@@ -59,11 +56,14 @@ class FullImage extends ImageProvider<FullImage> with EquatableMixin {
       isAnimated: isAnimated,
       pageId: pageId,
       sizeBytes: sizeBytes,
+      videoThumbnailMethods: videoThumbnailMethods,
       onBytesReceived: (cumulative, total) {
-        chunkEvents.add(ImageChunkEvent(
-          cumulativeBytesLoaded: cumulative,
-          expectedTotalBytes: total,
-        ));
+        chunkEvents.add(
+          ImageChunkEvent(
+            cumulativeBytesLoaded: cumulative,
+            expectedTotalBytes: total,
+          ),
+        );
       },
     );
 

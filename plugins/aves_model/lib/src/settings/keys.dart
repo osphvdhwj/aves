@@ -4,13 +4,20 @@ class SettingKeys {
   static const Set<String> _internalKeys = {
     hasAcceptedTermsKey,
     catalogTimeZoneOffsetMillisKey,
-    searchHistoryKey,
-    platformAccelerometerRotationKey,
-    platformTransitionAnimationScaleKey,
     topEntryIdsKey,
+    // history
+    searchHistoryKey,
+    recentSettingKeysKey,
     recentDestinationAlbumsKey,
     recentTagsKey,
+    // debug
+    debugCatalogConcurrentTaskMaxKey,
     debugShowViewerTilesKey,
+    // collection
+    collectionSortRandomSeedKey,
+    // platform settings
+    platformAccelerometerRotationKey,
+    platformTransitionAnimationScaleKey,
   };
 
   static const _widgetKeyPrefix = 'widget_';
@@ -20,17 +27,25 @@ class SettingKeys {
   static const canUseAnalysisServiceKey = 'can_use_analysis_service';
   static const isInstalledAppAccessAllowedKey = 'is_installed_app_access_allowed';
   static const isErrorReportingAllowedKey = 'is_crashlytics_enabled';
+  static const autoExportPathKey = 'auto_export_path';
   static const localeKey = 'locale';
+  static const calendarKey = 'calendar';
   static const forceWesternArabicNumeralsKey = 'force_western_arabic_numerals';
   static const catalogTimeZoneOffsetMillisKey = 'catalog_time_zone_raw_offset_millis';
   static const tileExtentPrefixKey = 'tile_extent_';
   static const tileLayoutPrefixKey = 'tile_layout_';
   static const entryRenamingPatternKey = 'entry_renaming_pattern';
   static const topEntryIdsKey = 'top_entry_ids';
+
+  // history
+  static const saveSearchHistoryKey = 'save_search_history';
+  static const searchHistoryKey = 'search_history';
+  static const recentSettingKeysKey = 'recent_setting_keys';
   static const recentDestinationAlbumsKey = 'recent_destination_albums';
   static const recentTagsKey = 'recent_tags';
 
   // debug
+  static const debugCatalogConcurrentTaskMaxKey = 'debug_catalog_concurrent_task_max';
   static const debugShowViewerTilesKey = 'debug_show_viewer_tiles';
 
   // display
@@ -51,9 +66,7 @@ class SettingKeys {
   static const confirmCreateVaultKey = 'confirm_create_vault';
   static const confirmDeleteForeverKey = 'confirm_delete_forever';
   static const confirmMoveToBinKey = 'confirm_move_to_bin';
-  static const confirmMoveUndatedItemsKey = 'confirm_move_undated_items';
   static const confirmAfterMoveToBinKey = 'confirm_after_move_to_bin';
-  static const setMetadataDateBeforeFileOpKey = 'set_metadata_date_before_file_op';
   static const drawerTypeBookmarksKey = 'drawer_type_bookmarks';
   static const drawerAlbumBookmarksKey = 'drawer_album_bookmarks';
   static const drawerPageBookmarksKey = 'drawer_page_bookmarks';
@@ -61,15 +74,19 @@ class SettingKeys {
 
   // collection
   static const collectionBurstPatternsKey = 'collection_burst_patterns';
-  static const collectionGroupFactorKey = 'collection_group_factor';
   static const collectionSortFactorKey = 'collection_sort_factor';
   static const collectionSortReverseKey = 'collection_sort_reverse';
+  static const collectionSortRandomSeedKey = 'collection_sort_random_seed';
+  static const collectionSectionFactorKey = 'collection_group_factor';
+  static const showCollectionLayoutBarKey = 'show_collection_layout_bar';
   static const collectionBrowsingQuickActionsKey = 'collection_browsing_quick_actions';
   static const collectionSelectionQuickActionsKey = 'collection_selection_quick_actions';
   static const showThumbnailFavouriteKey = 'show_thumbnail_favourite';
   static const showThumbnailHdrKey = 'show_thumbnail_hdr';
   static const thumbnailLocationIconKey = 'thumbnail_location_icon';
   static const thumbnailTagIconKey = 'thumbnail_tag_icon';
+  static const thumbnailCredentialValidityKey = 'thumbnail_credential_validity';
+  static const showThumbnailFormatKey = 'show_thumbnail_format';
   static const showThumbnailMotionPhotoKey = 'show_thumbnail_motion_photo';
   static const showThumbnailRatingKey = 'show_thumbnail_rating';
   static const showThumbnailRawKey = 'show_thumbnail_raw';
@@ -77,6 +94,7 @@ class SettingKeys {
 
   // filter grids
   static const albumSectionFactorKey = 'album_section_factor';
+  static const tagSectionFactorKey = 'tag_section_factor';
   static const albumSortFactorKey = 'album_sort_factor';
   static const countrySortFactorKey = 'country_sort_factor';
   static const stateSortFactorKey = 'state_sort_factor';
@@ -98,6 +116,7 @@ class SettingKeys {
   static const viewerQuickActionsKey = 'viewer_quick_actions';
   static const showOverlayOnOpeningKey = 'show_overlay_on_opening';
   static const showOverlayMinimapKey = 'show_overlay_minimap';
+  static const showOverlayZoomLevelKey = 'show_overlay_zoom_level';
   static const overlayHistogramStyleKey = 'show_overlay_histogram';
   static const showOverlayInfoKey = 'show_overlay_info';
   static const showOverlayDescriptionKey = 'show_overlay_description';
@@ -110,11 +129,12 @@ class SettingKeys {
   static const imageBackgroundKey = 'image_background';
 
   // video
-  static const enableVideoHardwareAccelerationKey = 'video_hwaccel_mediacodec';
-  static const videoBackgroundModeKey = 'video_background_mode';
   static const videoAutoPlayModeKey = 'video_auto_play_mode';
+  static const videoBackgroundModeKey = 'video_background_mode';
+  static const videoHardwareAccelerationKey = 'video_hardware_acceleration';
   static const videoLoopModeKey = 'video_loop';
   static const videoResumptionModeKey = 'video_resumption_mode';
+  static const videoThumbnailMethodsKey = 'video_thumbnail_methods';
   static const videoControlActionsKey = 'video_control_actions';
   static const videoGestureDoubleTapTogglePlayKey = 'video_gesture_double_tap_toggle_play';
   static const videoGestureSideDoubleTapSeekKey = 'video_gesture_side_double_tap_skip';
@@ -147,11 +167,8 @@ class SettingKeys {
   // map
   static const mapStyleKey = 'info_map_style';
   static const mapDefaultCenterKey = 'map_default_center';
+  static const mapShowItemTracksKey = 'map_show_item_tracks';
   static const customMapStylesKey = 'custom_map_styles';
-
-  // search
-  static const saveSearchHistoryKey = 'save_search_history';
-  static const searchHistoryKey = 'search_history';
 
   // bin
   static const enableBinKey = 'enable_bin';

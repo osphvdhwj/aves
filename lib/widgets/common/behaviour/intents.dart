@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 class ScrollControllerAction extends CallbackAction<ScrollIntent> {
-  ScrollControllerAction({
+  new({
     required ScrollController scrollController,
   }) : super(onInvoke: (intent) => _onScrollIntent(intent, scrollController));
 
@@ -11,11 +11,11 @@ class ScrollControllerAction extends CallbackAction<ScrollIntent> {
   ) {
     late int factor;
     switch (intent.direction) {
-      case AxisDirection.up:
-      case AxisDirection.left:
+      case .up:
+      case .left:
         factor = -1;
-      case AxisDirection.down:
-      case AxisDirection.right:
+      case .down:
+      case .right:
         factor = 1;
     }
     scrollController.animateTo(

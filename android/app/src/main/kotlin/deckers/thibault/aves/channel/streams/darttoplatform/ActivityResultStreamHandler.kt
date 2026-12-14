@@ -2,19 +2,25 @@ package deckers.thibault.aves.channel.streams.darttoplatform
 
 import android.app.Activity
 import android.content.Intent
+import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
+import android.os.TransactionTooLargeException
 import android.util.Log
 import androidx.core.net.toUri
 import deckers.thibault.aves.MainActivity
 import deckers.thibault.aves.PendingStorageAccessResultHandler
 import deckers.thibault.aves.channel.calls.AppAdapterHandler
 import deckers.thibault.aves.channel.streams.BaseStreamHandler
+import deckers.thibault.aves.model.ContentAddress
+import deckers.thibault.aves.storage.MediaStoreUriHelper
+import deckers.thibault.aves.storage.StorageUtils
+import deckers.thibault.aves.storage.StorageUtils.ensureTrailingSeparator
+import deckers.thibault.aves.storage.apis.MediaStorePermissions
+import deckers.thibault.aves.storage.apis.SafPermissions
 import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MimeTypes
-import deckers.thibault.aves.utils.PermissionManager
-import deckers.thibault.aves.utils.StorageUtils
-import deckers.thibault.aves.utils.StorageUtils.ensureTrailingSeparator
+import deckers.thibault.aves.utils.anyCauseIs
 import kotlinx.coroutines.launch
 
 // starting activity to get a result (e.g. storage access via native dialog)
@@ -37,8 +43,9 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
         // as it will be closed when getting that activity result
         val closeStream = false
         when (op) {
-            "requestDirectoryAccess" -> ioScope.launch { safe(::requestDirectoryAccess, closeStream) }
-            "requestMediaFileAccess" -> ioScope.launch { safe(::requestMediaFileAccess, closeStream) }
+            "requestSafAnyDirectoryAccess" -> ioScope.launch { safe(::requestSafAnyDirectoryAccess, closeStream) }
+            "requestSafMediaDirectoryAccess" -> ioScope.launch { safe(::requestSafMediaDirectoryAccess, closeStream) }
+            "requestMediaStoreWriteAccess" -> ioScope.launch { safe(::requestMediaStoreWriteAccess, closeStream) }
             "createFile" -> ioScope.launch { safe(::createFile, closeStream) }
             "openFile" -> ioScope.launch { safe(::openFile, closeStream) }
             "copyFile" -> ioScope.launch { safe(::copyFile, closeStream) }
@@ -53,14 +60,25 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
         endOfStream()
     }
 
-    private fun requestDirectoryAccess() {
+    private fun requestSafAnyDirectoryAccess() {
+        SafPermissions.requestDirectoryAccess(activity, path = null, {
+            val dirPath = StorageUtils.convertTreeDocumentUriToDirPath(activity, it)
+            success(dirPath)
+            endOfStream()
+        }, {
+            success(null)
+            endOfStream()
+        })
+    }
+
+    private fun requestSafMediaDirectoryAccess() {
         val path = args["path"] as String?
         if (path == null) {
-            error("requestDirectoryAccess-args", "missing arguments", null)
+            error("requestSafMediaDirectoryAccess-args", "missing arguments", null)
             return
         }
 
-        PermissionManager.requestDirectoryAccess(activity, ensureTrailingSeparator(path), {
+        SafPermissions.requestDirectoryAccess(activity, ensureTrailingSeparator(path), {
             success(true)
             endOfStream()
         }, {
@@ -69,30 +87,49 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
         })
     }
 
-    private fun requestMediaFileAccess() {
+    private fun requestMediaStoreWriteAccess() {
         val uris = (args["uris"] as List<*>?)?.mapNotNull { if (it is String) it.toUri() else null }
-        val mimeTypes = (args["mimeTypes"] as List<*>?)?.mapNotNull { it as? String }
-        if (uris.isNullOrEmpty() || mimeTypes == null || mimeTypes.size != uris.size) {
-            error("requestMediaFileAccess-args", "missing arguments", null)
+        val mimeTypes = (args["mimeTypes"] as List<*>?)?.filterIsInstance<String>()
+        val paths = (args["paths"] as List<*>?)?.filterIsInstance<String>()
+        if (uris == null || mimeTypes == null || paths == null) {
+            error("requestMediaStoreWriteAccess-args", "missing arguments", null)
             return
         }
 
-        if (uris.any { !StorageUtils.isMediaStoreContentUri(it) }) {
-            error("requestMediaFileAccess-nonmediastore", "request is only valid for Media Store content URIs, uris=$uris", null)
+        val uriCount = uris.size
+        if (uriCount == 0 || mimeTypes.size != uriCount || paths.size != uriCount) {
+            error("requestMediaStoreWriteAccess-argsize", "inconsistent argument sizes", null)
+            return
+        }
+
+        if (uris.any { !MediaStoreUriHelper.isMediaStoreContentUri(it) }) {
+            error("requestMediaStoreWriteAccess-nonmediastore", "request is only valid for Media Store content URIs, uris=$uris", null)
             return
         }
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            error("requestMediaFileAccess-unsupported", "media file bulk access is not allowed before Android 11", null)
+            error("requestMediaStoreWriteAccess-unsupported", "media file bulk access is not allowed before Android 11", null)
             return
         }
 
+        val contentAddresses = List(uriCount) { i -> ContentAddress(mimeType = mimeTypes[i], uri = uris[i], path = paths[i], pageId = null) }
+
         try {
-            val granted = PermissionManager.requestMediaFileAccess(activity, uris, mimeTypes)
+            var granted = true
+            // process URIs by chunk to avoid large inter-process transactions
+            contentAddresses.chunked(1000).forEach { chunked ->
+                granted = granted and MediaStorePermissions.requestWriteAccess(activity, chunked)
+            }
             success(granted)
             endOfStream()
-        } catch (e: Exception) {
-            error("requestMediaFileAccess-request", "failed to request access to ${uris.size} uris=$uris", e.message)
+        } catch (ex: Exception) {
+            if (ex.anyCauseIs<TransactionTooLargeException>()) {
+                error("requestMediaStoreWriteAccess-large", "transaction too large with $uriCount uris", ex)
+            } else if (ex.anyCauseIs<IntentSender.SendIntentException>()) {
+                error("requestMediaStoreWriteAccess-sendintent", "intent no longer usable", ex)
+            } else {
+                error("requestMediaStoreWriteAccess-request", "failed to request access to $uriCount uris", ex)
+            }
         }
     }
 
@@ -110,6 +147,7 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
     }
 
     private fun createFile() {
+        val dirPath = args["dirPath"] as String?
         val name = args["name"] as String?
         val mimeType = args["mimeType"] as String?
         val bytes = args["bytes"] as ByteArray?
@@ -127,8 +165,8 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
                     }
                     success(true)
                     endOfStream()
-                } catch (e: Exception) {
-                    error("createFile-write", "failed to write file at uri=$uri", e.message)
+                } catch (ex: Exception) {
+                    error("createFile-write", "failed to write file at uri=$uri", ex)
                 }
             }
         }
@@ -138,12 +176,24 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
             endOfStream()
         }
 
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = mimeType
-            putExtra(Intent.EXTRA_TITLE, name)
+        if (dirPath != null) {
+            // save to provided directory
+            val filePath = ensureTrailingSeparator(dirPath) + name
+            val docFile = StorageUtils.getDocumentFileForNewFile(activity, filePath = filePath, mimeType = mimeType)
+            if (docFile != null) {
+                onGranted(docFile.uri)
+            } else {
+                onDenied()
+            }
+        } else {
+            // save to user selected directory
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = mimeType
+                putExtra(Intent.EXTRA_TITLE, name)
+            }
+            safeStartActivityForStorageAccessResult(intent, MainActivity.CREATE_FILE_REQUEST, ::onGranted, ::onDenied)
         }
-        safeStartActivityForStorageAccessResult(intent, MainActivity.CREATE_FILE_REQUEST, ::onGranted, ::onDenied)
     }
 
     private fun openFile() {
@@ -154,8 +204,8 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
                 try {
                     activity.contentResolver.openInputStream(uri)?.use(::streamBytes)
                     endOfStream()
-                } catch (e: Exception) {
-                    error("openFile-read", "failed to read file at uri=$uri", e.message)
+                } catch (ex: Exception) {
+                    error("openFile-read", "failed to read file at uri=$uri", ex)
                 }
             }
         }
@@ -184,20 +234,16 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
         fun onGranted(uri: Uri) {
             ioScope.launch {
                 try {
-                    StorageUtils.openInputStream(activity, sourceUri)?.use { input ->
-                        // truncate is necessary when overwriting a longer file
-                        activity.contentResolver.openOutputStream(uri, "wt")?.use { output ->
-                            val buffer = ByteArray(BUFFER_SIZE)
-                            var len: Int
-                            while (input.read(buffer).also { len = it } != -1) {
-                                output.write(buffer, 0, len)
-                            }
+                    // truncate is necessary when overwriting a longer file
+                    activity.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                        StorageUtils.openInputStream(activity, sourceUri)?.use { input ->
+                            input.copyTo(output)
                         }
                     }
                     success(true)
                     endOfStream()
-                } catch (e: Exception) {
-                    error("copyFile-write", "failed to copy file from sourceUri=$sourceUri to uri=$uri", e.message)
+                } catch (ex: Exception) {
+                    error("copyFile-write", "failed to copy file from sourceUri=$sourceUri to uri=$uri", ex)
                 }
             }
         }
@@ -216,8 +262,8 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
     }
 
     private fun edit() {
-        val uri = args["uri"] as String?
         val mimeType = args["mimeType"] as String? // optional
+        val uri = args["uri"] as String?
         if (uri == null) {
             error("edit-args", "missing arguments", null)
             return
@@ -228,7 +274,7 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
             .setDataAndType(AppAdapterHandler.getShareableUri(activity, uri.toUri()), mimeType)
 
         if (intent.resolveActivity(activity.packageManager) == null) {
-            error("edit-resolve", "cannot resolve activity for this intent for uri=$uri mimeType=$mimeType", null)
+            error("edit-resolve", "cannot resolve activity for uri=$uri mimeType=$mimeType, intent=$intent", null)
             return
         }
 
@@ -237,12 +283,12 @@ class ActivityResultStreamHandler(private val activity: Activity, arguments: Any
             endOfStream()
         }
         if (!safeStartActivityForResult(intent, MainActivity.EDIT_REQUEST)) {
-            error("edit-start", "cannot start activity for this intent for uri=$uri mimeType=$mimeType", null)
+            error("edit-start", "cannot start activity for uri=$uri mimeType=$mimeType, intent=$intent", null)
         }
     }
 
     private fun pickCollectionFilters() {
-        val initialFilters = (args["initialFilters"] as? List<*>)?.mapNotNull { it as? String } ?: listOf()
+        val initialFilters = (args["initialFilters"] as? List<*>)?.filterIsInstance<String>() ?: listOf()
         val intent = Intent(MainActivity.INTENT_ACTION_PICK_COLLECTION_FILTERS, null, activity, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_KEY_FILTERS_ARRAY, initialFilters.toTypedArray())
             .putExtra(MainActivity.EXTRA_KEY_FILTERS_STRING, initialFilters.joinToString(MainActivity.EXTRA_STRING_ARRAY_SEPARATOR))

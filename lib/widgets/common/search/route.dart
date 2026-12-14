@@ -1,7 +1,7 @@
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/widgets/common/search/delegate.dart';
 import 'package:aves/widgets/common/search/page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 // adapted from Flutter `_SearchBody` in `/material/search.dart`
@@ -9,8 +9,9 @@ enum SearchBody { suggestions, results }
 
 // adapted from Flutter `_SearchPageRoute` in `/material/search.dart`
 class SearchPageRoute<T> extends PageRoute<T> {
-  SearchPageRoute({
+  new({
     required this.delegate,
+    this.background,
   }) : super(settings: RouteSettings(name: delegate.routeName)) {
     assert(
       delegate.route == null,
@@ -31,6 +32,12 @@ class SearchPageRoute<T> extends PageRoute<T> {
 
   final AvesSearchDelegate delegate;
 
+  // When `PredictiveBackPageTransitionsBuilder` is the transition used for page N-1,
+  // N-1 slides away and page N-2 (if any) briefly flashes, while the new page is fading in.
+  // So we apply an opaque background color if provided, to hide pages below.
+  // This differs from `barrierColor`, which fades in.
+  final Color? background;
+
   @override
   Color? get barrierColor => null;
 
@@ -50,13 +57,15 @@ class SearchPageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    // a simple fade is usually more fitting for a search page,
-    // instead of the `pageTransitionsTheme` used by the rest of the app
     final animate = context.read<Settings>().animate;
     return animate
-        ? FadeTransition(
-            opacity: animation,
-            child: child,
+        ? Container(
+            color: background,
+            // a simple fade is usually more fitting for a search page
+            child: FadeTransition(
+              opacity: animation,
+              child: child,
+            ),
           )
         : child;
   }

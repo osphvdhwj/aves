@@ -21,7 +21,7 @@ abstract class AvesAvailability {
 class LiveAvesAvailability implements AvesAvailability {
   bool? _isConnected, _isLocked;
 
-  LiveAvesAvailability() {
+  new() {
     Connectivity().onConnectivityChanged.listen(_updateConnectivityFromResult);
   }
 
@@ -58,7 +58,7 @@ class LiveAvesAvailability implements AvesAvailability {
 
   @override
   List<EntryMapStyle> get mapStyles => [
-        ...mobileServices.mapStyles,
-        ...EntryMapStyles.baseStyles,
-      ];
+    ...mobileServices.mapStyles,
+    ...EntryMapStyles.baseStyles,
+  ];
 }

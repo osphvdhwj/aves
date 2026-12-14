@@ -12,8 +12,8 @@ import 'package:aves/widgets/common/basic/text/change_highlight.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/extensions/media_query.dart';
 import 'package:aves/widgets/common/extensions/theme.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:aves/widgets/dialogs/aves_dialog.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:overlay_support/overlay_support.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
 import 'package:provider/provider.dart';
@@ -28,7 +28,7 @@ mixin FeedbackMixin {
 
   static EdgeInsets snackBarMarginDefault(BuildContext context) {
     return EdgeInsets.only(
-      bottom: context.select<MediaQueryData, double>((mq) => max(mq.effectiveBottomPadding, mq.systemGestureInsets.bottom)),
+      bottom: context.select<MediaQueryData, double>((mq) => mq.safeBottomPadding),
     );
   }
 
@@ -100,6 +100,7 @@ mixin FeedbackMixin {
                       )
                     : null,
                 animation: kAlwaysCompleteAnimation,
+                persist: false,
                 dismissDirection: DismissDirection.horizontal,
                 onDismiss: () => dismissFeedback(context),
               ),
@@ -112,13 +113,16 @@ mixin FeedbackMixin {
           context: context,
         );
       } else {
-        messenger.showSnackBar(SnackBar(
-          content: snackBarContent,
-          padding: action != null ? EdgeInsetsDirectional.only(start: snackBarHorizontalPadding(snackBarTheme)) : null,
-          action: action,
-          duration: duration,
-          dismissDirection: DismissDirection.horizontal,
-        ));
+        messenger.showSnackBar(
+          SnackBar(
+            content: snackBarContent,
+            padding: action != null ? EdgeInsetsDirectional.only(start: snackBarHorizontalPadding(snackBarTheme)) : null,
+            action: action,
+            duration: duration,
+            persist: false,
+            dismissDirection: DismissDirection.horizontal,
+          ),
+        );
       }
     });
   }
@@ -139,7 +143,7 @@ mixin FeedbackMixin {
     Future<void> Function(Set<T> processed)? onDone,
   }) async {
     final opCompleter = Completer();
-    await showDialog(
+    await showAvesDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => ReportOverlay<T>(
@@ -158,24 +162,17 @@ mixin FeedbackMixin {
   }
 }
 
-class ReportOverlay<T> extends StatefulWidget {
+class const ReportOverlay<T>({
+  super.key,
+  required final Stream<T> opStream,
+  required final int? itemCount,
+  required final VoidCallback? onCancel,
+  required final void Function(Set<T> processed) onDone,
+}) extends StatefulWidget {
   static const routeName = '/dialog/report_overlay';
-
-  final Stream<T> opStream;
-  final int? itemCount;
-  final VoidCallback? onCancel;
-  final void Function(Set<T> processed) onDone;
 
   static const double diameter = 160.0;
   static const double strokeWidth = 8.0;
-
-  const ReportOverlay({
-    super.key,
-    required this.opStream,
-    required this.itemCount,
-    required this.onCancel,
-    required this.onDone,
-  });
 
   @override
   State<ReportOverlay<T>> createState() => _ReportOverlayState<T>();
@@ -225,7 +222,7 @@ class _ReportOverlayState<T> extends State<ReportOverlay<T>> with SingleTickerPr
   Widget build(BuildContext context) {
     const diameter = ReportOverlay.diameter;
     const strokeWidth = ReportOverlay.strokeWidth;
-    final percentFormatter = NumberFormat.percentPattern(context.locale);
+    final progressFormatter = settings.avesLocale.percentNumberFormat();
 
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -235,14 +232,26 @@ class _ReportOverlayState<T> extends State<ReportOverlay<T>> with SingleTickerPr
       canPop: false,
       child: StreamBuilder<T>(
         stream: opStream,
-        builder: (context, snapshot) {
-          final processedCount = processed.length.toDouble();
+        builder: (context, _) {
+          final processedCount = processed.length;
           final total = widget.itemCount;
-          final percent = total == null || total == 0 ? 0.0 : min(1.0, processedCount / total);
+          final double percent;
+          final String text;
+          if (total == null || total == 0) {
+            percent = 0;
+            text = '$processedCount';
+          } else {
+            percent = min(1.0, processedCount.toDouble() / total);
+            if (total > 100) {
+              text = '$processedCount/$total';
+            } else {
+              text = progressFormatter.format(percent);
+            }
+          }
           return FadeTransition(
             opacity: _animation,
             child: Stack(
-              alignment: Alignment.center,
+              alignment: .center,
               children: [
                 Container(
                   width: diameter + 2,
@@ -262,7 +271,7 @@ class _ReportOverlayState<T> extends State<ReportOverlay<T>> with SingleTickerPr
                   animation: animate,
                   center: total != null
                       ? Text(
-                          percentFormatter.format(percent),
+                          text,
                           style: const TextStyle(fontSize: fontSize),
                         )
                       : null,
@@ -295,14 +304,10 @@ class _ReportOverlayState<T> extends State<ReportOverlay<T>> with SingleTickerPr
   }
 }
 
-class ReportProgressIndicator extends StatelessWidget {
-  final double opacity;
-
-  const ReportProgressIndicator({
-    super.key,
-    this.opacity = 1,
-  });
-
+class const ReportProgressIndicator({
+  super.key,
+  final double opacity = 1,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const diameter = ReportOverlay.diameter;
@@ -321,20 +326,13 @@ class ReportProgressIndicator extends StatelessWidget {
   }
 }
 
-class _FeedbackMessage extends StatefulWidget {
-  final FeedbackType type;
-  final String message;
-  final DateTime? start, stop;
-  final Color progressColor;
-
-  const _FeedbackMessage({
-    required this.type,
-    required this.message,
-    required this.progressColor,
-    this.start,
-    this.stop,
-  });
-
+class const _FeedbackMessage({
+  required final FeedbackType type,
+  required final String message,
+  required final Color progressColor,
+  final DateTime? start,
+  final DateTime? stop,
+}) extends StatefulWidget {
   @override
   State<_FeedbackMessage> createState() => _FeedbackMessageState();
 }
@@ -379,17 +377,16 @@ class _FeedbackMessageState extends State<_FeedbackMessage> with SingleTickerPro
 
   @override
   Widget build(BuildContext context) {
-    final durationFormatter = NumberFormat('0', context.locale);
+    final durationFormatter = settings.avesLocale.decimalNumberFormat();
 
     final textScaler = MediaQuery.textScalerOf(context);
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final contentTextStyle = theme.snackBarTheme.contentTextStyle ??
+    final contentTextStyle =
+        theme.snackBarTheme.contentTextStyle ??
         theme.textTheme.bodyMedium!.copyWith(
-          color: colorScheme.onInverseSurface,
+          color: theme.colorScheme.onInverseSurface,
         );
     final contentTextFontSize = contentTextStyle.fontSize ?? theme.textTheme.bodyMedium!.fontSize!;
-    final timerChangeShadowColor = colorScheme.primary;
 
     final remainingDurationAnimation = _remainingDurationMillis;
     return Row(
@@ -418,39 +415,20 @@ class _FeedbackMessageState extends State<_FeedbackMessage> with SingleTickerPro
                 // because we cannot use the app context theme here
                 foreground: widget.progressColor,
                 center: ChangeHighlightText(
-                  durationFormatter.format((remainingDurationMillis / 1000).ceil()),
-                  style: contentTextStyle.copyWith(
-                    shadows: [
-                      Shadow(
-                        color: timerChangeShadowColor.withAlpha(0),
-                        blurRadius: 0,
-                      )
-                    ],
-                  ),
-                  changedStyle: contentTextStyle.copyWith(
-                    shadows: [
-                      Shadow(
-                        color: timerChangeShadowColor,
-                        blurRadius: 5,
-                      )
-                    ],
-                  ),
+                  TextSpan(text: durationFormatter.format((remainingDurationMillis / 1000).ceil())),
+                  textStyle: contentTextStyle,
                   duration: context.read<DurationsData>().formTextStyleTransition,
                 ),
               );
             },
           ),
-        ]
+        ],
       ],
     );
   }
 }
 
-class _WarnIndicator extends CustomPainter {
-  final Color color;
-
-  const _WarnIndicator(this.color);
-
+class const _WarnIndicator(final Color color) extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRRect(
@@ -465,14 +443,10 @@ class _WarnIndicator extends CustomPainter {
   bool shouldRepaint(_WarnIndicator oldDelegate) => false;
 }
 
-class ActionFeedback extends StatefulWidget {
-  final Widget? child;
-
-  const ActionFeedback({
-    super.key,
-    required this.child,
-  });
-
+class const ActionFeedback({
+  super.key,
+  required final Widget? child,
+}) extends StatefulWidget {
   @override
   State<ActionFeedback> createState() => _ActionFeedbackState();
 }

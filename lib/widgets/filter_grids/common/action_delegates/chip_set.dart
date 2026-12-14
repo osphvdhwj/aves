@@ -13,7 +13,6 @@ import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/colors.dart';
 import 'package:aves/theme/durations.dart';
-import 'package:aves/theme/themes.dart';
 import 'package:aves/view/view.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
@@ -22,109 +21,104 @@ import 'package:aves/widgets/common/action_mixins/size_aware.dart';
 import 'package:aves/widgets/common/action_mixins/vault_aware.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/providers/filter_group_provider.dart';
-import 'package:aves/widgets/common/search/route.dart';
 import 'package:aves/widgets/common/tile_extent_controller.dart';
+import 'package:aves/widgets/dialogs/aves_confirmation_dialog.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
+import 'package:aves/widgets/dialogs/change_layout_dialog.dart';
 import 'package:aves/widgets/dialogs/filter_editors/cover_selection_dialog.dart';
-import 'package:aves/widgets/dialogs/tile_view_dialog.dart';
 import 'package:aves/widgets/map/map_page.dart';
-import 'package:aves/widgets/search/collection_search_delegate.dart';
+import 'package:aves/widgets/search/collection_search_page_route.dart';
 import 'package:aves/widgets/stats/stats_page.dart';
 import 'package:aves/widgets/viewer/slideshow_page.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 abstract class ChipSetActionDelegate<T extends CollectionFilter> with FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, VaultAwareMixin {
   Iterable<FilterGridItem<T>> get allItems;
 
-  ChipSortFactor get sortFactor;
+  String get settingsRouteKey;
 
-  set sortFactor(ChipSortFactor factor);
+  SortFactor get sortFactor;
+
+  set sortFactor(SortFactor factor);
 
   bool get sortReverse;
 
   set sortReverse(bool value);
 
-  TileLayout get tileLayout;
+  ChipSectionFactor get sectionFactor => ChipSectionFactor.none;
 
-  set tileLayout(TileLayout tileLayout);
+  set sectionFactor(ChipSectionFactor factor) {}
 
-  static const sortOptions = [
-    ChipSortFactor.date,
-    ChipSortFactor.name,
-    ChipSortFactor.count,
-    ChipSortFactor.size,
+  List<TileLayout> get layoutOptions => [
+    .mosaic,
+    .grid,
+    .list,
   ];
 
-  static const albumSortOptions = [
-    ...sortOptions,
-    ChipSortFactor.path,
+  List<SortFactor> get sortOptions => [
+    .date,
+    .chipName,
+    .size,
+    .count,
   ];
 
-  static const layoutOptions = [
-    TileLayout.mosaic,
-    TileLayout.grid,
-    TileLayout.list,
-  ];
+  List<ChipSectionFactor> get sectionOptions => [];
 
   bool isVisible(
     ChipSetAction action, {
     required AppMode appMode,
     required bool isSelecting,
-    required int itemCount,
     required Set<T> selectedFilters,
   }) {
-    final selectedItemCount = selectedFilters.length;
     final hasSelection = selectedFilters.isNotEmpty;
-    final isMain = appMode == AppMode.main;
+    final isMain = appMode == .main;
     final useTvLayout = settings.useTvLayout;
     switch (action) {
       // general
-      case ChipSetAction.configureView:
+      case .changeLayout:
         return true;
-      case ChipSetAction.select:
+      case .select:
         return appMode.canSelectFilter && !isSelecting;
-      case ChipSetAction.selectAll:
-        return isSelecting && selectedItemCount < itemCount;
-      case ChipSetAction.selectNone:
-        return isSelecting && selectedItemCount == itemCount;
+      case .selectAllNone:
+        return isSelecting;
       // browsing
-      case ChipSetAction.search:
-        return !useTvLayout && appMode.canNavigate && !isSelecting;
-      case ChipSetAction.toggleTitleSearch:
-        return !useTvLayout && !isSelecting;
-      case ChipSetAction.createGroup:
-      case ChipSetAction.createAlbum:
-      case ChipSetAction.createVault:
+      case .searchCollection:
+        return appMode.canNavigate && !useTvLayout;
+      case .toggleTitleSearch:
+        return !useTvLayout;
+      case .createGroup:
+      case .createAlbum:
+      case .createVault:
         return false;
       // browsing or selecting
-      case ChipSetAction.map:
-      case ChipSetAction.slideshow:
-      case ChipSetAction.stats:
+      case .map:
+      case .slideshow:
+      case .stats:
         return isMain;
       // selecting (single/multiple filters)
-      case ChipSetAction.hide:
+      case .hide:
         return isMain;
-      case ChipSetAction.pin:
+      case .pin:
         return isMain && (!hasSelection || !settings.pinnedFilters.containsAll(selectedFilters));
-      case ChipSetAction.unpin:
+      case .unpin:
         return isMain && (hasSelection && settings.pinnedFilters.containsAll(selectedFilters));
-      case ChipSetAction.showCollection:
+      case .showCollection:
         return appMode.canNavigate;
-      case ChipSetAction.delete:
-      case ChipSetAction.remove:
-      case ChipSetAction.group:
-      case ChipSetAction.lockVault:
-      case ChipSetAction.showCountryStates:
+      case .delete:
+      case .remove:
+      case .group:
+      case .lockVault:
+      case .showCountryStates:
         return false;
       // selecting (single filter)
-      case ChipSetAction.setCover:
+      case .setCover:
         return isMain;
-      case ChipSetAction.rename:
-      case ChipSetAction.configureVault:
+      case .rename:
+      case .configureVault:
         return false;
     }
   }
@@ -132,47 +126,48 @@ abstract class ChipSetActionDelegate<T extends CollectionFilter> with FeedbackMi
   bool canApply(
     ChipSetAction action, {
     required bool isSelecting,
-    required int itemCount,
+    required int selectableItemCount,
     required Set<T> selectedFilters,
   }) {
     final selectedItemCount = selectedFilters.length;
-    final hasItems = itemCount > 0;
+    final hasItems = selectableItemCount > 0;
     final hasSelection = selectedItemCount > 0;
 
     switch (action) {
       // general
-      case ChipSetAction.select:
+      case .changeLayout:
+        return true;
+      case .select:
+      case .selectAllNone:
         return hasItems;
-      case ChipSetAction.configureView:
-      case ChipSetAction.selectAll:
-      case ChipSetAction.selectNone:
       // browsing
-      case ChipSetAction.search:
-      case ChipSetAction.toggleTitleSearch:
-      case ChipSetAction.createGroup:
-      case ChipSetAction.createAlbum:
-      case ChipSetAction.createVault:
+      case .searchCollection:
+      case .toggleTitleSearch:
+        return !isSelecting;
+      case .createGroup:
+      case .createAlbum:
+      case .createVault:
         return true;
       // browsing or selecting
-      case ChipSetAction.map:
-      case ChipSetAction.slideshow:
-      case ChipSetAction.stats:
+      case .map:
+      case .slideshow:
+      case .stats:
         return (!isSelecting && hasItems) || (isSelecting && hasSelection);
       // selecting (single/multiple filters)
-      case ChipSetAction.delete:
-      case ChipSetAction.remove:
-      case ChipSetAction.hide:
-      case ChipSetAction.pin:
-      case ChipSetAction.unpin:
-      case ChipSetAction.group:
-      case ChipSetAction.lockVault:
-      case ChipSetAction.showCountryStates:
-      case ChipSetAction.showCollection:
+      case .delete:
+      case .remove:
+      case .hide:
+      case .pin:
+      case .unpin:
+      case .group:
+      case .lockVault:
+      case .showCountryStates:
+      case .showCollection:
         return hasSelection;
       // selecting (single filter)
-      case ChipSetAction.rename:
-      case ChipSetAction.setCover:
-      case ChipSetAction.configureVault:
+      case .rename:
+      case .setCover:
+      case .configureVault:
         return selectedItemCount == 1;
     }
   }
@@ -181,59 +176,59 @@ abstract class ChipSetActionDelegate<T extends CollectionFilter> with FeedbackMi
     reportService.log('$runtimeType handles $action');
     switch (action) {
       // general
-      case ChipSetAction.configureView:
+      case .changeLayout:
         configureView(context);
-      case ChipSetAction.select:
+      case .select:
         context.read<Selection<FilterGridItem<T>>>().select();
-      case ChipSetAction.selectAll:
-        context.read<Selection<FilterGridItem<T>>>().addToSelection(allItems);
-      case ChipSetAction.selectNone:
-        context.read<Selection<FilterGridItem<T>>>().clearSelection();
+      case .selectAllNone:
+        _selectAllNone(context);
       // browsing
-      case ChipSetAction.search:
+      case .searchCollection:
         _goToSearch(context);
-      case ChipSetAction.toggleTitleSearch:
+      case .toggleTitleSearch:
         final routeName = context.currentRouteName!;
         settings.setShowTitleQuery(routeName, !settings.getShowTitleQuery(routeName));
         context.read<Query>().toggle();
-      case ChipSetAction.createGroup:
-      case ChipSetAction.createAlbum:
-      case ChipSetAction.createVault:
+      case .createGroup:
+      case .createAlbum:
+      case .createVault:
         break;
       // browsing or selecting
-      case ChipSetAction.map:
+      case .map:
         _goToMap(context);
-      case ChipSetAction.slideshow:
+      case .slideshow:
         _goToSlideshow(context);
-      case ChipSetAction.stats:
+      case .stats:
         _goToStats(context);
       // selecting (single/multiple filters)
-      case ChipSetAction.hide:
+      case .hide:
         _hide(context);
-      case ChipSetAction.pin:
+      case .pin:
         settings.pinnedFilters = settings.pinnedFilters..addAll(getSelectedFilters(context));
         browse(context);
-      case ChipSetAction.unpin:
+      case .unpin:
         settings.pinnedFilters = settings.pinnedFilters..removeAll(getSelectedFilters(context));
         browse(context);
-      case ChipSetAction.showCollection:
+      case .showCollection:
         _goToCollection(context);
-      case ChipSetAction.delete:
-      case ChipSetAction.remove:
-      case ChipSetAction.group:
-      case ChipSetAction.lockVault:
-      case ChipSetAction.showCountryStates:
+      case .delete:
+      case .remove:
+      case .group:
+      case .lockVault:
+      case .showCountryStates:
         break;
       // selecting (single filter)
-      case ChipSetAction.setCover:
+      case .setCover:
         _setCover(context);
-      case ChipSetAction.rename:
-      case ChipSetAction.configureVault:
+      case .rename:
+      case .configureVault:
         break;
     }
   }
 
-  void browse(BuildContext context) => context.read<Selection<FilterGridItem<T>>?>()?.browse();
+  void browse(BuildContext context) {
+    context.read<Selection<FilterGridItem<T>>?>()?.browse();
+  }
 
   Set<T> getSelectedFilters(BuildContext context) {
     final selection = context.read<Selection<FilterGridItem<T>>>();
@@ -270,46 +265,56 @@ abstract class ChipSetActionDelegate<T extends CollectionFilter> with FeedbackMi
 
   Future<void> configureView(BuildContext context) async {
     final initialValue = (
+      settings.getTileLayout(settingsRouteKey),
       sortFactor,
-      null,
-      tileLayout,
+      sectionFactor,
       sortReverse,
     );
     final extentController = context.read<TileExtentController>();
-    final value = await showDialog<(ChipSortFactor?, void, TileLayout?, bool)>(
+    final value = await showAvesDialog<(TileLayout, SortFactor, ChipSectionFactor, bool)>(
       context: context,
       builder: (context) {
-        return TileViewDialog<ChipSortFactor, void, TileLayout>(
+        return ChangeLayoutDialog<ChipSectionFactor>(
           initialValue: initialValue,
-          sortOptions: sortOptions.map((v) => TileViewDialogOption(value: v, title: v.getName(context), icon: v.icon)).toList(),
-          layoutOptions: layoutOptions.map((v) => TileViewDialogOption(value: v, title: v.getName(context), icon: v.icon)).toList(),
+          layoutOptions: layoutOptions.map((v) => ChangeLayoutDialogOption(value: v, title: v.getName(context), icon: v.icon)).toList(),
+          sortOptions: sortOptions.map((v) => ChangeLayoutDialogOption(value: v, title: v.getName(context), icon: v.icon)).toList(),
+          sectionOptions: sectionOptions.map((v) => ChangeLayoutDialogOption(value: v, title: v.getName(context), icon: v.icon)).toList(),
           sortOrder: (factor, reverse) => factor.getOrderName(context, reverse),
           tileExtentController: extentController,
         );
       },
-      routeSettings: const RouteSettings(name: TileViewDialog.routeName),
+      routeSettings: const RouteSettings(name: ChangeLayoutDialog.routeName),
     );
     // wait for the dialog to hide
-    await Future.delayed(ADurations.dialogTransitionLoose * timeDilation);
+    await Future.pause(ADurations.dialogTransitionLoose * timeDilation);
     if (value != null && initialValue != value) {
-      sortFactor = value.$1!;
-      tileLayout = value.$3!;
+      settings.setTileLayout(settingsRouteKey, value.$1);
+      sortFactor = value.$2;
+      sectionFactor = value.$3;
       sortReverse = value.$4;
     }
   }
 
-  Future<void> _goToCollection(context) async {
+  void _selectAllNone(BuildContext context) {
+    final selectableItems = allItems;
+    final selection = context.read<Selection<FilterGridItem<T>>>();
+    final selectableItemCount = selectableItems.length;
+    if (selectableItemCount == 0 || selection.selectedItemCount < selectableItemCount) {
+      selection.addToSelection(selectableItems);
+    } else {
+      selection.clearSelection();
+    }
+  }
+
+  Future<void> _goToCollection(BuildContext context) async {
     final filters = getSelectedFilters(context);
     if (filters.isEmpty) return;
 
     final filter = filters.length > 1 ? SetOrFilter(filters) : filters.first;
     await Navigator.maybeOf(context)?.push(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: CollectionPage.routeName),
-        builder: (context) => CollectionPage(
-          source: context.read<CollectionSource>(),
-          filters: {filter},
-        ),
+      CollectionPage.buildMaterialPageRoute(
+        source: context.read<CollectionSource>(),
+        filters: {filter},
       ),
     );
   }
@@ -328,16 +333,16 @@ abstract class ChipSetActionDelegate<T extends CollectionFilter> with FeedbackMi
   }
 
   Future<void> _goToSlideshow(BuildContext context) async {
+    final source = context.read<CollectionSource>();
     final entries = _selectedEntries(context).toList();
+
     await Navigator.maybeOf(context)?.push(
       MaterialPageRoute(
         settings: const RouteSettings(name: SlideshowPage.routeName),
         builder: (context) {
           return SlideshowPage(
-            collection: CollectionLens(
-              source: context.read<CollectionSource>(),
-              fixedSelection: entries,
-            ),
+            source: source,
+            sortedEntries: entries,
           );
         },
       ),
@@ -361,37 +366,26 @@ abstract class ChipSetActionDelegate<T extends CollectionFilter> with FeedbackMi
 
   Future<void> _goToSearch(BuildContext context) async {
     await Navigator.maybeOf(context)?.push(
-      SearchPageRoute(
-        delegate: CollectionSearchDelegate(
-          searchFieldLabel: context.l10n.searchCollectionFieldHint,
-          searchFieldStyle: Themes.searchFieldStyle(context),
-          source: context.read<CollectionSource>(),
-        ),
-      ),
+      CollectionSearchPageRoute(context: context),
     );
   }
 
   Future<void> _hide(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
+    final l10n = context.l10n;
+
+    if (!await showConfirmationDialog(
       context: context,
-      builder: (context) => AvesDialog(
-        content: Text(context.l10n.hideFilterConfirmationDialogMessage),
-        actions: [
-          const CancelButton(),
-          TextButton(
-            onPressed: () => Navigator.maybeOf(context)?.pop(true),
-            child: Text(context.l10n.hideButtonLabel),
-          ),
-        ],
-      ),
-      routeSettings: const RouteSettings(name: AvesDialog.confirmationRouteName),
-    );
-    if (confirmed == null || !confirmed) return;
+      message: l10n.hideFilterConfirmationDialogMessage,
+      ok: l10n.hideButtonLabel,
+    )) {
+      return;
+    }
 
     final filters = getSelectedFilters(context);
     if (!await unlockFilters(context, filters)) return;
 
     settings.changeFilterVisibility(filters, false);
+    lockFilters(filters);
 
     browse(context);
   }
@@ -404,15 +398,15 @@ abstract class ChipSetActionDelegate<T extends CollectionFilter> with FeedbackMi
     if (!await unlockFilter(context, filter)) return;
 
     final existingCover = covers.of(filter);
-    final entryId = existingCover?.$1;
+    final entryId = existingCover?.entryId;
     final customEntry = entryId != null ? context.read<CollectionSource>().visibleEntries.firstWhereOrNull((entry) => entry.id == entryId) : null;
-    final selectedCover = await showDialog<(AvesEntry?, String?, Color?)>(
+    final selectedCover = await showAvesDialog<(AvesEntry?, String?, Color?)>(
       context: context,
       builder: (context) => CoverSelectionDialog(
         filter: filter,
         customEntry: customEntry,
-        customPackage: existingCover?.$2,
-        customColor: existingCover?.$3,
+        customPackage: existingCover?.packageName,
+        customColor: existingCover?.color,
       ),
       routeSettings: const RouteSettings(name: CoverSelectionDialog.routeName),
     );

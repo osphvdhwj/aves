@@ -1,12 +1,10 @@
 import 'package:aves/model/dynamic_albums.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class CreateDynamicAlbumDialog extends StatefulWidget {
+class const CreateDynamicAlbumDialog({super.key}) extends StatefulWidget {
   static const routeName = '/dialog/create_dynamic_album';
-
-  const CreateDynamicAlbumDialog({super.key});
 
   @override
   State<CreateDynamicAlbumDialog> createState() => _CreateDynamicAlbumDialogState();
@@ -38,19 +36,20 @@ class _CreateDynamicAlbumDialogState extends State<CreateDynamicAlbumDialog> {
     return AvesDialog(
       title: l10n.newDynamicAlbumDialogTitle,
       content: ValueListenableBuilder<bool>(
-          valueListenable: _existsNotifier,
-          builder: (context, exists, child) {
-            return TextField(
-              controller: _nameController,
-              decoration: InputDecoration(
-                labelText: l10n.newAlbumDialogNameLabel,
-                helperText: exists ? l10n.dynamicAlbumAlreadyExists : '',
-              ),
-              autofocus: true,
-              onChanged: (_) => _validate(),
-              onSubmitted: (_) => _submit(context),
-            );
-          }),
+        valueListenable: _existsNotifier,
+        builder: (context, exists, child) {
+          return TextField(
+            controller: _nameController,
+            decoration: InputDecoration(
+              labelText: l10n.newAlbumDialogNameLabel,
+              helperText: exists ? l10n.dynamicAlbumAlreadyExists : '',
+            ),
+            autofocus: true,
+            onChanged: (_) => _validate(),
+            onSubmitted: (_) => _submit(context),
+          );
+        },
+      ),
       actions: [
         const CancelButton(),
         ValueListenableBuilder<bool>(
@@ -86,7 +85,7 @@ class _CreateDynamicAlbumDialogState extends State<CreateDynamicAlbumDialog> {
 
   void _submit(BuildContext context) {
     if (_isValidNotifier.value) {
-      Navigator.maybeOf(context)?.pop(_formatAlbumName());
+      Navigator.maybeOf(context)?.pop<String>(_formatAlbumName());
     }
   }
 }

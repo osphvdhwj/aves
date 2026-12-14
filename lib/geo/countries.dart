@@ -13,7 +13,7 @@ final CountryTopology countryTopology = CountryTopology._private();
 class CountryTopology {
   static const topoJsonAsset = 'assets/countries-50m.json';
 
-  CountryTopology._private();
+  new _private();
 
   Topology? _topology;
 
@@ -38,10 +38,12 @@ class CountryTopology {
     final numericMap = await numericCodeMap(positions);
     if (numericMap == null) return {};
 
-    return Map.fromEntries(numericMap.entries.map((kv) {
-      final code = _countryOfNumeric(kv.key);
-      return code != null ? MapEntry(code, kv.value) : null;
-    }).nonNulls);
+    return Map.fromEntries(
+      numericMap.entries.map((kv) {
+        final code = _countryOfNumeric(kv.key);
+        return code != null ? MapEntry(code, kv.value) : null;
+      }).nonNulls,
+    );
   }
 
   // returns a map of the given positions by the ISO 3166-1 numeric code of the country containing them
@@ -50,7 +52,7 @@ class CountryTopology {
     if (topology == null) return null;
 
     try {
-      return Isolate.run<Map<int, Set<LatLng>>>(() {
+      return await Isolate.run<Map<int, Set<LatLng>>>(() {
         final countries = (topology.objects['countries'] as GeometryCollection).geometries;
         final byCode = <int, Set<LatLng>>{};
         for (final position in positions) {

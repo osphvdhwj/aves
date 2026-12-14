@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:aves/app_mode.dart';
-import 'package:aves/model/device.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/multipage.dart';
 import 'package:aves/model/entry/extensions/props.dart';
@@ -25,12 +24,12 @@ import 'package:aves/widgets/viewer/controls/notifications.dart';
 import 'package:aves/widgets/viewer/entry_vertical_pager.dart';
 import 'package:aves/widgets/viewer/hero.dart';
 import 'package:aves/widgets/viewer/multipage/conductor.dart';
-import 'package:aves/widgets/viewer/overlay/bottom.dart';
-import 'package:aves/widgets/viewer/overlay/locked.dart';
-import 'package:aves/widgets/viewer/overlay/panorama.dart';
-import 'package:aves/widgets/viewer/overlay/slideshow_buttons.dart';
-import 'package:aves/widgets/viewer/overlay/top.dart';
-import 'package:aves/widgets/viewer/overlay/video/video.dart';
+import 'package:aves/widgets/viewer/overlay/bottom/bottom.dart';
+import 'package:aves/widgets/viewer/overlay/bottom/locked.dart';
+import 'package:aves/widgets/viewer/overlay/bottom/panorama.dart';
+import 'package:aves/widgets/viewer/overlay/bottom/slideshow_buttons.dart';
+import 'package:aves/widgets/viewer/overlay/bottom/video/video.dart';
+import 'package:aves/widgets/viewer/overlay/top/top.dart';
 import 'package:aves/widgets/viewer/page_entry_builder.dart';
 import 'package:aves/widgets/viewer/video/conductor.dart';
 import 'package:aves/widgets/viewer/view/conductor.dart';
@@ -39,25 +38,18 @@ import 'package:aves_model/aves_model.dart';
 import 'package:aves_utils/aves_utils.dart';
 import 'package:aves_video/aves_video.dart';
 import 'package:collection/collection.dart';
-import 'package:floating/floating.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class EntryViewerStack extends StatefulWidget {
-  final CollectionLens? collection;
-  final AvesEntry initialEntry;
-  final ViewerController viewerController;
-
-  const EntryViewerStack({
-    super.key,
-    this.collection,
-    required this.initialEntry,
-    required this.viewerController,
-  });
-
+class const EntryViewerStack({
+  super.key,
+  final CollectionLens? collection,
+  required final AvesEntry initialEntry,
+  required final ViewerController viewerController,
+}) extends StatefulWidget {
   @override
   State<EntryViewerStack> createState() => _EntryViewerStackState();
 }
@@ -66,14 +58,14 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   late int _currentEntryIndex;
   late ValueNotifier<int> _currentVerticalPage;
   late PageController _horizontalPager, _verticalPager;
-  final AChangeNotifier _verticalScrollNotifier = AChangeNotifier();
+  final AChangeNotifier _verticalScrollNotifier = .new();
   bool _overlayInitialized = false;
   final ValueNotifier<bool> _overlayVisible = ValueNotifier(true);
   final ValueNotifier<bool> _viewLocked = ValueNotifier(false);
   final ValueNotifier<bool> _overlayExpandedNotifier = ValueNotifier(false);
   late AnimationController _verticalPageAnimationController, _overlayAnimationController;
   late CurvedAnimation _overlayButtonScale, _overlayVideoControlScale, _overlayOpacity, _overlayTopOffsetAnimation;
-  late Animation<Offset> _overlayTopOffset;
+  late Animation<Offset> _overlayTopOffsetTween;
   EdgeInsets? _frozenViewInsets, _frozenViewPadding;
   late VideoActionDelegate _videoActionDelegate;
   final ValueNotifier<EntryHeroInfo?> _heroInfoNotifier = ValueNotifier(null);
@@ -107,7 +99,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
     if (settings.maxBrightness == MaxBrightness.viewerOnly) {
       AvesApp.screenBrightness?.setApplicationScreenBrightness(1);
     }
-    if (settings.keepScreenOn == KeepScreenOn.viewerOnly) {
+    if (settings.keepScreenOn == .viewerOnly) {
       windowService.keepScreenOn(true);
     }
 
@@ -121,6 +113,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
     _heroInfoNotifier.value = EntryHeroInfo(collection, entry);
     entryNotifier = viewerController.entryNotifier;
     entryNotifier.value = entry;
+    entryNotifier.addListener(_onEntryChanged);
     _currentEntryIndex = max(0, entry != null ? entries.indexOf(entry) : -1);
     _currentVerticalPage = ValueNotifier(imagePage);
     _horizontalPager = PageController(initialPage: _currentEntryIndex);
@@ -162,7 +155,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
       parent: _overlayAnimationController,
       curve: Curves.easeOutQuad,
     );
-    _overlayTopOffset = Tween(begin: const Offset(0, -1), end: const Offset(0, 0)).animate(_overlayTopOffsetAnimation);
+    _overlayTopOffsetTween = Tween(begin: const Offset(0, -1), end: const Offset(0, 0)).animate(_overlayTopOffsetAnimation);
     _overlayVisible.value = settings.showOverlayOnOpening && !viewerController.autopilot;
     _overlayVisible.addListener(_onOverlayVisibleChanged);
     _viewLocked.addListener(_onViewLockedChanged);
@@ -187,6 +180,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   @override
   void dispose() {
     AvesApp.pageRouteObserver.unsubscribe(this);
+    entryNotifier.removeListener(_onEntryChanged);
     cleanEntryControllers(entryNotifier.value);
     _playingVideoControllerNotifier.removeListener(_onPlayingVideoControllerChanged);
     updatePictureInPicture(context);
@@ -243,8 +237,8 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
                 overlayOpacity: _overlayInitialized
                     ? _overlayOpacity
                     : settings.showOverlayOnOpening
-                        ? kAlwaysCompleteAnimation
-                        : kAlwaysDismissedAnimation,
+                    ? kAlwaysCompleteAnimation
+                    : kAlwaysDismissedAnimation,
                 verticalPager: _verticalPager,
                 horizontalPager: _horizontalPager,
                 onVerticalPageChanged: _onVerticalPageChanged,
@@ -252,12 +246,11 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
                 onImagePageRequested: () => _goToVerticalPage(imagePage),
                 onViewDisposed: (mainEntry, pageEntry) => viewStateConductor.reset(pageEntry ?? mainEntry),
               );
-              return StreamBuilder<PiPStatus>(
-                // as of floating v2.0.0, plugin assumes activity and fails when bound via service
-                // so we do not access status stream directly, but check for support first
-                stream: device.supportPictureInPicture ? Floating().pipStatusStream : Stream.value(PiPStatus.disabled),
-                builder: (context, snapshot) {
-                  final pipEnabled = snapshot.data == PiPStatus.enabled;
+              return ValueListenableBuilder<bool>(
+                // as of floating v6.0.0, `Floating().pipStatusStream` is CPU intensive as it loops to query the platform,
+                // so we monitor the change on the platform and only notify changes
+                valueListenable: AvesApp.isInPictureInPictureMode,
+                builder: (context, pipEnabled, child) {
                   return ValueListenableBuilder<bool>(
                     valueListenable: _viewLocked,
                     builder: (context, locked, child) {
@@ -287,9 +280,10 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
                         ]);
                       }
 
-                      // TODO TLAD [flutter vNext] wrap into `BackdropGroup`
-                      return Stack(
-                        children: children,
+                      return BackdropGroup(
+                        child: Stack(
+                          children: children,
+                        ),
                       );
                     },
                     child: viewer,
@@ -315,10 +309,10 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   }
 
   @override
-  void didPopNext() => _overrideSnackBarMargin();
+  void didPopNext() => _updateSnackBarMargin();
 
   @override
-  void didPush() => _overrideSnackBarMargin();
+  void didPush() => _updateSnackBarMargin();
 
   @override
   void didPop() => _resetSnackBarMargin();
@@ -326,10 +320,15 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   @override
   void didPushNext() => _resetSnackBarMargin();
 
-  void _overrideSnackBarMargin() {
+  void _updateSnackBarMargin() {
     MarginComputer marginComputer;
     if (isViewingImage) {
-      marginComputer = (context) => EdgeInsets.only(bottom: ViewerBottomOverlay.actionSafeHeight(context));
+      marginComputer = (context) {
+        final entry = entryNotifier.value;
+        return EdgeInsets.only(
+          bottom: ViewerBottomOverlay.actionSafeHeight(context, entry),
+        );
+      };
     } else {
       marginComputer = FeedbackMixin.snackBarMarginDefault;
     }
@@ -347,19 +346,19 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   // * app switch / settings / etc: resumed -> inactive
   void _onAppLifecycleStateChanged() {
     switch (AvesApp.lifecycleStateNotifier.value) {
-      case AppLifecycleState.inactive:
+      case .inactive:
         // inactive: when losing focus
         // also triggered when app is rotated on Android API >=33
         break;
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.paused:
-      case AppLifecycleState.detached:
+      case .hidden:
+      case .paused:
+      case .detached:
         // hidden: transient state between `inactive` and `paused`
         // paused: when using another app
         // detached: when app is without a view
         viewerController.autopilot = false;
         pauseVideoControllers();
-      case AppLifecycleState.resumed:
+      case .resumed:
         break;
     }
   }
@@ -382,9 +381,9 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   List<Widget> _buildOverlays(Size availableSize) {
     final appMode = context.read<ValueNotifier<AppMode>>().value;
     switch (appMode) {
-      case AppMode.screenSaver:
+      case .screenSaver:
         return [];
-      case AppMode.slideshow:
+      case .slideshow:
         return [
           _buildViewerTopOverlay(availableSize),
           _buildSlideshowBottomOverlay(availableSize),
@@ -414,7 +413,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
         preferBelow: false,
       ),
       child: Align(
-        alignment: AlignmentDirectional.bottomEnd,
+        alignment: .bottomEnd,
         child: SlideshowBottomOverlay(
           animationController: _overlayAnimationController,
           availableSize: availableSize,
@@ -432,7 +431,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
         if (mainEntry == null) return const SizedBox();
 
         return SlideTransition(
-          position: _overlayTopOffset,
+          position: _overlayTopOffsetTween,
           child: ViewerTopOverlay(
             entries: entries,
             index: _currentEntryIndex,
@@ -521,7 +520,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
           ),
           child: Column(
             children: [
-              if (extraBottomOverlay != null) extraBottomOverlay,
+              ?extraBottomOverlay,
               ViewerBottomOverlay(
                 entries: entries,
                 index: _currentEntryIndex,
@@ -544,8 +543,8 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
         // when orientation change, the `PageController` offset is not updated right away
         // and it does not trigger its listeners when it does, so we force a refresh in the next frame
         WidgetsBinding.instance.addPostFrameCallback((_) => _onVerticalPageControllerChanged());
-        return AnimatedBuilder(
-          animation: _verticalScrollNotifier,
+        return ListenableBuilder(
+          listenable: _verticalScrollNotifier,
           builder: (context, child) => Positioned(
             bottom: (_verticalPager.hasClients && _verticalPager.position.hasPixels ? _verticalPager.offset : 0) - availableSize.height,
             child: child!,
@@ -559,7 +558,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
     return child;
   }
 
-  bool _handleNotification(dynamic notification) {
+  bool _handleNotification(Notification notification) {
     if (notification is SelectFilterNotification) {
       _goToCollection(notification.filter);
     } else if (notification is CastNotification) {
@@ -579,20 +578,20 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
       final isBin = collection?.filters.contains(TrashFilter.instance) ?? false;
       final entries = notification.entries;
       switch (notification.moveType) {
-        case MoveType.move:
+        case .move:
           _onEntryRemoved(context, entries);
-        case MoveType.toBin:
+        case .toBin:
           if (!isBin) {
             _onEntryRemoved(context, entries);
           }
-        case MoveType.fromBin:
+        case .fromBin:
           if (isBin) {
             _onEntryRemoved(context, entries);
           } else {
             _onEntryRestored(entries);
           }
-        case MoveType.copy:
-        case MoveType.export:
+        case .copy:
+        case .export:
           break;
       }
     } else if (notification is PopupMenuOpenedNotification) {
@@ -600,7 +599,6 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
       // the popup menu button is disposed and menu items are ineffective,
       // so we make sure overlay stays visible
       _overlayVisible.value = true;
-      _videoActionDelegate.stopOverlayHidingTimer();
       dismissFeedback(context);
     } else if (notification is ToggleOverlayNotification) {
       _overlayVisible.value = notification.visible ?? !_overlayVisible.value;
@@ -677,7 +675,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   }
 
   Future<void> _goToCollection(CollectionFilter filter) async {
-    final isMainMode = context.read<ValueNotifier<AppMode>>().value == AppMode.main;
+    final isMainMode = context.read<ValueNotifier<AppMode>>().value == .main;
     if (!isMainMode) return;
 
     final baseCollection = collection;
@@ -685,17 +683,12 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
 
     await _onLeave();
     final uri = entryNotifier.value?.uri;
-    unawaited(Navigator.maybeOf(context)?.pushAndRemoveUntil(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: CollectionPage.routeName),
-        builder: (context) => CollectionPage(
-          source: baseCollection.source,
-          filters: {...baseCollection.filters, filter},
-          highlightTest: uri != null ? (entry) => entry.uri == uri : null,
-        ),
-      ),
-      (route) => false,
-    ));
+    CollectionPage.goToTopLevel(
+      context: context,
+      source: baseCollection.source,
+      filters: {...baseCollection.filters, filter},
+      highlightTest: uri != null ? (entry) => entry.uri == uri : null,
+    );
   }
 
   Future<void> _goToVerticalPage(int page) async {
@@ -711,7 +704,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
 
   void _onVerticalPageChanged(int page) {
     _currentVerticalPage.value = page;
-    _overrideSnackBarMargin();
+    _updateSnackBarMargin();
     final animate = context.read<Settings>().animate;
     switch (page) {
       case transitionPage:
@@ -797,6 +790,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
       final collectionEntries = collection!.sortedEntries;
       removedEntries.forEach((removedEntry) {
         // remove from collection
+        // TODO TLAD local collection removal w/o modifying `sortedEntries` so it can be `List.unmodifiable(...)`
         if (collectionEntries.remove(removedEntry)) return;
 
         // remove from burst
@@ -830,20 +824,25 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
       return;
     }
 
+    final oldEntry = entryNotifier.value;
     final newEntry = _currentEntryIndex < entries.length ? entries[_currentEntryIndex] : null;
-    if (entryNotifier.value == newEntry) return;
-    cleanEntryControllers(entryNotifier.value);
+    if (oldEntry == newEntry) return;
+
+    assert(newEntry == null || !newEntry.isDisposed, 'viewer shows entry after being disposed, entry=$newEntry');
+
+    cleanEntryControllers(oldEntry);
     entryNotifier.value = newEntry;
     _isEntryTracked = false;
     await pauseVideoControllers();
     await initEntryControllers(newEntry);
 
-    if (viewerController.isCasting) {
-      final entry = entryNotifier.value;
-      if (entry != null) {
-        await viewerController.castEntry(entry);
-      }
+    if (viewerController.isCasting && newEntry != null) {
+      await viewerController.castEntry(newEntry);
     }
+  }
+
+  void _onEntryChanged() {
+    _updateSnackBarMargin();
   }
 
   void _onPopInvoked() {
@@ -893,59 +892,78 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
     final entry = entryNotifier.value;
     if (entry != null && hasCollection) {
       context.read<HighlightInfo>().trackItem(
-            entry,
-            predicate: (v) => v < 1,
-            animate: false,
-          );
+        entry,
+        predicate: (v) => v < 1,
+        animate: false,
+      );
       context.read<ViewerEntryNotifier>().value = entry;
     }
   }
 
   Future<void> _onLeave() async {
-    // get the theme first, as the context is likely
-    // to be unmounted after the other async steps
-    final theme = Theme.of(context);
+    final systemUIReadyCompleter = Completer<bool>();
+    final isStatusBarVisibleNotifier = AvesApp.isAndroidStatusBarVisibleNotifier;
+    void onStatusBarVisibleChanged() async {
+      // cf below for explanation on transition delay
+      await Future.pause(const Duration(milliseconds: 50));
+      systemUIReadyCompleter.complete(isStatusBarVisibleNotifier.value);
+    }
+
+    final bool requestSystemUIChange;
+    if (isStatusBarVisibleNotifier.value) {
+      requestSystemUIChange = false;
+      systemUIReadyCompleter.complete(true);
+    } else {
+      requestSystemUIChange = true;
+      isStatusBarVisibleNotifier.addListener(onStatusBarVisibleChanged);
+    }
 
     await viewerController.stopCast();
 
     try {
       switch (settings.maxBrightness) {
-        case MaxBrightness.never:
-        case MaxBrightness.viewerOnly:
+        case .never:
+        case .viewerOnly:
           await AvesApp.screenBrightness?.resetApplicationScreenBrightness();
-        case MaxBrightness.always:
+        case .always:
           await AvesApp.screenBrightness?.setApplicationScreenBrightness(1);
       }
     } on PlatformException catch (e, stack) {
       // `screen_brightness` plugin may fail
       unawaited(reportService.recordError(e, stack));
     }
-    if (settings.keepScreenOn == KeepScreenOn.viewerOnly) {
+    if (settings.keepScreenOn == .viewerOnly) {
       await windowService.keepScreenOn(false);
     }
     await mediaSessionService.release();
-    await _showSystemUI(context, true);
-    AvesApp.setSystemUIStyle(theme);
+    if (requestSystemUIChange) {
+      await AvesApp.showSystemUI(true);
+    }
     if (!settings.useTvLayout) {
       await windowService.requestOrientation();
     }
-    // delay to prevent white/black flash on page transition
+    unawaited(mediaFetchService.clearDecoders());
+    unawaited(deviceService.requestGarbageCollection());
+
+    // as of Flutter v3.47.5, a white/black flash appears on page transition
     // from a viewer with a transparent background and no system UI
-    // to a regular page with system UI
-    await Future.delayed(const Duration(milliseconds: 50));
+    // to a regular page with system UI (tested on Android 15)
+    // so we wait until the system UI is ready
+    await systemUIReadyCompleter.future;
+    isStatusBarVisibleNotifier.removeListener(onStatusBarVisibleChanged);
   }
 
   // overlay
 
   Future<void> _initOverlay() async {
     final appMode = context.read<ValueNotifier<AppMode>>().value;
-    if (appMode == AppMode.screenSaver) {
+    if (appMode == .screenSaver) {
       _overlayVisible.value = false;
       await _onOverlayVisibleChanged(animate: false);
     } else {
       // wait for MaterialPageRoute.transitionDuration
       // to show overlay after hero animation is complete
-      await Future.delayed(ModalRoute.of(context)!.transitionDuration * timeDilation);
+      await Future.pause(ModalRoute.of(context)!.transitionDuration * timeDilation);
       await _onOverlayVisibleChanged();
     }
     _overlayInitialized = true;
@@ -957,8 +975,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
       if (_viewLocked.value) {
         await _startOverlayHidingTimer();
       } else {
-        await _showSystemUI(context, true);
-        AvesApp.setSystemUIStyle(Theme.of(context));
+        await AvesApp.showSystemUI(true);
       }
       if (animate) {
         await _overlayAnimationController.forward();
@@ -972,7 +989,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
         _frozenViewInsets = mediaQuery.viewInsets;
         _frozenViewPadding = mediaQuery.viewPadding;
       });
-      await _showSystemUI(context, false);
+      await AvesApp.showSystemUI(false);
       if (animate) {
         await _overlayAnimationController.reverse();
       } else {
@@ -987,11 +1004,10 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
 
   Future<void> _onViewLockedChanged() async {
     if (_viewLocked.value) {
-      await _showSystemUI(context, false);
+      await AvesApp.showSystemUI(false);
       await _startOverlayHidingTimer();
     } else {
-      await _showSystemUI(context, true);
-      AvesApp.setSystemUIStyle(Theme.of(context));
+      await AvesApp.showSystemUI(true);
       _stopOverlayHidingTimer();
       _overlayVisible.value = true;
     }
@@ -1004,18 +1020,4 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   }
 
   void _stopOverlayHidingTimer() => _overlayHidingTimer?.cancel();
-
-  Future<void> _showSystemUI(BuildContext context, bool show) async {
-    final appMode = context.read<ValueNotifier<AppMode>>().value;
-    if (appMode == AppMode.screenSaver) {
-      // as of Flutter v3.22.1, calls to `SystemChrome.setEnabledSystemUIMode` hang when app is used as a screen saver
-      return;
-    }
-
-    if (show) {
-      await AvesApp.showSystemUI();
-    } else {
-      await AvesApp.hideSystemUI();
-    }
-  }
 }

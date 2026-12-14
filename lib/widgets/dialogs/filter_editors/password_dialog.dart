@@ -1,16 +1,12 @@
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class PasswordDialog extends StatefulWidget {
+class const PasswordDialog({
+  super.key,
+  required final bool needConfirmation,
+}) extends StatefulWidget {
   static const routeName = '/dialog/password';
-
-  final bool needConfirmation;
-
-  const PasswordDialog({
-    super.key,
-    required this.needConfirmation,
-  });
 
   @override
   State<PasswordDialog> createState() => _PasswordDialogState();
@@ -39,7 +35,7 @@ class _PasswordDialogState extends State<PasswordDialog> {
   Widget build(BuildContext context) {
     return AvesDialog(
       content: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: .min,
         children: [
           Text(_confirming ? context.l10n.passwordDialogConfirm : context.l10n.passwordDialogEnter),
           Padding(
@@ -63,13 +59,9 @@ class _PasswordDialogState extends State<PasswordDialog> {
         final match = _firstPassword == password;
         Navigator.maybeOf(context)?.pop<String>(match ? password : null);
         if (!match) {
-          showDialog(
+          showWarningDialog(
             context: context,
-            builder: (context) => AvesDialog(
-              content: Text(context.l10n.genericFailureFeedback),
-              actions: const [OkButton()],
-            ),
-            routeSettings: const RouteSettings(name: AvesDialog.warningRouteName),
+            message: context.l10n.genericFailureFeedback,
           );
         }
       } else {

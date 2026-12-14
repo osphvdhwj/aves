@@ -1,6 +1,7 @@
 package deckers.thibault.aves.metadata.metadataextractor
 
 import android.util.Log
+import com.adobe.internal.xmp.options.ParseOptions
 import com.drew.imaging.png.PngChromaticities
 import com.drew.imaging.png.PngChunk
 import com.drew.imaging.png.PngChunkReader
@@ -19,11 +20,12 @@ import com.drew.lang.SequentialByteArrayReader
 import com.drew.lang.SequentialReader
 import com.drew.lang.StreamReader
 import com.drew.lang.StreamUtil
+import com.drew.lang.annotations.Nullable
 import com.drew.metadata.ErrorDirectory
 import com.drew.metadata.Metadata
 import com.drew.metadata.StringValue
-import com.drew.metadata.exif.ExifTiffHandler
 import com.drew.metadata.icc.IccReader
+import com.drew.metadata.iptc.IptcReader
 import com.drew.metadata.png.PngChromaticitiesDirectory
 import com.drew.metadata.png.PngDirectory
 import com.drew.metadata.xmp.XmpReader
@@ -35,9 +37,9 @@ import java.util.Locale
 import java.util.zip.InflaterInputStream
 import java.util.zip.ZipException
 
-// adapted from `PngMetadataReader` to:
-// - prevent OOM from reading large chunks. As of `metadata-extractor` v2.18.0, there is no way to customize the reader
-// without copying `desiredChunkTypes` and the whole `processChunk` function.
+// adapted from `metadata-extractor` v2.22.0 `PngMetadataReader` to:
+// - prevent OOM from reading large chunks (there is no way to customize the reader
+// without copying `desiredChunkTypes` and the whole `processChunk` function).
 // - parse `acTL` chunk to identify animated PNGs.
 object SafePngMetadataReader {
     private val LOG_TAG = LogUtils.createTag<SafePngMetadataReader>()
@@ -67,12 +69,12 @@ object SafePngMetadataReader {
     )
 
     @Throws(IOException::class, PngProcessingException::class)
-    fun readMetadata(inputStream: InputStream): Metadata {
+    fun readMetadata(inputStream: InputStream, xmpParseOptions: ParseOptions): Metadata {
         val chunks = PngChunkReader().extract(StreamReader(inputStream), desiredChunkTypes)
         val metadata = Metadata()
         for (chunk in chunks) {
             try {
-                processChunk(metadata, chunk)
+                processChunk(metadata, chunk, xmpParseOptions)
             } catch (e: Exception) {
                 metadata.addDirectory(ErrorDirectory("Exception reading PNG chunk: " + e.message))
             }
@@ -81,7 +83,7 @@ object SafePngMetadataReader {
     }
 
     @Throws(PngProcessingException::class, IOException::class)
-    private fun processChunk(metadata: Metadata, chunk: PngChunk) {
+    private fun processChunk(metadata: Metadata, chunk: PngChunk, xmpParseOptions: ParseOptions) {
         val chunkType = chunk.type
         val bytes = chunk.bytes
 
@@ -153,7 +155,7 @@ object SafePngMetadataReader {
             val reader: SequentialReader = SequentialByteArrayReader(bytes)
 
             // Profile Name is 1-79 bytes, followed by the 1 byte null character
-            val profileNameBytes = reader.getNullTerminatedBytes(79 + 1)
+            val profileNameBytes = reader.getNullTerminatedBytes(79 + 1, false)
             val directory = PngDirectory(PngChunkType.iCCP)
             directory.setStringValue(PngDirectory.TAG_ICC_PROFILE_NAME, StringValue(profileNameBytes, latin1Encoding))
             val compressionMethod = reader.int8
@@ -164,9 +166,9 @@ object SafePngMetadataReader {
                 val bytesLeft = bytes.size - (profileNameBytes.size + 1 + 1)
                 val compressedProfile = reader.getBytes(bytesLeft)
                 try {
-                    val inflateStream = InflaterInputStream(ByteArrayInputStream(compressedProfile))
-                    IccReader().extract(RandomAccessStreamReader(inflateStream), metadata, directory)
-                    inflateStream.close()
+                    InflaterInputStream(ByteArrayInputStream(compressedProfile)).use { inflateStream ->
+                        IccReader().extract(RandomAccessStreamReader(inflateStream), metadata, directory)
+                    }
                 } catch (zex: ZipException) {
                     directory.addError(String.format("Exception decompressing PNG iCCP chunk : %s", zex.message))
                     metadata.addDirectory(directory)
@@ -183,23 +185,34 @@ object SafePngMetadataReader {
             val reader: SequentialReader = SequentialByteArrayReader(bytes)
 
             // Keyword is 1-79 bytes, followed by the 1 byte null character
-            val keywordsv = reader.getNullTerminatedStringValue(79 + 1, latin1Encoding)
+            val keywordsv = reader.getNullTerminatedStringValue(79 + 1, latin1Encoding, false)
             val keyword = keywordsv.toString()
 
             // bytes left for text is:
             // total bytes length - (Keyword length + null byte)
             val bytesLeft = bytes.size - (keywordsv.bytes.size + 1)
-            val value = reader.getNullTerminatedStringValue(bytesLeft, latin1Encoding)
-            val textPairs: MutableList<KeyValuePair> = ArrayList()
-            textPairs.add(KeyValuePair(keyword, value))
-            val directory = PngDirectory(PngChunkType.tEXt)
-            directory.setObject(PngDirectory.TAG_TEXTUAL_DATA, textPairs)
-            metadata.addDirectory(directory)
+            val value = reader.getNullTerminatedStringValue(bytesLeft, latin1Encoding, false)
+            if (keyword == "Raw profile type iptc") {
+                val iptcBytes = decodeRawProfile(value.toString())
+                if (iptcBytes != null) {
+                    IptcReader().extract(SequentialByteArrayReader(iptcBytes), metadata, iptcBytes.size.toLong())
+                } else {
+                    val directory = PngDirectory(PngChunkType.tEXt)
+                    directory.addError("Could not decode IPTC raw profile data")
+                    metadata.addDirectory(directory)
+                }
+            } else {
+                val textPairs: MutableList<KeyValuePair> = ArrayList()
+                textPairs.add(KeyValuePair(keyword, value))
+                val directory = PngDirectory(PngChunkType.tEXt)
+                directory.setObject(PngDirectory.TAG_TEXTUAL_DATA, textPairs)
+                metadata.addDirectory(directory)
+            }
         } else if (chunkType == PngChunkType.zTXt) {
             val reader: SequentialReader = SequentialByteArrayReader(bytes)
 
             // Keyword is 1-79 bytes, followed by the 1 byte null character
-            val keywordsv = reader.getNullTerminatedStringValue(79 + 1, latin1Encoding)
+            val keywordsv = reader.getNullTerminatedStringValue(79 + 1, latin1Encoding, false)
             val keyword = keywordsv.toString()
             val compressionMethod = reader.int8
 
@@ -209,7 +222,9 @@ object SafePngMetadataReader {
             var textBytes: ByteArray? = null
             if (compressionMethod.toInt() == 0) {
                 try {
-                    textBytes = StreamUtil.readAllBytes(InflaterInputStream(ByteArrayInputStream(bytes, bytes.size - bytesLeft, bytesLeft)))
+                    InflaterInputStream(ByteArrayInputStream(bytes, bytes.size - bytesLeft, bytesLeft)).use { inflateStream ->
+                        textBytes = StreamUtil.readAllBytes(inflateStream)
+                    }
                 } catch (zex: ZipException) {
                     val directory = PngDirectory(PngChunkType.zTXt)
                     directory.addError(String.format("Exception decompressing PNG zTXt chunk with keyword \"%s\": %s", keyword, zex.message))
@@ -224,6 +239,15 @@ object SafePngMetadataReader {
                 if (keyword == "XML:com.adobe.xmp") {
                     // NOTE in testing images, the XMP has parsed successfully, but we are not extracting tags from it as necessary
                     XmpReader().extract(textBytes, metadata)
+                } else if (keyword == "Raw profile type iptc") {
+                    val iptcBytes = decodeRawProfile(String(textBytes, latin1Encoding))
+                    if (iptcBytes != null) {
+                        IptcReader().extract(SequentialByteArrayReader(iptcBytes), metadata, iptcBytes.size.toLong())
+                    } else {
+                        val directory = PngDirectory(PngChunkType.zTXt)
+                        directory.addError("Could not decode IPTC raw profile data")
+                        metadata.addDirectory(directory)
+                    }
                 } else {
                     val textPairs: MutableList<KeyValuePair> = ArrayList()
                     textPairs.add(KeyValuePair(keyword, StringValue(textBytes, latin1Encoding)))
@@ -236,24 +260,26 @@ object SafePngMetadataReader {
             val reader: SequentialReader = SequentialByteArrayReader(bytes)
 
             // Keyword is 1-79 bytes, followed by the 1 byte null character
-            val keywordsv = reader.getNullTerminatedStringValue(79 + 1, utf8Encoding)
+            val keywordsv = reader.getNullTerminatedStringValue(79 + 1, utf8Encoding, false)
             val keyword = keywordsv.toString()
             val compressionFlag = reader.int8
             val compressionMethod = reader.int8
             // TODO we currently ignore languageTagBytes and translatedKeywordBytes
-            val languageTagBytes = reader.getNullTerminatedBytes(bytes.size)
-            val translatedKeywordBytes = reader.getNullTerminatedBytes(bytes.size)
+            val languageTagBytes = reader.getNullTerminatedBytes(bytes.size, false)
+            val translatedKeywordBytes = reader.getNullTerminatedBytes(bytes.size, false)
 
             // bytes left for compressed text is:
             // total bytes length - (Keyword length + null byte + comp flag byte + comp method byte + lang length + null byte + translated length + null byte)
             val bytesLeft = bytes.size - (keywordsv.bytes.size + 1 + 1 + 1 + languageTagBytes.size + 1 + translatedKeywordBytes.size + 1)
             var textBytes: ByteArray? = null
             if (compressionFlag.toInt() == 0) {
-                textBytes = reader.getNullTerminatedBytes(bytesLeft)
+                textBytes = reader.getNullTerminatedBytes(bytesLeft, false)
             } else if (compressionFlag.toInt() == 1) {
                 if (compressionMethod.toInt() == 0) {
                     try {
-                        textBytes = StreamUtil.readAllBytes(InflaterInputStream(ByteArrayInputStream(bytes, bytes.size - bytesLeft, bytesLeft)))
+                        InflaterInputStream(ByteArrayInputStream(bytes, bytes.size - bytesLeft, bytesLeft)).use { inflateStream ->
+                            textBytes = StreamUtil.readAllBytes(inflateStream)
+                        }
                     } catch (zex: ZipException) {
                         val directory = PngDirectory(PngChunkType.iTXt)
                         directory.addError(String.format("Exception decompressing PNG iTXt chunk with keyword \"%s\": %s", keyword, zex.message))
@@ -273,6 +299,15 @@ object SafePngMetadataReader {
                 if (keyword == "XML:com.adobe.xmp") {
                     // NOTE in testing images, the XMP has parsed successfully, but we are not extracting tags from it as necessary
                     XmpReader().extract(textBytes, metadata)
+                } else if (keyword == "Raw profile type iptc") {
+                    val iptcBytes = decodeRawProfile(String(textBytes, utf8Encoding))
+                    if (iptcBytes != null) {
+                        IptcReader().extract(SequentialByteArrayReader(iptcBytes), metadata, iptcBytes.size.toLong())
+                    } else {
+                        val directory = PngDirectory(PngChunkType.iTXt)
+                        directory.addError("Could not decode IPTC raw profile data")
+                        metadata.addDirectory(directory)
+                    }
                 } else {
                     val textPairs: MutableList<KeyValuePair> = ArrayList()
                     textPairs.add(KeyValuePair(keyword, StringValue(textBytes, utf8Encoding)))
@@ -319,7 +354,7 @@ object SafePngMetadataReader {
             metadata.addDirectory(directory)
         } else if (chunkType == PngChunkType.eXIf) {
             try {
-                val handler = ExifTiffHandler(metadata, null, 0)
+                val handler = SafeExifTiffHandler(metadata, null, 0, xmpParseOptions)
                 TiffReader().processTiff(ByteArrayReader(bytes), handler, 0)
             } catch (ex: TiffProcessingException) {
                 val directory = PngDirectory(PngChunkType.eXIf)
@@ -331,5 +366,58 @@ object SafePngMetadataReader {
                 metadata.addDirectory(directory)
             }
         }
+    }
+
+    /**
+     * Decodes a "raw profile" as stored in a PNG text chunk. This format is used by ImageMagick/GIMP to embed
+     * binary data (such as IPTC) in PNG text chunks. The format is:
+     * <pre>
+     * \n
+     * &lt;type&gt;\n
+     * &lt;      length&gt;\n
+     * &lt;hex data&gt;\n
+    </pre> *
+     *
+     * @param rawProfile the raw profile string
+     * @return the decoded binary data, or `null` if the profile could not be decoded
+     */
+    @Nullable
+    private fun decodeRawProfile(rawProfile: String): ByteArray? {
+        val lines: Array<String?> = rawProfile.split("\\r\\n|\\r|\\n".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray()
+
+        if (lines.size < 3) {
+            return null
+        }
+
+        // Line 0 is empty, line 1 is the type identifier, line 2 is the length
+        val expectedByteCount: Int
+        try {
+            expectedByteCount = lines[2]!!.trim { it <= ' ' }.toInt()
+        } catch (_: NumberFormatException) {
+            return null
+        }
+
+        // Remaining lines are hex-encoded data
+        val hexBuilder = StringBuilder()
+        for (i in 3..<lines.size) {
+            hexBuilder.append(lines[i]!!.trim { it <= ' ' })
+        }
+
+        val hexString = hexBuilder.toString()
+        if (hexString.length != expectedByteCount * 2) {
+            return null
+        }
+
+        val result = ByteArray(expectedByteCount)
+        for (i in 0..<expectedByteCount) {
+            val high = hexString[i * 2].digitToIntOrNull(16) ?: -1
+            val low = hexString[i * 2 + 1].digitToIntOrNull(16) ?: -1
+            if (high == -1 || low == -1) {
+                return null
+            }
+            result[i] = ((high shl 4) or low).toByte()
+        }
+
+        return result
     }
 }

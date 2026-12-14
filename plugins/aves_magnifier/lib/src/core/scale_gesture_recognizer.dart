@@ -5,17 +5,12 @@ import 'package:aves_magnifier/src/pan/edge_hit_detector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
-class MagnifierGestureRecognizer extends ScaleGestureRecognizer {
-  final MagnifierGestureDetectorScope scope;
-  final ValueNotifier<TapDownDetails?> doubleTapDetails;
-
+class MagnifierGestureRecognizer({
+  super.debugOwner,
+  required final MagnifierGestureDetectorScope scope,
+  required final ValueNotifier<TapDownDetails?> doubleTapDetails,
+}) extends ScaleGestureRecognizer {
   EdgeHitDetector? hitDetector;
-
-  MagnifierGestureRecognizer({
-    super.debugOwner,
-    required this.scope,
-    required this.doubleTapDetails,
-  });
 
   Map<int, Offset> _pointerLocations = <int, Offset>{};
 
@@ -88,12 +83,12 @@ class MagnifierGestureRecognizer extends ScaleGestureRecognizer {
   @override
   void resolve(GestureDisposition disposition) {
     switch (disposition) {
-      case GestureDisposition.accepted:
+      case .accepted:
         // do not let super `ScaleGestureRecognizer` accept gestures
         // when it should yield to other recognizers
         final canAccept = _areMultiPointers() || _isPriorityGesture() || _canPanX() || _canPanY();
         super.resolve(canAccept ? GestureDisposition.accepted : GestureDisposition.rejected);
-      case GestureDisposition.rejected:
+      case .rejected:
         super.resolve(disposition);
     }
   }

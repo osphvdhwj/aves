@@ -1,38 +1,34 @@
 import 'package:aves/app_mode.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/favourites.dart';
-import 'package:aves/model/entry/extensions/images.dart';
 import 'package:aves/model/entry/extensions/location.dart';
 import 'package:aves/model/entry/extensions/multipage.dart';
 import 'package:aves/model/entry/extensions/props.dart';
-import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/viewer/debug/db.dart';
 import 'package:aves/widgets/viewer/debug/metadata.dart';
+import 'package:aves/widgets/viewer/debug/thumbnails.dart';
+import 'package:aves/widgets/viewer/debug/utils.dart';
 import 'package:aves/widgets/viewer/info/common.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class ViewerDebugPage extends StatelessWidget {
+class const ViewerDebugPage({
+  super.key,
+  required final AvesEntry entry,
+}) extends StatelessWidget {
   static const routeName = '/viewer/debug';
-
-  final AvesEntry entry;
-
-  const ViewerDebugPage({
-    super.key,
-    required this.entry,
-  });
 
   @override
   Widget build(BuildContext context) {
     final tabs = <(Tab, Widget)>[
       (const Tab(text: 'Entry'), _buildEntryTabView()),
-      if (context.select<ValueNotifier<AppMode>, bool>((vn) => vn.value != AppMode.view)) (const Tab(text: 'DB'), DbTab(entry: entry)),
-      (const Tab(icon: Icon(AIcons.android)), MetadataTab(entry: entry)),
-      (const Tab(icon: Icon(AIcons.image)), _buildThumbnailsTabView()),
+      if (context.select<ValueNotifier<AppMode>, bool>((vn) => vn.value != .view)) (const Tab(text: 'DB'), DbTab(entry: entry)),
+      (const Tab(text: 'Metadata'), MetadataTab(entry: entry)),
+      (const Tab(text: 'Thumbs'), ThumbnailsTab(entry: entry)),
     ];
     return Directionality(
-      textDirection: TextDirection.ltr,
+      textDirection: .ltr,
       child: DefaultTabController(
         length: tabs.length,
         child: Scaffold(
@@ -53,18 +49,6 @@ class ViewerDebugPage extends StatelessWidget {
   }
 
   Widget _buildEntryTabView() {
-    String toDateValue(int? time, {int factor = 1}) {
-      var value = '$time';
-      if (time != null && time > 0) {
-        try {
-          value += ' (${DateTime.fromMillisecondsSinceEpoch(time * factor)})';
-        } catch (error) {
-          value += ' (invalid DateTime})';
-        }
-      }
-      return value;
-    }
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -75,13 +59,12 @@ class ViewerDebugPage extends StatelessWidget {
             'origin': '${entry.origin}',
             'contentId': '${entry.contentId}',
             'uri': entry.uri,
+            'mimeType': entry.mimeType,
             'path': entry.path ?? '',
             'directory': entry.directory ?? '',
-            'filenameWithoutExtension': entry.filenameWithoutExtension ?? '',
+            'fileNameWithoutExtension': entry.fileNameWithoutExtension ?? '',
             'extension': entry.extension ?? '',
             'sourceTitle': entry.sourceTitle ?? '',
-            'sourceMimeType': entry.sourceMimeType,
-            'mimeType': entry.mimeType,
             'isMissingAtPath': '${entry.isMissingAtPath}',
           },
         ),
@@ -90,16 +73,17 @@ class ViewerDebugPage extends StatelessWidget {
           info: {
             'trashed': '${entry.trashed}',
             'trashPath': '${entry.trashDetails?.path}',
-            'trashDateMillis': '${entry.trashDetails?.dateMillis}',
+            'trashDateMillis': ViewerDebugUtils.toDateValue(entry.trashDetails?.dateMillis),
           },
         ),
         const Divider(),
         InfoRowGroup(
           info: {
-            'catalogDateMillis': toDateValue(entry.catalogDateMillis),
-            'dateAddedSecs': toDateValue(entry.dateAddedSecs, factor: 1000),
-            'dateModifiedMillis': toDateValue(entry.dateModifiedMillis),
-            'sourceDateTakenMillis': toDateValue(entry.sourceDateTakenMillis),
+            'catalogDateMillis': ViewerDebugUtils.toDateValue(entry.catalogDateMillis, isUtc: entry.catalogDateIsUtc),
+            'catalogTimeZoneOffsetMinutes': '${entry.catalogTimeZoneOffsetMinutes}',
+            'dateAddedSecs': ViewerDebugUtils.toDateValue(entry.dateAddedSecs, factor: 1000),
+            'dateModifiedMillis': ViewerDebugUtils.toDateValue(entry.dateModifiedMillis),
+            'sourceDateTakenMillis': ViewerDebugUtils.toDateValue(entry.sourceDateTakenMillis),
             'bestDate': '${entry.bestDate}',
           },
         ),
@@ -108,7 +92,6 @@ class ViewerDebugPage extends StatelessWidget {
           info: {
             'width': '${entry.width}',
             'height': '${entry.height}',
-            'sourceRotationDegrees': '${entry.sourceRotationDegrees}',
             'rotationDegrees': '${entry.rotationDegrees}',
             'isRotated': '${entry.isRotated}',
             'isFlipped': '${entry.isFlipped}',
@@ -137,12 +120,14 @@ class ViewerDebugPage extends StatelessWidget {
             'isHdr': '${entry.isHdr}',
             'isMultiPage': '${entry.isMultiPage}',
             'isMotionPhoto': '${entry.isMotionPhoto}',
+            'isSlowMotion': '${entry.isSlowMotion}',
             'canEdit': '${entry.canEdit}',
             'canEditDate': '${entry.canEditDate}',
             'canEditTags': '${entry.canEditTags}',
             'canRotate': '${entry.canRotate}',
             'canFlip': '${entry.canFlip}',
             'tags': '${entry.tags}',
+            'c2paValidity': '${entry.c2paValidity}',
           },
         ),
         const Divider(),
@@ -155,34 +140,6 @@ class ViewerDebugPage extends StatelessWidget {
           },
         ),
       ],
-    );
-  }
-
-  Widget _buildThumbnailsTabView() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: entry.cachedThumbnails
-          .expand((provider) => [
-                Text('Thumb extent: ${provider.key.extent}'),
-                Center(
-                  child: Image(
-                    image: provider,
-                    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                      return Container(
-                        foregroundDecoration: const BoxDecoration(
-                          border: Border.fromBorderSide(BorderSide(
-                            color: Colors.amber,
-                            width: .1,
-                          )),
-                        ),
-                        child: child,
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ])
-          .toList(),
     );
   }
 }

@@ -3,10 +3,11 @@ package deckers.thibault.aves.metadata
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.os.Build
-import java.text.SimpleDateFormat
-import java.util.Date
+import deckers.thibault.aves.utils.TimeZones
+import java.time.Duration
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 
 object MediaMetadataRetrieverHelper {
     val allKeys = hashMapOf(
@@ -15,6 +16,7 @@ object MediaMetadataRetrieverHelper {
         MediaMetadataRetriever.METADATA_KEY_ARTIST to "Artist",
         MediaMetadataRetriever.METADATA_KEY_AUTHOR to "Author",
         MediaMetadataRetriever.METADATA_KEY_BITRATE to "Bitrate",
+        MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE to "Capture Framerate",
         MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER to "CD Track Number",
         MediaMetadataRetriever.METADATA_KEY_COMPILATION to "Compilation",
         MediaMetadataRetriever.METADATA_KEY_COMPOSER to "Composer",
@@ -34,9 +36,6 @@ object MediaMetadataRetrieverHelper {
         MediaMetadataRetriever.METADATA_KEY_YEAR to "Year",
         MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION to "Video Rotation",
     ).apply {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            put(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE, "Capture Framerate")
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             putAll(
                 hashMapOf(
@@ -67,9 +66,19 @@ object MediaMetadataRetrieverHelper {
                 )
             )
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            putAll(
+                hashMapOf(
+                    MediaMetadataRetriever.METADATA_KEY_BITS_PER_SAMPLE to "Bits Per Sample",
+                    MediaMetadataRetriever.METADATA_KEY_SAMPLERATE to "Sample Rate",
+                    MediaMetadataRetriever.METADATA_KEY_XMP_LENGTH to "XMP Length",
+                    MediaMetadataRetriever.METADATA_KEY_XMP_OFFSET to "XMP Offset",
+                )
+            )
+        }
     }
 
-    private val durationFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
+    private val DURATION_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.ROOT).withZone(TimeZones.UTC.toZoneId())
 
     // extensions
 
@@ -88,11 +97,21 @@ object MediaMetadataRetrieverHelper {
         if (value != null) save(value)
     }
 
-    fun MediaMetadataRetriever.getSafeDateMillis(tag: Int, save: (value: Long) -> Unit) {
+    fun MediaMetadataRetriever.getSafeFloat(tag: Int, save: (value: Float) -> Unit) {
+        val value = this.extractMetadata(tag)?.toFloatOrNull()
+        if (value != null) save(value)
+    }
+
+    fun MediaMetadataRetriever.getSafeDouble(tag: Int, save: (value: Double) -> Unit) {
+        val value = this.extractMetadata(tag)?.toDoubleOrNull()
+        if (value != null) save(value)
+    }
+
+    fun MediaMetadataRetriever.getSafeDateMillis(tag: Int, save: (value: Long, timeZoneOffsetMinutes: Int?) -> Unit) {
         val dateString = this.extractMetadata(tag)
-        val dateMillis = Metadata.parseVideoMetadataDate(dateString)
+        val [dateMillis, timeZoneOffsetMinutes] = Metadata.parseVideoMetadataDate(dateString)
         // some entries have an invalid default date (19040101T000000.000Z) that is before Epoch time
-        if (dateMillis > 0) save(dateMillis)
+        if (dateMillis > 0) save(dateMillis, timeZoneOffsetMinutes)
     }
 
     private fun formatBitrate(size: Long): String {
@@ -127,7 +146,7 @@ object MediaMetadataRetrieverHelper {
 
                 MediaMetadataRetriever.METADATA_KEY_DURATION -> {
                     val dateMillis = value.toLongOrNull() ?: 0
-                    if (dateMillis > 0) durationFormat.format(Date(dateMillis)) else null
+                    if (dateMillis > 0) LocalTime.ofNanoOfDay(Duration.ofMillis(dateMillis).toNanos()).format(DURATION_FORMAT) else null
                 }
 
                 MediaMetadataRetriever.METADATA_KEY_COLOR_RANGE -> {
@@ -164,7 +183,7 @@ object MediaMetadataRetrieverHelper {
 
                 MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER -> if (value != "0/0") value else null
                 MediaMetadataRetriever.METADATA_KEY_DATE -> {
-                    val dateMillis = Metadata.parseVideoMetadataDate(value)
+                    val [dateMillis, _] = Metadata.parseVideoMetadataDate(value)
                     // some entries have an invalid default date (19040101T000000.000Z) that is before Epoch time
                     if (dateMillis > 0) value else null
                 }

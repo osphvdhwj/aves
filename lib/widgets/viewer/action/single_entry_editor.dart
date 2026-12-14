@@ -7,17 +7,25 @@ import 'package:aves/model/entry/extensions/location.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves/widgets/common/action_mixins/entry_editor.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/action_mixins/permission_aware.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-mixin SingleEntryEditorMixin on FeedbackMixin, PermissionAwareMixin {
-  bool _isMainMode(BuildContext context) => context.read<ValueNotifier<AppMode>>().value == AppMode.main;
+mixin SingleEntryEditorMixin on FeedbackMixin, PermissionAwareMixin, EntryEditorMixin {
+  bool _isMainMode(BuildContext context) => context.read<ValueNotifier<AppMode>>().value == .main;
 
-  Future<void> edit(BuildContext context, AvesEntry targetEntry, Future<Set<EntryDataType>> Function() apply) async {
+  Future<void> edit(
+    BuildContext context,
+    AvesEntry targetEntry,
+    Future<Set<EntryDataType>> Function() applyOp, {
+    bool shouldCheckUndatedItems = true,
+  }) async {
     if (!await checkStoragePermission(context, {targetEntry})) return;
+
+    if (shouldCheckUndatedItems && !await checkUndatedItems(context, {targetEntry})) return;
 
     // check before applying, because it relies on provider
     // but the widget tree may be disposed if the user navigated away
@@ -27,15 +35,17 @@ mixin SingleEntryEditorMixin on FeedbackMixin, PermissionAwareMixin {
     final source = context.read<CollectionSource?>();
     source?.pauseMonitoring();
 
-    final dataTypes = await apply();
+    String? obsoleteCountryCode = targetEntry.addressDetails?.countryCode;
+    String? obsoleteStateCode = targetEntry.addressDetails?.stateCode;
+    Set<String> obsoleteTags = targetEntry.tags;
+
+    final dataTypes = await applyOp();
     final success = dataTypes.isNotEmpty;
     try {
       if (success) {
         if (isMainMode && source != null) {
-          Set<String> obsoleteTags = targetEntry.tags;
-          String? obsoleteCountryCode = targetEntry.addressDetails?.countryCode;
-          String? obsoleteStateCode = targetEntry.addressDetails?.stateCode;
-
+          // we need to wait entry refreshing, as some fields like file size
+          // may be modified, and are essential for further chained edits
           await source.refreshEntries({targetEntry}, dataTypes);
 
           // invalidate filters derived from values before edition
@@ -54,15 +64,19 @@ mixin SingleEntryEditorMixin on FeedbackMixin, PermissionAwareMixin {
           const background = false;
           const persist = false;
           await targetEntry.refresh(background: background, persist: persist, dataTypes: dataTypes);
-          await targetEntry.catalog(background: background, force: dataTypes.contains(EntryDataType.catalog), persist: persist);
-          await targetEntry.locate(background: background, force: dataTypes.contains(EntryDataType.address), geocoderLocale: settings.appliedLocale);
+          await targetEntry.catalog(background: background, force: dataTypes.contains(EntryDataType.catalog), persistSourceFields: persist);
+          await targetEntry.locate(
+            background: background,
+            force: dataTypes.contains(EntryDataType.address),
+            geocoderLocale: settings.avesLocale,
+          );
         }
         showFeedback(context, FeedbackType.info, l10n.genericSuccessFeedback);
       } else {
         showFeedback(context, FeedbackType.warn, l10n.genericFailureFeedback);
       }
-    } catch (e, stack) {
-      await reportService.recordError(e, stack);
+    } catch (error, stack) {
+      await reportService.recordError(error, stack);
     }
     source?.resumeMonitoring();
   }

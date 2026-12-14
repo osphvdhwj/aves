@@ -10,20 +10,16 @@ import 'package:aves/widgets/common/providers/media_query_data_provider.dart';
 import 'package:aves/widgets/filter_grids/common/filter_nav_page.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class MoveButton extends ChooserQuickButton<String> {
-  final bool copy;
-
-  const MoveButton({
-    super.key,
-    required this.copy,
-    required super.blurred,
-    super.onChooserValue,
-    required super.onPressed,
-  });
-
+class const MoveButton({
+  super.key,
+  required final bool copy,
+  required super.blurred,
+  super.onChooserValues,
+  required super.onPressed,
+}) extends ChooserQuickButton<String> {
   @override
   State<MoveButton> createState() => _MoveButtonState();
 }
@@ -57,7 +53,7 @@ class _MoveButtonState extends ChooserQuickButtonState<MoveButton, String> {
           scale: animation,
           alignment: chooserPosition == PopupMenuPosition.over ? Alignment.bottomCenter : Alignment.topCenter,
           child: AlbumQuickChooser(
-            valueNotifier: chooserValueNotifier,
+            valuesNotifier: chooserValuesNotifier,
             options: options,
             blurred: widget.blurred,
             chooserPosition: chooserPosition,

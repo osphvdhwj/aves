@@ -4,35 +4,25 @@ import 'package:aves/widgets/common/identity/buttons/overlay_button.dart';
 import 'package:aves/widgets/common/providers/media_query_data_provider.dart';
 import 'package:aves/widgets/settings/common/quick_actions/placeholder.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
-class AvailableActionPanel<T extends Object> extends StatelessWidget {
-  final List<T> allActions, quickActions;
-  final Listenable quickActionsChangeNotifier;
-  final ValueNotifier<bool> panelHighlight;
-  final ValueNotifier<T?> draggedQuickAction;
-  final ValueNotifier<T?> draggedAvailableAction;
-  final bool Function(T? action) removeQuickAction;
-  final Widget Function(BuildContext context, T action) actionIcon;
-  final String Function(BuildContext context, T action) actionText;
-
+// `T extends Object` because of `DragTarget` constraint
+class const AvailableActionPanel<T extends Object>({
+  super.key,
+  required final List<T> allActions,
+  required final List<T> quickActions,
+  required final Listenable quickActionsChangeNotifier,
+  required final ValueNotifier<bool> panelHighlight,
+  required final ValueNotifier<T?> draggedQuickAction,
+  required final ValueNotifier<T?> draggedAvailableAction,
+  required final bool Function(T? action) removeQuickAction,
+  required final Widget Function(BuildContext context, T action) actionIcon,
+  required final String Function(BuildContext context, T action) actionText,
+}) extends StatelessWidget {
   static const double spacing = 8;
   static const double runSpacing = 20;
   static const padding = EdgeInsets.symmetric(vertical: 16, horizontal: 8);
-
-  const AvailableActionPanel({
-    super.key,
-    required this.allActions,
-    required this.quickActions,
-    required this.quickActionsChangeNotifier,
-    required this.panelHighlight,
-    required this.draggedQuickAction,
-    required this.draggedAvailableAction,
-    required this.removeQuickAction,
-    required this.actionIcon,
-    required this.actionText,
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -50,13 +40,13 @@ class AvailableActionPanel<T extends Object> extends StatelessWidget {
       },
       onLeave: (data) => _setPanelHighlight(false),
       builder: (context, accepted, rejected) {
-        return AnimatedBuilder(
-          animation: Listenable.merge([quickActionsChangeNotifier, draggedAvailableAction]),
+        return ListenableBuilder(
+          listenable: Listenable.merge([quickActionsChangeNotifier, draggedAvailableAction]),
           builder: (context, child) {
             return Padding(
               padding: padding,
               child: Wrap(
-                alignment: WrapAlignment.spaceEvenly,
+                alignment: .spaceEvenly,
                 spacing: spacing,
                 runSpacing: runSpacing,
                 children: allActions.map((action) {
@@ -83,39 +73,37 @@ class AvailableActionPanel<T extends Object> extends StatelessWidget {
     BuildContext context,
     T action,
     Widget child,
-  ) =>
-      LongPressDraggable<T>(
-        feedback: MediaQueryDataProvider(
-          child: _buildActionButton(
-            context,
-            action,
-            showCaption: false,
-          ),
-        ),
-        data: action,
-        dragAnchorStrategy: (draggable, context, position) {
-          return childDragAnchorStrategy(draggable, context, position) + Offset(0, OverlayButton.getSize(context));
-        },
-        maxSimultaneousDrags: 1,
-        onDragStarted: () => _setDraggedAvailableAction(action),
-        onDragEnd: (details) => _setDraggedAvailableAction(null),
-        delay: settings.longPressTimeout,
-        childWhenDragging: child,
-        child: child,
-      );
+  ) => LongPressDraggable<T>(
+    feedback: MediaQueryDataProvider(
+      child: _buildActionButton(
+        context,
+        action,
+        showCaption: false,
+      ),
+    ),
+    data: action,
+    dragAnchorStrategy: (draggable, context, position) {
+      return childDragAnchorStrategy(draggable, context, position) + Offset(0, OverlayButton.getSize(context));
+    },
+    maxSimultaneousDrags: 1,
+    onDragStarted: () => _setDraggedAvailableAction(action),
+    onDragEnd: (details) => _setDraggedAvailableAction(null),
+    delay: settings.longPressTimeout,
+    childWhenDragging: child,
+    child: child,
+  );
 
   Widget _buildActionButton(
     BuildContext context,
     T action, {
     bool enabled = true,
     bool showCaption = true,
-  }) =>
-      CaptionedButton(
-        icon: actionIcon(context, action),
-        caption: actionText(context, action),
-        showCaption: showCaption,
-        onPressed: enabled ? () {} : null,
-      );
+  }) => CaptionedButton(
+    icon: actionIcon(context, action),
+    caption: actionText(context, action),
+    showCaption: showCaption,
+    onPressed: enabled ? () {} : null,
+  );
 
   void _setDraggedQuickAction(T? action) => draggedQuickAction.value = action;
 

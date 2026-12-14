@@ -1,8 +1,9 @@
 import 'package:aves/model/entry/entry.dart';
+import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/map/address_row.dart';
 import 'package:aves/widgets/map/date_row.dart';
 import 'package:aves_map/aves_map.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MapInfoRow extends StatelessWidget {
   final ValueNotifier<AvesEntry?> entryNotifier;
@@ -10,7 +11,7 @@ class MapInfoRow extends StatelessWidget {
   static const double iconPadding = 8.0;
   static const double _interRowPadding = 2.0;
 
-  const MapInfoRow({
+  const new({
     super.key,
     required this.entryNotifier,
   });
@@ -20,13 +21,12 @@ class MapInfoRow extends StatelessWidget {
     return ValueListenableBuilder<AvesEntry?>(
       valueListenable: entryNotifier,
       builder: (context, entry, child) {
-        final isPortrait = MediaQuery.orientationOf(context) == Orientation.portrait;
-        final content = isPortrait
+        final content = context.isPortrait
             ? [
                 Expanded(
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: .min,
+                    crossAxisAlignment: .start,
                     children: [
                       MapAddressRow(entry: entry),
                       const SizedBox(height: _interRowPadding),
@@ -45,7 +45,7 @@ class MapInfoRow extends StatelessWidget {
         return Opacity(
           opacity: entry != null ? 1 : 0,
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             children: [
               const SizedBox(width: iconPadding),
               const DotMarker(),

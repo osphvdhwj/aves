@@ -16,9 +16,9 @@ import 'package:aves_model/aves_model.dart';
 import 'package:aves_video/aves_video.dart';
 import 'package:collection/collection.dart';
 import 'package:floating/floating.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 // state controllers/monitors
@@ -68,9 +68,9 @@ mixin EntryViewControllerMixin<T extends StatefulWidget> on State<T> {
     if (!mounted) return null;
     final appMode = context.read<ValueNotifier<AppMode>>().value;
     switch (appMode) {
-      case AppMode.screenSaver:
+      case .screenSaver:
         return settings.screenSaverVideoPlayback;
-      case AppMode.slideshow:
+      case .slideshow:
         return settings.slideshowVideoPlayback;
       default:
         return null;
@@ -81,20 +81,20 @@ mixin EntryViewControllerMixin<T extends StatefulWidget> on State<T> {
     if (!isViewingImage) return false;
 
     switch (videoPlaybackOverride) {
-      case SlideshowVideoPlayback.skip:
+      case .skip:
         return false;
-      case SlideshowVideoPlayback.playMuted:
-      case SlideshowVideoPlayback.playWithSound:
+      case .playMuted:
+      case .playWithSound:
         return true;
       case null:
         break;
     }
 
     switch (settings.videoAutoPlayMode) {
-      case VideoAutoPlayMode.disabled:
+      case .disabled:
         return false;
-      case VideoAutoPlayMode.playMuted:
-      case VideoAutoPlayMode.playWithSound:
+      case .playMuted:
+      case .playWithSound:
         return true;
     }
   }
@@ -105,20 +105,20 @@ mixin EntryViewControllerMixin<T extends StatefulWidget> on State<T> {
     }
 
     switch (videoPlaybackOverride) {
-      case SlideshowVideoPlayback.skip:
-      case SlideshowVideoPlayback.playWithSound:
+      case .skip:
+      case .playWithSound:
         return false;
-      case SlideshowVideoPlayback.playMuted:
+      case .playMuted:
         return true;
       case null:
         break;
     }
 
     switch (settings.videoAutoPlayMode) {
-      case VideoAutoPlayMode.disabled:
-      case VideoAutoPlayMode.playWithSound:
+      case .disabled:
+      case .playWithSound:
         return false;
-      case VideoAutoPlayMode.playMuted:
+      case .playMuted:
         return true;
     }
   }
@@ -183,7 +183,7 @@ mixin EntryViewControllerMixin<T extends StatefulWidget> on State<T> {
       await _onPageChanged();
 
       if (entry.isMotionPhoto && shouldAutoPlayMotionPhoto) {
-        await Future.delayed(ADurations.motionPhotoAutoPlayDelay);
+        await Future.pause(ADurations.motionPhotoAutoPlayDelay);
         if (entry == entryNotifier.value) {
           multiPageController.page = 1;
         }
@@ -205,7 +205,7 @@ mixin EntryViewControllerMixin<T extends StatefulWidget> on State<T> {
     // video decoding may fail or have initial artifacts when the player initializes
     // during this widget initialization (because of the page transition and hero animation?)
     // so we play after a delay for increased stability
-    await Future.delayed(const Duration(milliseconds: 300) * timeDilation);
+    await Future.pause(const Duration(milliseconds: 300) * timeDilation);
 
     if (!videoController.isMuted && (videoController.entry.isAnimated || shouldAutoPlayVideoMuted)) {
       await videoController.mute(true);
@@ -232,6 +232,13 @@ mixin EntryViewControllerMixin<T extends StatefulWidget> on State<T> {
   Future<void> updatePictureInPicture(BuildContext context) async {
     if (!device.supportPictureInPicture) return;
 
+    final appMode = context.mounted ? context.read<ValueNotifier<AppMode>>().value : null;
+    if (appMode == .screenSaver) {
+      // `Floating` plugin is not bound to activity,
+      // and there is no user interaction in this mode anyway
+      return;
+    }
+
     if (context.mounted && settings.videoBackgroundMode == VideoBackgroundMode.pip) {
       final playingController = context.read<VideoConductor>().getPlayingController();
       if (playingController != null) {
@@ -256,10 +263,12 @@ mixin EntryViewControllerMixin<T extends StatefulWidget> on State<T> {
         );
 
         try {
-          final status = await Floating().enable(OnLeavePiP(
-            aspectRatio: pipAspectRatio,
-            sourceRectHint: sourceRectHint,
-          ));
+          final status = await Floating().enable(
+            OnLeavePiP(
+              aspectRatio: pipAspectRatio,
+              sourceRectHint: sourceRectHint,
+            ),
+          );
           debugPrint('Enabled picture-in-picture with status=$status');
           return;
         } on PlatformException catch (e, stack) {

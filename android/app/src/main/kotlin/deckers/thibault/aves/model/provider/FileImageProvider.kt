@@ -1,20 +1,30 @@
 package deckers.thibault.aves.model.provider
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.net.Uri
 import android.util.Log
 import android.webkit.MimeTypeMap
+import deckers.thibault.aves.metadata.metadataextractor.MetadataExtractorHelper
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.model.EntryFields
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.model.SourceEntry
+import deckers.thibault.aves.utils.FileUtils
+import deckers.thibault.aves.utils.FileUtils.getFileSize
 import deckers.thibault.aves.utils.LogUtils
 import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
 
 internal class FileImageProvider : ImageProvider() {
-    override fun fetchSingle(context: Context, uri: Uri, sourceMimeType: String?, allowUnsized: Boolean, callback: ImageOpCallback) {
-        var mimeType = sourceMimeType
+    override fun fetchSingle(
+        context: Context,
+        mimeTypeHint: String?,
+        uri: Uri,
+        allowUnsized: Boolean,
+        callback: ImageOpCallback,
+    ) {
+        var mimeType = mimeTypeHint
         val path = uri.path
 
         if (mimeType == null) {
@@ -35,12 +45,18 @@ internal class FileImageProvider : ImageProvider() {
             // try to guess by file preview read
             var sizeBytes: Long? = null
             try {
-                path?.let { sizeBytes = File(it).length() }
+                path?.let { sizeBytes = getFileSize(it) }
             } catch (e: SecurityException) {
                 callback.onFailure(e)
                 return
             }
-            mimeType = detectMimeType(context, uri, mimeType = null, sizeBytes)
+            mimeType = MetadataExtractorHelper.readMimeType(
+                context = context,
+                mimeType = null,
+                uri = uri,
+                path = path,
+                sizeBytes = sizeBytes
+            )
         }
 
         if (mimeType == null) {
@@ -57,7 +73,7 @@ internal class FileImageProvider : ImageProvider() {
                     entry.initFromFile(
                         path = path,
                         title = file.name,
-                        sizeBytes = file.length(),
+                        sizeBytes = getFileSize(path),
                         dateModifiedMillis = file.lastModified(),
                     )
                 }
@@ -68,27 +84,16 @@ internal class FileImageProvider : ImageProvider() {
         }
         entry.fillPreCatalogMetadata(context)
 
+        val fields = entry.toMap()
         if (allowUnsized || entry.isSized || entry.isSvg || entry.isVideo) {
-            callback.onSuccess(entry.toMap())
+            callback.onSuccess(fields)
         } else {
-            callback.onFailure(Exception("entry has no size"))
-        }
-    }
-
-    override fun delete(contextWrapper: ContextWrapper, uri: Uri, path: String?, mimeType: String) {
-        path ?: throw Exception("failed to delete file because path is null")
-
-        val file = File(path)
-        if (file.exists()) {
-            Log.d(LOG_TAG, "delete file at path=$path")
-            if (!file.delete()) {
-                throw Exception("failed to delete entry with uri=$uri path=$path")
-            }
+            callback.onFailure(Exception("entry is not sized, for fields=$fields"))
         }
     }
 
     override suspend fun renameSingle(
-        activity: Activity,
+        context: Context,
         mimeType: String,
         oldMediaUri: Uri,
         oldPath: String,
@@ -107,12 +112,14 @@ internal class FileImageProvider : ImageProvider() {
         )
     }
 
-    override fun scanPostMetadataEdit(context: Context, path: String, uri: Uri, mimeType: String, newFields: FieldMap, callback: ImageOpCallback) {
+    override fun scanPostMetadataEdit(context: Context, contentAddress: ContentAddress, newFields: FieldMap, callback: ImageOpCallback) {
+        val path = contentAddress.path ?: throw IllegalArgumentException("null path for $contentAddress")
+
         try {
             val file = File(path)
             if (file.exists()) {
                 newFields[EntryFields.DATE_MODIFIED_MILLIS] = file.lastModified()
-                newFields[EntryFields.SIZE_BYTES] = file.length()
+                newFields[EntryFields.SIZE_BYTES] = getFileSize(path)
             }
             callback.onSuccess(newFields)
         } catch (e: SecurityException) {
@@ -122,5 +129,46 @@ internal class FileImageProvider : ImageProvider() {
 
     companion object {
         private val LOG_TAG = LogUtils.createTag<MediaStoreImageProvider>()
+
+        fun insert(
+            targetDirPath: String,
+            targetFileName: String,
+            write: (OutputStream) -> Unit,
+        ): String {
+            val targetDir = File(targetDirPath)
+            targetDir.mkdirs()
+            if (!targetDir.exists()) {
+                throw Exception("failed to create directory at path=$targetDirPath")
+            }
+
+            val file = File(targetDir, targetFileName)
+            FileOutputStream(file).use(write)
+            return file.path
+        }
+
+        fun move(
+            sourceFile: File,
+            targetFile: File,
+            copy: Boolean,
+        ): String {
+            Log.d(LOG_TAG, "move file from path=$sourceFile to path=$targetFile")
+
+            if (targetFile.exists()) {
+                throw Exception("failed to move file because target file exists at path=$targetFile")
+            }
+
+            val targetDir = targetFile.parentFile
+            targetDir?.mkdirs()
+            if (targetDir == null || !targetDir.exists()) {
+                throw Exception("failed to create parent directory of file at path=$targetFile")
+            }
+
+            if (copy) {
+                FileUtils.copy(sourceFile, targetFile)
+            } else {
+                FileUtils.move(sourceFile, targetFile)
+            }
+            return targetFile.path
+        }
     }
 }

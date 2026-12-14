@@ -1,17 +1,13 @@
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pattern_lock/pattern_lock.dart';
 
-class PatternDialog extends StatefulWidget {
+class const PatternDialog({
+  super.key,
+  required final bool needConfirmation,
+}) extends StatefulWidget {
   static const routeName = '/dialog/pattern';
-
-  final bool needConfirmation;
-
-  const PatternDialog({
-    super.key,
-    required this.needConfirmation,
-  });
 
   @override
   State<PatternDialog> createState() => _PatternDialogState();
@@ -26,7 +22,7 @@ class _PatternDialogState extends State<PatternDialog> {
     final colorScheme = Theme.of(context).colorScheme;
     return AvesDialog(
       content: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: .min,
         children: [
           Text(_confirming ? context.l10n.patternDialogConfirm : context.l10n.patternDialogEnter),
           Padding(
@@ -54,13 +50,9 @@ class _PatternDialogState extends State<PatternDialog> {
         final match = _firstPattern == pattern;
         Navigator.maybeOf(context)?.pop<String>(match ? pattern : null);
         if (!match) {
-          showDialog(
+          showWarningDialog(
             context: context,
-            builder: (context) => AvesDialog(
-              content: Text(context.l10n.genericFailureFeedback),
-              actions: const [OkButton()],
-            ),
-            routeSettings: const RouteSettings(name: AvesDialog.warningRouteName),
+            message: context.l10n.genericFailureFeedback,
           );
         }
       } else {

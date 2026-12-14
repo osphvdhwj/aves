@@ -18,8 +18,8 @@ import deckers.thibault.aves.utils.LogUtils
 import java.io.IOException
 import java.util.Locale
 
-class SafeXmpReader : XmpReader() {
-    // adapted from `XmpReader` to detect and skip large extended XMP
+class SafeXmpReader(val parseOptions: ParseOptions) : XmpReader() {
+    // adapted from `metadata-extractor` v2.22.0 `XmpReader` to detect and skip large extended XMP
     override fun readJpegSegments(segments: Iterable<ByteArray>, metadata: Metadata, segmentType: JpegSegmentType) {
         val preambleLength = XMP_JPEG_PREAMBLE.length
         val extensionPreambleLength = XMP_EXTENSION_JPEG_PREAMBLE.length
@@ -61,7 +61,7 @@ class SafeXmpReader : XmpReader() {
         }
     }
 
-    // adapted from `XmpReader` to provide different parsing options
+    // adapted from `metadata-extractor` v2.22.0 `XmpReader` to provide different parsing options
     // and to detect large XMP when extracted directly (e.g. from Photoshop reader)
     override fun extract(xmpBytes: ByteArray, offset: Int, length: Int, metadata: Metadata, parentDirectory: Directory?) {
         val totalSize = xmpBytes.size
@@ -75,10 +75,10 @@ class SafeXmpReader : XmpReader() {
 
         try {
             val xmpMeta: XMPMeta = if (offset == 0 && length == totalSize) {
-                XMPMetaFactory.parseFromBuffer(xmpBytes, PARSE_OPTIONS)
+                XMPMetaFactory.parseFromBuffer(xmpBytes, parseOptions)
             } else {
                 val buffer = ByteBuffer(xmpBytes, offset, length)
-                XMPMetaFactory.parse(buffer.byteStream, PARSE_OPTIONS)
+                XMPMetaFactory.parse(buffer.byteStream, parseOptions)
             }
             directory.xmpMeta = xmpMeta
         } catch (e: XMPException) {
@@ -87,7 +87,7 @@ class SafeXmpReader : XmpReader() {
         if (!directory.isEmpty) metadata.addDirectory(directory)
     }
 
-    // adapted from `XmpReader` because original is private
+    // adapted from `metadata-extractor` v2.22.0 `XmpReader` because original is private
     private fun getExtendedXMPGUID(metadata: Metadata): String? {
         val xmpDirectories = metadata.getDirectoriesOfType(XmpDirectory::class.java)
         for (directory in xmpDirectories) {
@@ -100,14 +100,14 @@ class SafeXmpReader : XmpReader() {
                         return pi.value
                     }
                 }
-            } catch (e: XMPException) {
+            } catch (_: XMPException) {
                 // Fail silently here: we had a reading issue, not a decoding issue.
             }
         }
         return null
     }
 
-    // adapted from `XmpReader` to prevent large allocation
+    // adapted from `metadata-extractor` v2.22.0 `XmpReader` to prevent large allocation
     private fun processExtendedXMPChunk(metadata: Metadata, segmentBytes: ByteArray, extendedXMPGUID: String, extendedXMPBufferIn: ByteArray?, onDangerSize: (fullLength: Int) -> Unit): ByteArray? {
         var extendedXMPBuffer: ByteArray? = extendedXMPBufferIn
         val extensionPreambleLength = XMP_EXTENSION_JPEG_PREAMBLE.length
@@ -132,6 +132,17 @@ class SafeXmpReader : XmpReader() {
                     }
                     if (extendedXMPBuffer.size == fullLength) {
                         System.arraycopy(segmentBytes, totalOffset, extendedXMPBuffer, chunkOffset, segmentLength - totalOffset)
+                        val copyLength = segmentLength - totalOffset
+                        // Validate bounds before arraycopy to prevent ArrayIndexOutOfBoundsException.
+                        // Check for negative chunkOffset (from uint32 > Integer.MAX_VALUE) and use
+                        // subtraction instead of addition to avoid integer overflow.
+                        if (chunkOffset < 0 || chunkOffset > extendedXMPBuffer.size - copyLength) {
+                            val directory = XmpDirectory()
+                            directory.addError(String.format(Locale.ROOT, "Extended XMP chunk would write beyond buffer bounds (offset=%d, length=%d, buffer size=%d)", chunkOffset, copyLength, extendedXMPBuffer.size))
+                            metadata.addDirectory(directory)
+                        } else {
+                            System.arraycopy(segmentBytes, totalOffset, extendedXMPBuffer, chunkOffset, copyLength)
+                        }
                     } else {
                         val directory = XmpDirectory()
                         directory.addError(String.format(Locale.ROOT, "Inconsistent length for the Extended XMP buffer: %d instead of %d", fullLength, extendedXMPBuffer.size))
@@ -159,15 +170,33 @@ class SafeXmpReader : XmpReader() {
         private val LOG_TAG = LogUtils.createTag<SafeXmpReader>()
 
         // arbitrary size to detect extended XMP that may yield an OOM
-        const val SEGMENT_TYPE_SIZE_DANGER_THRESHOLD = 3 * (1 shl 20) // MB
+        const val SEGMENT_TYPE_SIZE_DANGER_THRESHOLD = 3 * (1 shl 20) // MiB
 
-        // tighter node limits for faster loading
-        val PARSE_OPTIONS: ParseOptions = ParseOptions().setXMPNodesToLimit(
-            mapOf(
-                "photoshop:DocumentAncestors" to 200,
-                "xmpMM:History" to 200,
-            )
+        // known nodes that may be found in large numbers, which makes parsing slower and use more heap,
+        // e.g. a small JPEG with many dabs in many masks can make `XMPMetaParser` use over 100 MB of memory
+        private val RISKY_NODES = setOf(
+            "crs:CircularGradientBasedCorrections",
+            "crs:GradientBasedCorrections",
+            "crs:Look",
+            "crs:MaskGroupBasedCorrections",
+            "crs:PaintBasedCorrections",
+            "crs:RetouchAreas",
+
+            "crs:CorrectionMasks",
+            "crs:CorrectionRangeMask",
+            "crs:Dabs",
+            "crs:Gesture",
+            "crs:Masks",
+
+            "photoshop:DocumentAncestors",
+            "xmpMM:History",
         )
+
+        // show risky nodes with a conservative limit, as they could be nested into each other
+        val MAXIMAL_PARSE_OPTIONS: ParseOptions = ParseOptions().setXMPNodesToLimit(RISKY_NODES.associateWith { 20 })
+
+        // skip risky nodes entirely
+        val MINIMAL_PARSE_OPTIONS: ParseOptions = ParseOptions().setXMPNodesToLimit(RISKY_NODES.associateWith { 0 })
 
         private const val XMP_JPEG_PREAMBLE = "http://ns.adobe.com/xap/1.0/\u0000"
         private const val XMP_EXTENSION_JPEG_PREAMBLE = "http://ns.adobe.com/xmp/extension/\u0000"

@@ -1,47 +1,47 @@
-import 'package:aves/widgets/common/basic/draggable_scrollbar/arrow_clipper.dart';
+import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/basic/draggable_scrollbar/scrollbar.dart';
-import 'package:flutter/material.dart';
+import 'package:aves/widgets/common/identity/aves_page_bar.dart';
+import 'package:material_ui/material_ui.dart';
 
-const double avesScrollThumbHeight = 48;
+class AvesScrollThumb {
+  static const thumbSize = Size.square(kMinInteractiveDimension);
 
-// height and background color do not change
-// so we do not rely on the builder props
-ScrollThumbBuilder avesScrollThumbBuilder({
-  required double height,
-  required Color backgroundColor,
-}) {
-  final scrollThumb = Container(
-    decoration: const BoxDecoration(
-      color: Colors.black26,
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-    ),
-    height: height,
-    margin: _margin,
-    padding: _padding,
-    child: ClipPath(
-      clipper: ArrowClipper(),
-      child: Container(
-        width: _width,
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
+  static ScrollThumbBuilder builder(BuildContext context) {
+    final iconColor = Theme.of(context).bottomNavigationBarTheme.unselectedIconTheme?.color;
+    final scrollThumb = SizedBox.fromSize(
+      size: thumbSize,
+      child: Align(
+        alignment: .centerEnd,
+        child: AvesPageBar(
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          builder: (context, child) => child!,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: IconTheme.merge(
+              data: IconThemeData(
+                size: 16,
+                color: iconColor,
+              ),
+              child: const Column(
+                mainAxisAlignment: .center,
+                children: [
+                  Icon(AIcons.up),
+                  Icon(AIcons.down),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
-    ),
-  );
-  return (backgroundColor, thumbAnimation, labelAnimation, height, {labelText}) {
-    return DraggableScrollbar.buildScrollThumbAndLabel(
-      scrollThumb: scrollThumb,
-      backgroundColor: backgroundColor,
-      thumbAnimation: thumbAnimation,
-      labelAnimation: labelAnimation,
-      labelText: labelText,
     );
-  };
+
+    return (thumbAnimation, labelAnimation, height, {labelText}) {
+      return DraggableScrollbar.buildScrollThumbAndLabel(
+        scrollThumb: scrollThumb,
+        thumbAnimation: thumbAnimation,
+        labelAnimation: labelAnimation,
+        labelText: labelText,
+      );
+    };
+  }
 }
-
-const _margin = EdgeInsetsDirectional.only(end: 1);
-const _padding = EdgeInsets.all(2);
-const _width = 20.0;
-
-double get avesScrollThumbWidth => _width + _padding.horizontal + _margin.horizontal;

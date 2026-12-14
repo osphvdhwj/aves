@@ -7,15 +7,16 @@ import 'package:aves/widgets/common/basic/popup/menu_row.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/map/buttons/button.dart';
 import 'package:aves/widgets/common/map/buttons/coordinate_filter.dart';
+import 'package:aves/widgets/common/map/buttons/item_track_toggler.dart';
 import 'package:aves/widgets/common/map/compass.dart';
 import 'package:aves/widgets/common/map/map_action_delegate.dart';
 import 'package:aves/widgets/common/providers/map_theme_provider.dart';
 import 'package:aves_map/aves_map.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class MapButtonPanel extends StatefulWidget {
@@ -23,7 +24,7 @@ class MapButtonPanel extends StatefulWidget {
   final ValueNotifier<ZoomedBounds> boundsNotifier;
   final void Function(BuildContext context)? openMapPage;
 
-  const MapButtonPanel({
+  const new({
     super.key,
     required this.controller,
     required this.boundsNotifier,
@@ -54,8 +55,7 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
   @override
   Widget build(BuildContext context) {
     final showCoordinateFilter = context.select<MapThemeData, bool>((v) => v.showCoordinateFilter);
-    final visualDensity = context.select<MapThemeData, VisualDensity>((v) => v.visualDensity);
-    final double padding = 8 + visualDensity.horizontal * 2;
+    final double padding = context.select<MapThemeData, double>((v) => v.buttonPadding);
 
     Widget? topLeftButton = _buildNavigationButton(context);
     Widget? topRightButton = _buildTopRightButton(context);
@@ -73,12 +73,12 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
                 left: padding,
                 right: padding,
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: .start,
                   children: [
                     Padding(
                       padding: EdgeInsets.only(top: padding),
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                        mainAxisSize: .min,
                         children: [
                           if (topLeftButton != null) ...[
                             topLeftButton,
@@ -106,7 +106,7 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
                             SizedBox(height: padding),
                           ],
                           // key is expected by test driver
-                          _buildActionButton(context, MapAction.selectStyle, buttonKey: const Key('map-menu-layers')),
+                          _buildActionButton(context, MapAction.selectStyle),
                         ],
                       ),
                     ),
@@ -117,7 +117,7 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
                 right: padding,
                 bottom: padding,
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  mainAxisSize: .min,
                   children: [
                     _buildActionButton(context, MapAction.zoomIn),
                     SizedBox(height: padding),
@@ -135,7 +135,7 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
   Widget? _buildNavigationButton(BuildContext context) {
     Widget? child;
     switch (context.select<MapThemeData, MapNavigationButton>((v) => v.navigationButton)) {
-      case MapNavigationButton.back:
+      case .back:
         if (!settings.useTvLayout) {
           child = MapOverlayButton.icon(
             icon: const BackButtonIcon(),
@@ -143,13 +143,13 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           );
         }
-      case MapNavigationButton.close:
+      case .close:
         child = MapOverlayButton.icon(
           icon: const CloseButtonIcon(),
           onPressed: SystemNavigator.pop,
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
         );
-      case MapNavigationButton.map:
+      case .map:
         final _openMapPage = widget.openMapPage;
         if (_openMapPage != null) {
           child = MapOverlayButton.icon(
@@ -158,7 +158,7 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
             tooltip: context.l10n.openMapPageTooltip,
           );
         }
-      case MapNavigationButton.none:
+      case .none:
         break;
     }
     if (child != null) {
@@ -173,33 +173,28 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
     final actions = [
       MapAction.openMapApp,
       MapAction.addShortcut,
+      MapAction.toggleItemTrack,
     ].where((action) => _actionDelegate.isVisible(context, action)).toList();
 
     Widget? child;
     if (actions.length == 1) {
       child = _buildActionButton(context, actions.first, heroTag: heroTag);
     } else if (actions.length > 1) {
-      child = MapOverlayButton(builder: (context, visualDensity, child) {
-        final animations = context.read<Settings>().accessibilityAnimations;
-        return PopupMenuButton<MapAction>(
-          itemBuilder: (context) => actions
-              .map((action) => PopupMenuItem(
-                    value: action,
-                    child: MenuRow(
-                      text: action.getText(context),
-                      icon: action.getIcon(),
-                    ),
-                  ))
-              .toList(),
-          onSelected: (action) async {
-            // wait for the popup menu to hide before proceeding with the action
-            await Future.delayed(animations.popUpAnimationDelay * timeDilation);
-            _actionDelegate.onActionSelected(context, action);
-          },
-          iconSize: MapOverlayButton.iconSize(visualDensity),
-          popUpAnimationStyle: animations.popUpAnimationStyle,
-        );
-      });
+      child = MapOverlayButton(
+        builder: (context, visualDensity, child) {
+          final animations = context.read<Settings>().accessibilityAnimations;
+          return PopupMenuButton<MapAction>(
+            itemBuilder: (context) => actions.map(_toMenuItem).toList(),
+            onSelected: (action) async {
+              // wait for the popup menu to hide before proceeding with the action
+              await Future.pause(animations.popUpAnimationDelay * timeDilation);
+              _actionDelegate.onActionSelected(context, action);
+            },
+            iconSize: MapOverlayButton.iconSize(visualDensity),
+            popUpAnimationStyle: animations.popUpAnimationStyle,
+          );
+        },
+      );
       child = _heroify(context, heroTag, child);
     }
     return child;
@@ -238,13 +233,23 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
     );
   }
 
-  Widget _buildActionButton(BuildContext context, MapAction action, {Key? buttonKey, String? heroTag}) {
-    final child = MapOverlayButton.icon(
-      buttonKey: buttonKey,
-      icon: action.getIcon(),
-      onPressed: () => _actionDelegate.onActionSelected(context, action),
-      tooltip: action.getText(context),
-    );
+  // key is expected by test driver
+  Key _getActionKey(MapAction action) => Key('map-menu-${action.name}');
+
+  Widget _buildActionButton(BuildContext context, MapAction action, {String? heroTag}) {
+    final Widget child;
+    void onPressed() => _actionDelegate.onActionSelected(context, action);
+    switch (action) {
+      case .toggleItemTrack:
+        child = MapItemTrackToggler(onPressed: onPressed);
+      default:
+        child = MapOverlayButton.icon(
+          buttonKey: _getActionKey(action),
+          icon: action.getIcon(),
+          onPressed: onPressed,
+          tooltip: action.getText(context),
+        );
+    }
     return _heroify(context, heroTag ?? action.name, child);
   }
 
@@ -260,5 +265,20 @@ class _MapButtonPanelState extends State<MapButtonPanel> {
       }
     }
     return child;
+  }
+
+  PopupMenuItem<MapAction> _toMenuItem(MapAction action) {
+    final Widget child;
+    switch (action) {
+      case .toggleItemTrack:
+        child = const MapItemTrackToggler(isMenuItem: true);
+      default:
+        child = MenuRow(text: action.getText(context), icon: action.getIcon());
+    }
+    return PopupMenuItem(
+      key: _getActionKey(action),
+      value: action,
+      child: child,
+    );
   }
 }

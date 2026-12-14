@@ -20,6 +20,7 @@ import 'package:aves/widgets/common/identity/empty.dart';
 import 'package:aves/widgets/common/providers/filter_group_provider.dart';
 import 'package:aves/widgets/common/providers/query_provider.dart';
 import 'package:aves/widgets/common/providers/selection_provider.dart';
+import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/dialogs/filter_editors/create_group_dialog.dart';
 import 'package:aves/widgets/filter_grids/common/action_delegates/tag_set.dart';
 import 'package:aves/widgets/filter_grids/common/app_bar.dart';
@@ -27,14 +28,15 @@ import 'package:aves/widgets/filter_grids/common/enums.dart';
 import 'package:aves/widgets/filter_grids/common/filter_grid_page.dart';
 import 'package:aves/widgets/filter_grids/tags_page.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 Future<TagBaseFilter?> pickTag({
   required BuildContext context,
-  required Iterable<ChipType> chipTypes,
+  required Set<ChipType> chipTypes,
   required Uri? initialGroup,
+  GroupUriPredicate? isValidGroupPick,
 }) async {
   final source = context.read<CollectionSource>();
   if (source.targetScope != CollectionSource.fullScope) {
@@ -43,13 +45,14 @@ Future<TagBaseFilter?> pickTag({
     source.canAnalyze = true;
     await source.init(scope: CollectionSource.fullScope);
   }
-  return await Navigator.maybeOf(context)?.push(
-    MaterialPageRoute<TagBaseFilter>(
+  return await Navigator.maybeOf(context)?.push<TagBaseFilter>(
+    MaterialPageRoute(
       settings: const RouteSettings(name: _TagPickPage.routeName),
       builder: (context) => _TagPickPage(
         source: source,
         chipTypes: chipTypes,
         initialGroup: initialGroup,
+        isValidGroupPick: isValidGroupPick,
       ),
     ),
   );
@@ -59,13 +62,15 @@ class _TagPickPage extends StatefulWidget {
   static const routeName = '/tag_pick';
 
   final CollectionSource source;
-  final Iterable<ChipType> chipTypes;
+  final Set<ChipType> chipTypes;
   final Uri? initialGroup;
+  final GroupUriPredicate? isValidGroupPick;
 
-  const _TagPickPage({
+  const new({
     required this.source,
     required this.chipTypes,
     required this.initialGroup,
+    required this.isValidGroupPick,
   });
 
   @override
@@ -74,13 +79,15 @@ class _TagPickPage extends StatefulWidget {
 
 class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
   final ValueNotifier<double> _appBarHeightNotifier = ValueNotifier(0);
-  final ValueNotifier<AppMode> _appModeNotifier = ValueNotifier(AppMode.pickFilterInternal);
+  final ValueNotifier<AppMode> _appModeNotifier = ValueNotifier(.pickFilterInternal);
 
   CollectionSource get source => widget.source;
 
-  Iterable<ChipType> get chipTypes => widget.chipTypes;
+  Set<ChipType> get chipTypes => widget.chipTypes;
 
   bool get isPickingGroup => chipTypes.length == 1 && chipTypes.contains(ChipType.group);
+
+  bool get canPickGroupFromCrumbLine => chipTypes.length == ChipType.values.length;
 
   String get title {
     final l10n = context.l10n;
@@ -110,35 +117,37 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
         child: Builder(
           // to access filter group provider from subtree context
           builder: (context) {
-            return Selector<Settings, ChipSortFactor>(
-              selector: (context, s) => s.tagSortFactor,
-              builder: (context, s, child) {
-                return StreamBuilder(
+            return Selector<Settings, (ChipSectionFactor, SortFactor)>(
+              selector: (context, s) => (s.tagSectionFactor, s.tagSortFactor),
+              builder: (context, _, child) {
+                return StreamBuilder<TagsChangedEvent>(
                   stream: source.eventBus.on<TagsChangedEvent>(),
-                  builder: (context, snapshot) {
+                  builder: (context, _) {
                     final groupUri = context.watch<FilterGroupNotifier>().value;
                     final gridItems = TagListPage.getGridItems(source, chipTypes, groupUri);
                     final scrollController = PrimaryScrollController.of(context);
+                    final actionDelegate = TagChipSetActionDelegate(gridItems);
                     return SelectionProvider<FilterGridItem<TagBaseFilter>>(
                       child: QueryProvider(
                         startEnabled: settings.getShowTitleQuery(context.currentRouteName!),
-                        child: FilterGridPage<TagBaseFilter>(
+                        child: FilterGridPage<TagBaseFilter, TagChipSetActionDelegate>(
                           settingsRouteKey: TagListPage.routeName,
+                          actionDelegate: actionDelegate,
                           appBar: FilterGridAppBar(
                             source: source,
                             title: title,
-                            actionDelegate: TagChipSetActionDelegate(gridItems),
+                            actionDelegate: actionDelegate,
                             actionsBuilder: _buildActions,
-                            isEmpty: false,
                             appBarHeightNotifier: _appBarHeightNotifier,
                             scrollController: scrollController,
+                            onGroupCrumbTap: canPickGroupFromCrumbLine ? _pickFilter : null,
                           ),
                           appBarHeightNotifier: _appBarHeightNotifier,
                           scrollController: scrollController,
-                          sections: TagListPage.groupToSections(gridItems),
+                          sections: TagListPage.groupToSections(context, gridItems),
                           newFilters: const {},
                           sortFactor: settings.tagSortFactor,
-                          showHeaders: false,
+                          showHeaders: settings.tagSectionFactor != ChipSectionFactor.none,
                           selectable: false,
                           emptyBuilder: () => isPickingGroup
                               ? EmptyContent(
@@ -175,16 +184,24 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
 
   Widget? _buildFab(BuildContext context) {
     return isPickingGroup
-        ? FloatingActionButton.extended(
-            onPressed: () {
-              final groupUri = context.read<FilterGroupNotifier>().value;
-              final filter = groupUri != null ? tagGrouping.uriToFilter(groupUri) : TagGroupFilter.root;
-              if (filter is TagBaseFilter) {
-                _pickFilter(context, filter);
-              }
+        ? Selector<FilterGroupNotifier, Uri?>(
+            selector: (context, v) => v.value,
+            builder: (context, groupUri, child) {
+              final isValid = widget.isValidGroupPick?.call(groupUri) ?? true;
+              return FloatingActionButton.extended(
+                onPressed: isValid
+                    ? () {
+                        final filter = groupUri != null ? tagGrouping.uriToFilter(groupUri) : TagGroupFilter.root;
+                        if (filter is TagBaseFilter) {
+                          _pickFilter(context, filter);
+                        }
+                      }
+                    : null,
+                backgroundColor: isValid ? null : Theme.of(context).disabledColor,
+                icon: const Icon(AIcons.apply),
+                label: Text(context.l10n.groupPickerUseThisGroupButton),
+              );
             },
-            icon: const Icon(AIcons.apply),
-            label: Text(context.l10n.groupPickerUseThisGroupButton),
           )
         : null;
   }
@@ -195,22 +212,19 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
     Selection<FilterGridItem<TagBaseFilter>> selection,
     TagChipSetActionDelegate actionDelegate,
   ) {
-    final itemCount = actionDelegate.allItems.length;
     final isSelecting = selection.isSelecting;
-    final selectedItems = selection.selectedItems;
-    final selectedFilters = selectedItems.map((v) => v.filter).toSet();
+    final selectedFilters = selection.selectedItems.map((v) => v.filter).toSet();
 
     bool isVisible(ChipSetAction action) => actionDelegate.isVisible(
-          action,
-          appMode: appMode,
-          isSelecting: isSelecting,
-          itemCount: itemCount,
-          selectedFilters: selectedFilters,
-        );
+      action,
+      appMode: appMode,
+      isSelecting: isSelecting,
+      selectedFilters: selectedFilters,
+    );
 
     void onActionSelected(ChipSetAction action) {
       switch (action) {
-        case ChipSetAction.createGroup:
+        case .createGroup:
           final parentGroupUri = context.read<FilterGroupNotifier>().value;
           _createGroup(parentGroupUri);
         default:
@@ -226,6 +240,7 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
           )
         : _buildMobileActions(
             context: context,
+            selectableItemCount: actionDelegate.allItems.length,
             isVisible: isVisible,
             onActionSelected: onActionSelected,
           );
@@ -237,7 +252,7 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
     required void Function(ChipSetAction action) onActionSelected,
   }) {
     return [
-      ...ChipSetActions.general,
+      ...ChipSetActions.appBarGeneral,
     ].where(isVisible).map((action) {
       return CaptionedButton(
         icon: action.getIcon(),
@@ -249,24 +264,27 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
 
   List<Widget> _buildMobileActions({
     required BuildContext context,
+    required int selectableItemCount,
     required bool Function(ChipSetAction action) isVisible,
     required void Function(ChipSetAction action) onActionSelected,
   }) {
     final animations = context.select<Settings, AccessibilityAnimations>((v) => v.accessibilityAnimations);
 
-    final quickActions = [
-      if (isPickingGroup) ChipSetAction.createGroup,
+    final quickActions = <ChipSetAction>[
+      if (isPickingGroup) .createGroup,
     ];
 
     // `null` items are converted to dividers
-    final menuActions = [
-      ...ChipSetActions.general,
+    final menuActions = <ChipSetAction?>[
+      ...ChipSetActions.appBarGeneral,
       null,
-      ChipSetAction.toggleTitleSearch,
+      .toggleTitleSearch,
     ];
 
     return [
-      ...quickActions.where(isVisible).map(
+      ...quickActions
+          .where(isVisible)
+          .map(
             (action) => IconButton(
               icon: action.getIcon(),
               onPressed: () => onActionSelected(action),
@@ -277,7 +295,12 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
         itemBuilder: (context) {
           return menuActions.where((v) => v == null || isVisible(v)).map((action) {
             if (action == null) return const PopupMenuDivider();
-            return FilterGridAppBar.toMenuItem(context, action, enabled: true);
+            return FilterGridAppBar.toMenuItem<TagBaseFilter>(
+              context,
+              action,
+              enabled: true,
+              selectableItemCount: selectableItemCount,
+            );
           }).toList();
         },
         onSelected: (action) async {
@@ -286,7 +309,7 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
           FocusManager.instance.primaryFocus?.unfocus();
 
           // wait for the popup menu to hide before proceeding with the action
-          await Future.delayed(animations.popUpAnimationDelay * timeDilation);
+          await Future.pause(animations.popUpAnimationDelay * timeDilation);
           onActionSelected(action);
         },
         popUpAnimationStyle: animations.popUpAnimationStyle,
@@ -295,7 +318,7 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
   }
 
   Future<void> _createGroup(Uri? parentGroupUri) async {
-    final uri = await showDialog<Uri>(
+    final uri = await showAvesDialog<Uri>(
       context: context,
       builder: (context) => CreateGroupDialog(grouping: tagGrouping, parentGroupUri: parentGroupUri),
       routeSettings: const RouteSettings(name: CreateGroupDialog.routeName),
@@ -303,7 +326,7 @@ class _TagPickPageState extends State<_TagPickPage> with FeedbackMixin {
     if (uri == null) return;
 
     // wait for the dialog to hide
-    await Future.delayed(ADurations.dialogTransitionLoose * timeDilation);
+    await Future.pause(ADurations.dialogTransitionLoose * timeDilation);
 
     _pickFilter(context, TagGroupFilter.empty(uri));
   }

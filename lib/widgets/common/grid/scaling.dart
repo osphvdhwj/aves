@@ -9,39 +9,24 @@ import 'package:aves/widgets/common/tile_extent_controller.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 // metadata to identify entry from RenderObject hit test during collection scaling
-class ScalerMetadata<T> {
-  final T item;
+class const ScalerMetadata<T>(final T item);
 
-  const ScalerMetadata(this.item);
-}
-
-class GridScaleGestureDetector<T> extends StatefulWidget {
-  final GlobalKey scrollableKey;
-  final TileLayout tileLayout;
-  final double Function(double width) heightForWidth;
-  final Widget Function(Offset center, Size tileSize, Widget child) gridBuilder;
-  final TileBuilder<T> scaledItemBuilder;
-  final MosaicItemBuilder mosaicItemBuilder;
-  final Object Function(T item)? highlightItem;
-  final Widget child;
-
-  const GridScaleGestureDetector({
-    super.key,
-    required this.scrollableKey,
-    required this.tileLayout,
-    required this.heightForWidth,
-    required this.gridBuilder,
-    required this.scaledItemBuilder,
-    required this.mosaicItemBuilder,
-    this.highlightItem,
-    required this.child,
-  });
-
+class const GridScaleGestureDetector<T>({
+  super.key,
+  required final GlobalKey scrollableKey,
+  required final TileLayout tileLayout,
+  required final double Function(double width) heightForWidth,
+  required final Widget Function(Offset center, Size tileSize, Widget child) gridBuilder,
+  required final TileBuilder<T> scaledItemBuilder,
+  required final MosaicItemBuilder mosaicItemBuilder,
+  final Object Function(T item)? highlightItem,
+  required final Widget child,
+}) extends StatefulWidget {
   @override
   State<GridScaleGestureDetector<T>> createState() => _GridScaleGestureDetectorState<T>();
 }
@@ -120,14 +105,21 @@ class _GridScaleGestureDetectorState<T> extends State<GridScaleGestureDetector<T
     if (metadata is! ScalerMetadata<T>) return;
     _metadata = metadata;
 
+    Size? startSize;
     switch (tileLayout) {
-      case TileLayout.mosaic:
-        _startSize = Size.square(tileExtentController.extentNotifier.value);
-      case TileLayout.grid:
-      case TileLayout.list:
-        _startSize = renderMetaData.size;
+      case .mosaic:
+        startSize = Size.square(tileExtentController.extentNotifier.value);
+      case .grid:
+      case .list:
+        startSize = renderMetaData.size;
+      case .calendar:
+        // no scaling
+        break;
     }
-    _scaledSizeNotifier = ValueNotifier(_startSize!);
+    _startSize = startSize;
+    if (startSize == null) return;
+
+    _scaledSizeNotifier = ValueNotifier(startSize);
 
     // not the same as `MediaQuery` metrics, because of screen insets/padding
     final scrollViewRect = scrollableBox.localToGlobal(Offset.zero) & scrollableBox.size;
@@ -136,10 +128,11 @@ class _GridScaleGestureDetectorState<T> extends State<GridScaleGestureDetector<T
     _extentMin = tileExtentController.effectiveExtentMin;
     _extentMax = tileExtentController.effectiveExtentMax;
 
-    final halfSize = _startSize! / 2;
+    final halfSize = startSize / 2;
+    OverlayEntry? overlayEntry;
     switch (tileLayout) {
-      case TileLayout.mosaic:
-        _overlayEntry = OverlayEntry(
+      case .mosaic:
+        overlayEntry = OverlayEntry(
           builder: (context) => MosaicScaleOverlay(
             contentRect: contentRect,
             spacing: tileExtentController.spacing,
@@ -148,10 +141,10 @@ class _GridScaleGestureDetectorState<T> extends State<GridScaleGestureDetector<T
             itemBuilder: widget.mosaicItemBuilder,
           ),
         );
-      case TileLayout.grid:
-      case TileLayout.list:
+      case .grid:
+      case .list:
         final tileCenter = renderMetaData.localToGlobal(Offset(halfSize.width, halfSize.height));
-        _overlayEntry = OverlayEntry(
+        overlayEntry = OverlayEntry(
           builder: (context) => TileExtentControllerProvider(
             controller: tileExtentController,
             child: FixedExtentScaleOverlay(
@@ -163,37 +156,49 @@ class _GridScaleGestureDetectorState<T> extends State<GridScaleGestureDetector<T
               builder: (scaledTileSize) => SizedBox.fromSize(
                 size: scaledTileSize,
                 child: GridTheme(
-                  extent: tileLayout == TileLayout.grid ? scaledTileSize.width : scaledTileSize.height,
+                  extent: tileLayout == .grid ? scaledTileSize.width : scaledTileSize.height,
                   child: widget.scaledItemBuilder(_metadata!.item, scaledTileSize),
                 ),
               ),
             ),
           ),
         );
+      case .calendar:
+        // no scaling
+        break;
     }
-    Overlay.of(scrollableContext).insert(_overlayEntry!);
+    _overlayEntry = overlayEntry;
+    if (overlayEntry != null) {
+      Overlay.of(scrollableContext).insert(overlayEntry);
+    }
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details) {
-    if (_scaledSizeNotifier == null) return;
+    final startSize = _startSize;
+    final scaledSizeNotifier = _scaledSizeNotifier;
+    if (startSize == null || scaledSizeNotifier == null) return;
 
     final s = details.scale;
     switch (tileLayout) {
-      case TileLayout.mosaic:
-      case TileLayout.grid:
-        final scaledWidth = (_startSize!.width * s).clamp(_extentMin!, _extentMax!);
-        _scaledSizeNotifier!.value = Size(scaledWidth, widget.heightForWidth(scaledWidth));
-      case TileLayout.list:
-        final scaledHeight = (_startSize!.height * s).clamp(_extentMin!, _extentMax!);
-        _scaledSizeNotifier!.value = Size(_startSize!.width, scaledHeight);
+      case .mosaic:
+      case .grid:
+        final scaledWidth = (startSize.width * s).clamp(_extentMin!, _extentMax!);
+        scaledSizeNotifier.value = Size(scaledWidth, widget.heightForWidth(scaledWidth));
+      case .list:
+        final scaledHeight = (startSize.height * s).clamp(_extentMin!, _extentMax!);
+        scaledSizeNotifier.value = Size(startSize.width, scaledHeight);
+      case .calendar:
+        // no scaling
+        break;
     }
   }
 
   void _onScaleEnd(ScaleEndDetails details) {
-    if (_scaledSizeNotifier == null) return;
+    final scaledSizeNotifier = _scaledSizeNotifier;
+    if (scaledSizeNotifier == null) return;
 
-    final scaledSize = _scaledSizeNotifier!.value;
-    _scaledSizeNotifier!.dispose();
+    final scaledSize = scaledSizeNotifier.value;
+    scaledSizeNotifier.dispose();
     _scaledSizeNotifier = null;
 
     _overlayEntry
@@ -207,21 +212,25 @@ class _GridScaleGestureDetectorState<T> extends State<GridScaleGestureDetector<T
     // sanitize and update grid layout if necessary
     late final double preferredExtent;
     switch (tileLayout) {
-      case TileLayout.mosaic:
-      case TileLayout.grid:
+      case .mosaic:
+      case .grid:
         preferredExtent = scaledSize.width;
-      case TileLayout.list:
+      case .list:
         preferredExtent = scaledSize.height;
+      case .calendar:
+        // no scaling
+        break;
     }
     final newExtent = tileExtentController.setUserPreferredExtent(preferredExtent);
     if (newExtent == oldExtent) {
       _applyingScale = false;
     } else {
       // scroll to show the focal point thumbnail at its new position
+      final highlightInfo = context.read<HighlightInfo>();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final trackItem = _metadata!.item;
         final highlightItem = widget.highlightItem?.call(trackItem) ?? trackItem;
-        context.read<HighlightInfo>().trackItem(trackItem, animate: false, highlightItem: highlightItem);
+        highlightInfo.trackItem(trackItem, animate: false, highlightItem: highlightItem);
         _applyingScale = false;
       });
     }

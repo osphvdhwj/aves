@@ -25,63 +25,34 @@ import 'package:flutter/widgets.dart';
   - added single & double tap position feedback
   - fixed focus when scaling by double-tap/pinch
  */
-class AvesMagnifier extends StatefulWidget {
-  static const double defaultPanInertia = .2;
-
-  final AvesMagnifierController controller;
-  final EdgeInsets viewportPadding;
-
+class const AvesMagnifier({
+  super.key,
+  required final AvesMagnifierController controller,
   // The size of the custom [child]. This value is used to compute the relation between the child and the container's size to calculate the scale value.
-  final Size contentSize;
-
-  final bool allowOriginalScaleBeyondRange;
-  final bool allowGestureScaleBeyondRange;
-  final MagnifierDoubleTapCallback? allowDoubleTap;
-  final double panInertia;
-
+  required final Size contentSize,
+  final EdgeInsets viewportPadding = EdgeInsets.zero,
+  final bool allowOriginalScaleBeyondRange = true,
+  final bool allowGestureScaleBeyondRange = true,
+  final MagnifierDoubleTapCallback? allowDoubleTap,
   // Defines the minimum size in which the image will be allowed to assume, it is proportional to the original image size.
-  final ScaleLevel minScale;
-
+  final ScaleLevel minScale = const ScaleLevel(factor: .0),
   // Defines the maximum size in which the image will be allowed to assume, it is proportional to the original image size.
-  final ScaleLevel maxScale;
-
+  final ScaleLevel maxScale = const ScaleLevel(factor: double.infinity),
   // Defines the size the image will assume when the component is initialized, it is proportional to the original image size.
-  final ScaleLevel initialScale;
-
-  final ScaleStateCycle scaleStateCycle;
-  final bool applyScale;
-  final MagnifierGestureScaleStartCallback? onScaleStart;
-  final MagnifierGestureScaleUpdateCallback? onScaleUpdate;
-  final MagnifierGestureScaleEndCallback? onScaleEnd;
-  final MagnifierGestureFlingCallback? onFling;
-  final MagnifierTapCallback? onTap;
-  final GestureLongPressCallback? onLongPress;
-  final MagnifierDoubleTapCallback? onDoubleTap;
-  final Widget child;
-
-  const AvesMagnifier({
-    super.key,
-    required this.controller,
-    required this.contentSize,
-    this.viewportPadding = EdgeInsets.zero,
-    this.allowOriginalScaleBeyondRange = true,
-    this.allowGestureScaleBeyondRange = true,
-    this.allowDoubleTap,
-    this.minScale = const ScaleLevel(factor: .0),
-    this.maxScale = const ScaleLevel(factor: double.infinity),
-    this.initialScale = const ScaleLevel(ref: ScaleReference.contained),
-    this.scaleStateCycle = defaultScaleStateCycle,
-    this.applyScale = true,
-    this.panInertia = defaultPanInertia,
-    this.onScaleStart,
-    this.onScaleUpdate,
-    this.onScaleEnd,
-    this.onFling,
-    this.onTap,
-    this.onLongPress,
-    this.onDoubleTap,
-    required this.child,
-  });
+  final ScaleLevel initialScale = const ScaleLevel(ref: ScaleReference.contained),
+  final ScaleStateCycle scaleStateCycle = defaultScaleStateCycle,
+  final bool applyScale = true,
+  final double panInertia = defaultPanInertia,
+  final MagnifierGestureScaleStartCallback? onScaleStart,
+  final MagnifierGestureScaleUpdateCallback? onScaleUpdate,
+  final MagnifierGestureScaleEndCallback? onScaleEnd,
+  final MagnifierGestureFlingCallback? onFling,
+  final MagnifierTapCallback? onTap,
+  final GestureLongPressCallback? onLongPress,
+  final MagnifierDoubleTapCallback? onDoubleTap,
+  required final Widget child,
+}) extends StatefulWidget {
+  static const double defaultPanInertia = .2;
 
   @override
   State<StatefulWidget> createState() => _AvesMagnifierState();
@@ -94,12 +65,14 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
   DateTime _lastScaleGestureDate = DateTime.now();
 
   late AnimationController _scaleAnimationController;
-  late Animation<double> _scaleAnimation;
+  late Animation<double> _scaleTween;
 
   late AnimationController _positionAnimationController;
-  late Animation<Offset> _positionAnimation;
+  late Animation<Offset> _positionTween;
+  late CurvedAnimation _panningCurvedAnimation;
 
   static const _flingPointerKind = PointerDeviceKind.unknown;
+  static const panningAnimationCurve = Curves.easeOutCubic;
 
   @override
   void initState() {
@@ -108,6 +81,7 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
       ..addListener(handleScaleAnimation)
       ..addStatusListener(onAnimationStatus);
     _positionAnimationController = AnimationController(vsync: this)..addListener(handlePositionAnimate);
+    _panningCurvedAnimation = CurvedAnimation(parent: _positionAnimationController, curve: panningAnimationCurve);
     _registerWidget(widget);
     // force delegate scale computing on initialization
     // so that it does not happen lazily at the beginning of a scale animation
@@ -123,14 +97,20 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
       _registerWidget(widget);
     }
 
-    if (oldWidget.allowOriginalScaleBeyondRange != widget.allowOriginalScaleBeyondRange || oldWidget.minScale != widget.minScale || oldWidget.maxScale != widget.maxScale || oldWidget.initialScale != widget.initialScale || oldWidget.contentSize != widget.contentSize) {
-      controller.setScaleBoundaries((controller.scaleBoundaries ?? ScaleBoundaries.zero).copyWith(
-        allowOriginalScaleBeyondRange: widget.allowOriginalScaleBeyondRange,
-        minScale: widget.minScale,
-        maxScale: widget.maxScale,
-        initialScale: widget.initialScale,
-        contentSize: widget.contentSize.isEmpty == false ? widget.contentSize : null,
-      ));
+    if (oldWidget.allowOriginalScaleBeyondRange != widget.allowOriginalScaleBeyondRange ||
+        oldWidget.minScale != widget.minScale ||
+        oldWidget.maxScale != widget.maxScale ||
+        oldWidget.initialScale != widget.initialScale ||
+        oldWidget.contentSize != widget.contentSize) {
+      controller.setScaleBoundaries(
+        (controller.scaleBoundaries ?? ScaleBoundaries.zero).copyWith(
+          allowOriginalScaleBeyondRange: widget.allowOriginalScaleBeyondRange,
+          minScale: widget.minScale,
+          maxScale: widget.maxScale,
+          initialScale: widget.initialScale,
+          contentSize: widget.contentSize.isEmpty == false ? widget.contentSize : null,
+        ),
+      );
     }
   }
 
@@ -138,6 +118,7 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
   void dispose() {
     _unregisterWidget(widget);
     _scaleAnimationController.dispose();
+    _panningCurvedAnimation.dispose();
     _positionAnimationController.dispose();
     super.dispose();
   }
@@ -152,11 +133,11 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
   }
 
   void handleScaleAnimation() {
-    setScale(_scaleAnimation.value, ChangeSource.animation);
+    setScale(_scaleTween.value, ChangeSource.animation);
   }
 
   void handlePositionAnimate() {
-    controller.update(position: _positionAnimation.value, source: ChangeSource.animation);
+    controller.update(position: _positionTween.value, source: ChangeSource.animation);
   }
 
   Stopwatch? _scaleStopwatch;
@@ -302,11 +283,10 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
           scale: currentScale,
         );
         if (currentPosition != newPosition) {
-          final tween = Tween<Offset>(begin: currentPosition, end: newPosition);
-          const curve = Curves.easeOutCubic;
-          _positionAnimation = tween.animate(CurvedAnimation(parent: _positionAnimationController, curve: curve));
+          final positionTween = Tween<Offset>(begin: currentPosition, end: newPosition);
+          _positionTween = positionTween.animate(_panningCurvedAnimation);
           _positionAnimationController
-            ..duration = _getAnimationDurationForVelocity(curve: curve, tween: tween, targetPixelPerSecond: pps)
+            ..duration = _getAnimationDurationForVelocity(curve: panningAnimationCurve, tween: positionTween, targetPixelPerSecond: pps)
             ..forward(from: 0.0);
         }
       }
@@ -408,17 +388,14 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
   }
 
   void animateScale(double? from, double? to) {
-    _scaleAnimation = Tween<double>(
-      begin: from,
-      end: to,
-    ).animate(_scaleAnimationController);
+    _scaleTween = Tween<double>(begin: from, end: to).animate(_scaleAnimationController);
     _scaleAnimationController
       ..value = 0.0
       ..fling(velocity: 0.4);
   }
 
   void animatePosition(Offset from, Offset to) {
-    _positionAnimation = Tween<Offset>(begin: from, end: to).animate(_positionAnimationController);
+    _positionTween = Tween<Offset>(begin: from, end: to).animate(_positionAnimationController);
     _positionAnimationController
       ..value = 0.0
       ..fling(velocity: 0.4);
@@ -448,20 +425,24 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
       stream: controller.stateStream,
       initialData: controller.previousState,
       builder: (context, snapshot) {
-        if (!snapshot.hasData) return const SizedBox();
+        final magnifierState = snapshot.data;
+        if (magnifierState == null) return const SizedBox();
 
-        final magnifierState = snapshot.data!;
         final position = magnifierState.position;
         final applyScale = widget.applyScale;
+        final contentSize = widget.contentSize;
+        final contentSized = !contentSize.isEmpty;
 
-        Widget child = CustomSingleChildLayout(
-          delegate: _CenterWithOriginalSizeDelegate(
-            widget.contentSize,
-            basePosition,
-            applyScale,
-          ),
-          child: widget.child,
-        );
+        Widget child = contentSized
+            ? CustomSingleChildLayout(
+                delegate: _CenterWithOriginalSizeDelegate(
+                  contentSize,
+                  basePosition,
+                  applyScale,
+                ),
+                child: widget.child,
+              )
+            : const SizedBox();
 
         return MagnifierGestureDetector(
           hitDetector: this,
@@ -482,7 +463,7 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
                   maxScale: widget.maxScale,
                   initialScale: widget.initialScale,
                   viewportSize: constraints.biggest,
-                  contentSize: widget.contentSize.isEmpty == false ? widget.contentSize : constraints.biggest,
+                  contentSize: contentSized ? contentSize : constraints.biggest,
                 );
                 controller.setScaleBoundaries(boundaries);
 
@@ -490,8 +471,8 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
                 final double effectiveScale = (applyScale ? controller.scale : null) ?? 1.0;
                 return Transform(
                   transform: Matrix4.identity()
-                    ..translate(position.dx, position.dy)
-                    ..scale(effectiveScale),
+                    ..translateByDouble(position.dx, position.dy, 0, 1)
+                    ..scaleByDouble(effectiveScale, effectiveScale, effectiveScale, 1),
                   alignment: basePosition,
                   child: child,
                 );
@@ -505,19 +486,13 @@ class _AvesMagnifierState extends State<AvesMagnifier> with TickerProviderStateM
 }
 
 @immutable
-class _CenterWithOriginalSizeDelegate extends SingleChildLayoutDelegate with EquatableMixin {
-  final Size subjectSize;
-  final Alignment basePosition;
-  final bool applyScale;
-
+class const _CenterWithOriginalSizeDelegate(
+  final Size subjectSize,
+  final Alignment basePosition,
+  final bool applyScale,
+) extends SingleChildLayoutDelegate with Equatable {
   @override
   List<Object?> get props => [subjectSize, basePosition, applyScale];
-
-  const _CenterWithOriginalSizeDelegate(
-    this.subjectSize,
-    this.basePosition,
-    this.applyScale,
-  );
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {

@@ -19,29 +19,28 @@ import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DecodeFormat
 import com.bumptech.glide.request.RequestOptions
 import deckers.thibault.aves.MainActivity
-import deckers.thibault.aves.MainActivity.Companion.COLLECTION_PAGE_ROUTE_NAME
-import deckers.thibault.aves.MainActivity.Companion.ENTRY_VIEWER_PAGE_ROUTE_NAME
-import deckers.thibault.aves.MainActivity.Companion.EXPLORER_PAGE_ROUTE_NAME
 import deckers.thibault.aves.MainActivity.Companion.EXTRA_KEY_EXPLORER_PATH
 import deckers.thibault.aves.MainActivity.Companion.EXTRA_KEY_FILTERS_ARRAY
 import deckers.thibault.aves.MainActivity.Companion.EXTRA_KEY_FILTERS_STRING
 import deckers.thibault.aves.MainActivity.Companion.EXTRA_KEY_PAGE
 import deckers.thibault.aves.MainActivity.Companion.EXTRA_STRING_ARRAY_SEPARATOR
-import deckers.thibault.aves.MainActivity.Companion.MAP_PAGE_ROUTE_NAME
 import deckers.thibault.aves.R
+import deckers.thibault.aves.RouteNames
 import deckers.thibault.aves.channel.calls.Coresult.Companion.safe
 import deckers.thibault.aves.channel.calls.Coresult.Companion.safeSuspend
 import deckers.thibault.aves.model.FieldMap
-import deckers.thibault.aves.utils.BitmapUtils
 import deckers.thibault.aves.utils.ContextUtils.devicePixelRatio
 import deckers.thibault.aves.utils.LogUtils
+import deckers.thibault.aves.utils.UriUtils.isFileScheme
 import deckers.thibault.aves.utils.anyCauseIs
 import deckers.thibault.aves.utils.getApplicationInfoCompat
+import deckers.thibault.aves.utils.image.BitmapUtils
 import deckers.thibault.aves.utils.queryIntentActivitiesCompat
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -54,6 +53,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 class AppAdapterHandler(private val context: Context) : MethodCallHandler {
@@ -93,16 +93,16 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
                         var englishLabel: String? = null
                         try {
                             val resources = pm.getResourcesForApplication(appInfo)
-                            // `updateConfiguration` is deprecated but it seems to be the only way
+                            // `updateConfiguration` is deprecated, but it seems to be the only way
                             // to query resources from another app with a specific locale.
                             // The following methods do not work:
                             // - `resources.getConfiguration().setLocale(...)`
                             // - getting a package manager from a custom context with `context.createConfigurationContext(config)`
-                            @Suppress("deprecation")
+                            @Suppress("DEPRECATION")
                             resources.updateConfiguration(englishConfig, resources.displayMetrics)
                             englishLabel = resources.getString(labelRes)
-                        } catch (e: Exception) {
-                            Log.w(LOG_TAG, "failed to get app label in English for packageName=$packageName", e)
+                        } catch (ex: Exception) {
+                            Log.w(LOG_TAG, "failed to get app label in English for packageName=$packageName", ex)
                         }
                         englishLabel
                     }
@@ -121,22 +121,22 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
         // they should be fetched before the other packages, to be marked as launcher packages
         try {
             addPackageDetails(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "failed to list launcher packages", e)
+        } catch (ex: Exception) {
+            Log.w(LOG_TAG, "failed to list launcher packages", ex)
         }
 
         try {
             // complete with all the other packages
             addPackageDetails(Intent(Intent.ACTION_MAIN))
-        } catch (e: Exception) {
+        } catch (ex: Exception) {
             // `PackageManager.queryIntentActivities()` may kill the package manager if the response is too large
-            Log.w(LOG_TAG, "failed to list all packages", e)
+            Log.w(LOG_TAG, "failed to list all packages", ex)
 
             // fallback to the default category packages, which typically include system and OEM tools
             try {
                 addPackageDetails(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_DEFAULT))
-            } catch (e: Exception) {
-                Log.w(LOG_TAG, "failed to list default packages", e)
+            } catch (ex: Exception) {
+                Log.w(LOG_TAG, "failed to list default packages", ex)
             }
         }
 
@@ -174,16 +174,29 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
                     .submit(size, size)
 
                 try {
-                    val bitmap = withContext(Dispatchers.IO) { target.get() }
+                    var bitmap = withContext(Dispatchers.IO) { target.get() }
+                    if (bitmap.width > size && bitmap.height > size) {
+                        // rescale when the resulting bitmap is larger than requested
+                        val scalingFactor: Double = min(bitmap.width.toDouble() / size, bitmap.height.toDouble() / size)
+                        val dstWidth = (bitmap.width / scalingFactor).roundToInt()
+                        val dstHeight = (bitmap.height / scalingFactor).roundToInt()
+                        Log.d(
+                            LOG_TAG, "rescale app icon for packageName=$packageName" +
+                                    ", with bitmap byteCount=${bitmap.byteCount} size=${bitmap.width}x${bitmap.height}" +
+                                    ", to target=${size}x${size}"
+                        )
+                        bitmap = bitmap.scale(dstWidth, dstHeight)
+                    }
+
                     // do not recycle bitmaps fetched from `ContentResolver` as their lifecycle is unknown
-                    bytes = BitmapUtils.getBytes(bitmap, recycle = false, decoded = true, mimeType = null)
-                } catch (e: Exception) {
-                    Log.w(LOG_TAG, "failed to decode app icon for packageName=$packageName", e)
+                    bytes = BitmapUtils.getBytes(bitmap, recycle = false, decoded = true, applyGainmap = false, mimeType = null)
+                } catch (ex: Exception) {
+                    Log.w(LOG_TAG, "failed to decode app icon for packageName=$packageName", ex)
                 }
                 Glide.with(context).clear(target)
             }
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "failed to get app info for packageName=$packageName", e)
+        } catch (ex: Exception) {
+            Log.w(LOG_TAG, "failed to get app info for packageName=$packageName", ex)
             return
         }
         if (bytes != null) {
@@ -194,9 +207,10 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun copyToClipboard(call: MethodCall, result: MethodChannel.Result) {
-        val uri = call.argument<String>("uri")?.toUri()
         val label = call.argument<String>("label")
-        if (uri == null) {
+        val text = call.argument<String>("text")
+        val uris = call.argument<List<String>>("uris")?.map { it.toUri() }
+        if (text == null && uris.isNullOrEmpty()) {
             result.error("copyToClipboard-args", "missing arguments", null)
             return
         }
@@ -205,24 +219,40 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
         // (e.g. Samsung S7 with Android 8.0 / API 26, but not on Tab A 10.1 with Android 8.1 / API 27)
         Handler(Looper.getMainLooper()).post {
             try {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                if (clipboard != null) {
-                    val clip = ClipData.newUri(context.contentResolver, label, getShareableUri(context, uri))
-                    clipboard.setPrimaryClip(clip)
+                val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                if (clipboardManager != null) {
+                    val clip: ClipData
+                    if (!uris.isNullOrEmpty()) {
+                        val resolver = context.contentResolver
+                        clip = ClipData.newUri(resolver, label, getShareableUri(context, uris.first()))
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            uris.drop(1).forEach {
+                                clip.addItem(resolver, ClipData.Item(getShareableUri(context, it)))
+                            }
+                        }
+                    } else {
+                        clip = ClipData.newPlainText(label, text)
+                    }
+                    Log.d(LOG_TAG, "copy to clipboard clip=${clip}")
+                    @Suppress("UsePropertyAccessSyntax")
+                    clipboardManager.setPrimaryClip(clip)
                     result.success(true)
                 } else {
                     result.success(false)
                 }
-            } catch (e: Exception) {
-                result.error("copyToClipboard-exception", "failed to set clip", e.message)
+            } catch (ex: Exception) {
+                if (ex.anyCauseIs<TransactionTooLargeException>()) {
+                    result.error("copyToClipboard-large", "transaction too large with text=${text?.length} chars", ex)
+                } else {
+                    result.error("copyToClipboard-exception", "failed to set clip", ex.message)
+                }
             }
         }
     }
 
     private fun open(call: MethodCall, result: MethodChannel.Result) {
-        val title = call.argument<String>("title")
-        val uri = call.argument<String>("uri")?.toUri()
         val mimeType = call.argument<String>("mimeType")
+        val uri = call.argument<String>("uri")?.toUri()
         val forceChooser = call.argument<Boolean>("forceChooser")
         if (uri == null || forceChooser == null) {
             result.error("open-args", "missing arguments", null)
@@ -232,7 +262,7 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
         val intent = Intent(Intent.ACTION_VIEW)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .setDataAndType(getShareableUri(context, uri), mimeType)
-        val started = if (forceChooser) safeStartActivityChooser(title, intent) else safeStartActivity(intent)
+        val started = if (forceChooser) safeStartActivityChooser(null, intent) else safeStartActivity(intent)
 
         result.success(started)
     }
@@ -251,9 +281,8 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun setAs(call: MethodCall, result: MethodChannel.Result) {
-        val title = call.argument<String>("title")
-        val uri = call.argument<String>("uri")?.toUri()
         val mimeType = call.argument<String>("mimeType")
+        val uri = call.argument<String>("uri")?.toUri()
         if (uri == null) {
             result.error("setAs-args", "missing arguments", null)
             return
@@ -262,7 +291,7 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
         val intent = Intent(Intent.ACTION_ATTACH_DATA)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .setDataAndType(getShareableUri(context, uri), mimeType)
-        val started = safeStartActivityChooser(title, intent)
+        val started = safeStartActivityChooser(null, intent)
 
         result.success(started)
     }
@@ -306,14 +335,20 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
                 .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uriList)
                 .setType(mimeType)
         }
+
+        if (intent.resolveActivity(context.packageManager) == null) {
+            result.error("share-resolve", "cannot resolve activity for ${uriList.size} URIs, intent=$intent", null)
+            return
+        }
+
         try {
             val started = safeStartActivityChooser(title, intent)
             result.success(started)
-        } catch (e: Exception) {
-            if (e.anyCauseIs<TransactionTooLargeException>()) {
-                result.error("share-large", "transaction too large with ${uriList.size} URIs", e)
+        } catch (ex: Exception) {
+            if (ex.anyCauseIs<TransactionTooLargeException>()) {
+                result.error("share-large", "transaction too large with ${uriList.size} URIs", ex)
             } else {
-                result.error("share-exception", "failed to share ${uriList.size} URIs", e)
+                result.error("share-exception", "failed to share ${uriList.size} URIs", ex)
             }
         }
     }
@@ -323,7 +358,7 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
         try {
             context.startActivity(intent)
             return true
-        } catch (e: SecurityException) {
+        } catch (ex: SecurityException) {
             if (intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0) {
                 // in some environments, providing the write flag yields a `SecurityException`:
                 // "UID XXXX does not have permission to content://XXXX"
@@ -332,7 +367,7 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
                 intent.flags = intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION.inv()
                 return safeStartActivity(intent)
             } else {
-                Log.w(LOG_TAG, "failed to start activity for intent=$intent", e)
+                Log.w(LOG_TAG, "failed to start activity for intent=$intent", ex)
             }
         }
         return false
@@ -340,10 +375,14 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
 
     private fun safeStartActivityChooser(title: String?, intent: Intent): Boolean {
         if (intent.resolveActivity(context.packageManager) == null) return false
+
+        val chooserIntent = Intent.createChooser(intent, title)
+        val intentToStart = if (chooserIntent.resolveActivity(context.packageManager) == null) intent else chooserIntent
+
         try {
-            context.startActivity(Intent.createChooser(intent, title))
+            context.startActivity(intentToStart)
             return true
-        } catch (e: SecurityException) {
+        } catch (ex: SecurityException) {
             if (intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0) {
                 // in some environments, providing the write flag yields a `SecurityException`:
                 // "UID XXXX does not have permission to content://XXXX"
@@ -352,7 +391,7 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
                 intent.flags = intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION.inv()
                 return safeStartActivityChooser(title, intent)
             } else {
-                Log.w(LOG_TAG, "failed to start activity chooser for intent=$intent", e)
+                Log.w(LOG_TAG, "failed to start activity chooser for intent=$intent", ex)
             }
         }
         return false
@@ -396,14 +435,14 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
             val supportAdaptiveIcon = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
             val resId = when (route) {
-                MAP_PAGE_ROUTE_NAME -> if (supportAdaptiveIcon) R.mipmap.ic_shortcut_map else R.drawable.ic_shortcut_map
+                RouteNames.MAP_PAGE -> if (supportAdaptiveIcon) R.mipmap.ic_shortcut_map else R.drawable.ic_shortcut_map
                 else -> if (supportAdaptiveIcon) R.mipmap.ic_shortcut_collection else R.drawable.ic_shortcut_collection
             }
             icon = IconCompat.createWithResource(context, resId)
         }
 
         val intent: Intent = when (route) {
-            COLLECTION_PAGE_ROUTE_NAME -> {
+            RouteNames.COLLECTION_PAGE -> {
                 if (filters == null) {
                     result.error("pin-filters", "collection shortcut requires filters", null)
                     return
@@ -416,7 +455,7 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
                     .putExtra(EXTRA_KEY_FILTERS_STRING, filters.joinToString(EXTRA_STRING_ARRAY_SEPARATOR))
             }
 
-            ENTRY_VIEWER_PAGE_ROUTE_NAME -> {
+            RouteNames.ENTRY_VIEWER_PAGE -> {
                 if (viewUri == null) {
                     result.error("pin-viewUri", "viewer shortcut requires URI", null)
                     return
@@ -424,13 +463,13 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
                 Intent(Intent.ACTION_VIEW, viewUri, context, MainActivity::class.java)
             }
 
-            EXPLORER_PAGE_ROUTE_NAME -> {
+            RouteNames.EXPLORER_PAGE -> {
                 Intent(Intent.ACTION_MAIN, null, context, MainActivity::class.java)
                     .putExtra(EXTRA_KEY_PAGE, route)
                     .putExtra(EXTRA_KEY_EXPLORER_PATH, explorerPath)
             }
 
-            MAP_PAGE_ROUTE_NAME -> {
+            RouteNames.MAP_PAGE -> {
                 if (geoUri == null) {
                     result.error("pin-geoUri", "map shortcut requires URI", null)
                     return
@@ -470,16 +509,12 @@ class AppAdapterHandler(private val context: Context) : MethodCallHandler {
         const val CHANNEL = "deckers.thibault/aves/app"
 
         fun getShareableUri(context: Context, uri: Uri): Uri? {
-            return when (uri.scheme?.lowercase(Locale.ROOT)) {
-                ContentResolver.SCHEME_FILE -> {
-                    uri.path?.let { path ->
-                        val authority = "${context.applicationContext.packageName}.file_provider"
-                        FileProvider.getUriForFile(context, authority, File(path))
-                    }
+            return if (uri.isFileScheme) {
+                uri.path?.let { path ->
+                    val authority = "${context.applicationContext.packageName}.file_provider"
+                    FileProvider.getUriForFile(context, authority, File(path))
                 }
-
-                else -> uri
-            }
+            } else uri
         }
     }
 }

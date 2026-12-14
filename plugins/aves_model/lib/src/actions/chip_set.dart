@@ -1,11 +1,10 @@
 enum ChipSetAction {
   // general
-  configureView,
+  changeLayout,
   select,
-  selectAll,
-  selectNone,
+  selectAllNone,
   // browsing
-  search,
+  searchCollection,
   toggleTitleSearch,
   createGroup,
   createAlbum,
@@ -31,44 +30,71 @@ enum ChipSetAction {
 }
 
 class ChipSetActions {
-  static const general = [
-    ChipSetAction.configureView,
-    ChipSetAction.select,
-    ChipSetAction.selectAll,
-    ChipSetAction.selectNone,
+  static const appBarGeneral = <ChipSetAction>[
+    .changeLayout,
+    .select,
+    .selectAllNone,
   ];
 
   // `null` items are converted to dividers
-  static const browsing = [
-    ChipSetAction.search,
-    ChipSetAction.toggleTitleSearch,
+  static const appBarItemBrowsing = <ChipSetAction?>[
+    .toggleTitleSearch,
+    .searchCollection,
     null,
-    ChipSetAction.map,
-    ChipSetAction.slideshow,
-    ChipSetAction.stats,
+    ..._contextBrowsing,
     null,
-    ChipSetAction.createAlbum,
-    ChipSetAction.createVault,
+    ..._filterCreation,
   ];
 
   // `null` items are converted to dividers
-  static const selection = [
-    ChipSetAction.setCover,
-    ChipSetAction.pin,
-    ChipSetAction.unpin,
-    ChipSetAction.delete,
-    ChipSetAction.remove,
-    ChipSetAction.rename,
-    ChipSetAction.showCountryStates,
-    ChipSetAction.hide,
-    ChipSetAction.group,
+  static const appBarTvItemSelecting = <ChipSetAction?>[
+    .showCollection,
+    .showCountryStates,
+    .setCover,
+    .pin,
+    .unpin,
+    .hide,
     null,
-    ChipSetAction.showCollection,
-    ChipSetAction.map,
-    ChipSetAction.slideshow,
-    ChipSetAction.stats,
+    ..._contextBrowsing,
+  ];
+
+  // `null` items are converted to dividers
+  static const bottomBarSelecting = <ChipSetAction?>[
+    .showCollection,
+    .showCountryStates,
+    .setCover,
+    .pin,
+    .unpin,
+    .group,
+    .hide,
     null,
-    ChipSetAction.configureVault,
-    ChipSetAction.lockVault,
+    .delete,
+    .remove,
+    .rename,
+    null,
+    .configureVault,
+    .lockVault,
+  ];
+
+  static const _contextBrowsing = <ChipSetAction>[
+    .map,
+    .slideshow,
+    .stats,
+  ];
+
+  static const _filterCreation = <ChipSetAction>[
+    .createAlbum,
+    .createVault,
+  ];
+
+  static const browsingQuickActions = <ChipSetAction>[
+    .searchCollection,
+  ];
+
+  static const selectionQuickActions = <ChipSetAction>[
+    .setCover,
+    .pin,
+    .unpin,
+    .showCollection,
   ];
 }

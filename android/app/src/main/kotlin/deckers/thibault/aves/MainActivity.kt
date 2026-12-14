@@ -1,18 +1,21 @@
 package deckers.thibault.aves
 
-import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.KeyguardManager
 import android.app.SearchManager
 import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.Intent
+import android.content.IntentSender
 import android.content.res.Configuration
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.TransactionTooLargeException
+import android.os.ext.SdkExtensions
 import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -20,6 +23,8 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import app.loup.streams_channel.StreamsChannel
 import deckers.thibault.aves.channel.calls.AccessibilityHandler
 import deckers.thibault.aves.channel.calls.AnalysisHandler
@@ -40,6 +45,7 @@ import deckers.thibault.aves.channel.calls.MetadataEditHandler
 import deckers.thibault.aves.channel.calls.MetadataFetchHandler
 import deckers.thibault.aves.channel.calls.SecurityHandler
 import deckers.thibault.aves.channel.calls.StorageHandler
+import deckers.thibault.aves.channel.calls.StoragePermissionHandler
 import deckers.thibault.aves.channel.calls.WallpaperHandler
 import deckers.thibault.aves.channel.calls.window.ActivityWindowHandler
 import deckers.thibault.aves.channel.calls.window.WindowHandler
@@ -48,14 +54,16 @@ import deckers.thibault.aves.channel.streams.darttoplatform.ImageByteStreamHandl
 import deckers.thibault.aves.channel.streams.darttoplatform.ImageOpStreamHandler
 import deckers.thibault.aves.channel.streams.darttoplatform.MediaStoreStreamHandler
 import deckers.thibault.aves.channel.streams.platformtodart.AnalysisStreamHandler
-import deckers.thibault.aves.channel.streams.platformtodart.ErrorStreamHandler
 import deckers.thibault.aves.channel.streams.platformtodart.IntentStreamHandler
 import deckers.thibault.aves.channel.streams.platformtodart.MediaCommandStreamHandler
 import deckers.thibault.aves.channel.streams.platformtodart.MediaStoreChangeStreamHandler
+import deckers.thibault.aves.channel.streams.platformtodart.MessageStreamHandler
 import deckers.thibault.aves.channel.streams.platformtodart.SettingsChangeStreamHandler
 import deckers.thibault.aves.channel.streams.platformtodart.WindowChangeStreamHandler
 import deckers.thibault.aves.model.FieldMap
+import deckers.thibault.aves.storage.apis.SafPermissions
 import deckers.thibault.aves.utils.LogUtils
+import deckers.thibault.aves.utils.UriUtils.isGeoScheme
 import deckers.thibault.aves.utils.anyCauseIs
 import deckers.thibault.aves.utils.getParcelableExtraCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -80,7 +88,7 @@ open class MainActivity : FlutterFragmentActivity() {
     private lateinit var intentStreamHandler: IntentStreamHandler
     private lateinit var analysisStreamHandler: AnalysisStreamHandler
     internal lateinit var intentDataMap: MutableMap<String, Any?>
-    private lateinit var analysisHandler: AnalysisHandler
+    private lateinit var analysisHandler: AnalysisHandler<MainActivity>
     private lateinit var mediaSessionHandler: MediaSessionHandler
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,7 +107,14 @@ open class MainActivity : FlutterFragmentActivity() {
 //                .penaltyLog()
 //                .build()
 //        )
+
         super.onCreate(savedInstanceState)
+
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, windowInsets ->
+            val insets = ViewCompat.onApplyWindowInsets(view, windowInsets)
+            onWindowInsetsChanged(windowInsets)
+            insets
+        }
     }
 
     private fun logExtras(intent: Intent?, method: String) {
@@ -122,8 +137,8 @@ open class MainActivity : FlutterFragmentActivity() {
         analysisStreamHandler = AnalysisStreamHandler().apply {
             EventChannel(messenger, AnalysisStreamHandler.CHANNEL).setStreamHandler(this)
         }
-        errorStreamHandler = ErrorStreamHandler().apply {
-            EventChannel(messenger, ErrorStreamHandler.CHANNEL).setStreamHandler(this)
+        messageStreamHandler = MessageStreamHandler().apply {
+            EventChannel(messenger, MessageStreamHandler.CHANNEL).setStreamHandler(this)
         }
         mediaStoreChangeStreamHandler = MediaStoreChangeStreamHandler(this).apply {
             EventChannel(messenger, MediaStoreChangeStreamHandler.CHANNEL).setStreamHandler(this)
@@ -142,6 +157,7 @@ open class MainActivity : FlutterFragmentActivity() {
         // - need Context
         analysisHandler = AnalysisHandler(this, ::onAnalysisCompleted)
         mediaSessionHandler = MediaSessionHandler(this, mediaCommandStreamHandler)
+        MethodChannel(messenger, AccessibilityHandler.CHANNEL).setMethodCallHandler(AccessibilityHandler(this))
         MethodChannel(messenger, AnalysisHandler.CHANNEL).setMethodCallHandler(analysisHandler)
         MethodChannel(messenger, AppAdapterHandler.CHANNEL).setMethodCallHandler(AppAdapterHandler(this))
         MethodChannel(messenger, DebugHandler.CHANNEL).setMethodCallHandler(DebugHandler(this))
@@ -150,16 +166,15 @@ open class MainActivity : FlutterFragmentActivity() {
         MethodChannel(messenger, GeocodingHandler.CHANNEL).setMethodCallHandler(GeocodingHandler(this))
         MethodChannel(messenger, GlobalSearchHandler.CHANNEL).setMethodCallHandler(GlobalSearchHandler(this))
         MethodChannel(messenger, HomeWidgetHandler.CHANNEL).setMethodCallHandler(HomeWidgetHandler(this))
+        MethodChannel(messenger, MediaEditHandler.CHANNEL).setMethodCallHandler(MediaEditHandler(this))
         MethodChannel(messenger, MediaFetchObjectHandler.CHANNEL).setMethodCallHandler(MediaFetchObjectHandler(this))
         MethodChannel(messenger, MediaSessionHandler.CHANNEL).setMethodCallHandler(mediaSessionHandler)
         MethodChannel(messenger, MediaStoreHandler.CHANNEL).setMethodCallHandler(MediaStoreHandler(this))
+        MethodChannel(messenger, MetadataEditHandler.CHANNEL).setMethodCallHandler(MetadataEditHandler(this))
         MethodChannel(messenger, MetadataFetchHandler.CHANNEL).setMethodCallHandler(MetadataFetchHandler(this))
         MethodChannel(messenger, SecurityHandler.CHANNEL).setMethodCallHandler(SecurityHandler(this))
         MethodChannel(messenger, StorageHandler.CHANNEL).setMethodCallHandler(StorageHandler(this))
-        // - need ContextWrapper
-        MethodChannel(messenger, AccessibilityHandler.CHANNEL).setMethodCallHandler(AccessibilityHandler(this))
-        MethodChannel(messenger, MediaEditHandler.CHANNEL).setMethodCallHandler(MediaEditHandler(this))
-        MethodChannel(messenger, MetadataEditHandler.CHANNEL).setMethodCallHandler(MetadataEditHandler(this))
+        MethodChannel(messenger, StoragePermissionHandler.CHANNEL).setMethodCallHandler(StoragePermissionHandler(this))
         MethodChannel(messenger, WallpaperHandler.CHANNEL).setMethodCallHandler(WallpaperHandler(this))
         // - need Activity
         MethodChannel(messenger, AppProfileHandler.CHANNEL).setMethodCallHandler(AppProfileHandler(this))
@@ -168,9 +183,9 @@ open class MainActivity : FlutterFragmentActivity() {
         // result streaming: dart -> platform ->->-> dart
         // - need Context
         StreamsChannel(messenger, ImageByteStreamHandler.CHANNEL).setStreamHandlerFactory { args -> ImageByteStreamHandler(this, args) }
+        StreamsChannel(messenger, ImageOpStreamHandler.CHANNEL).setStreamHandlerFactory { args -> ImageOpStreamHandler(this, args) }
         StreamsChannel(messenger, MediaStoreStreamHandler.CHANNEL).setStreamHandlerFactory { args -> MediaStoreStreamHandler(this, args) }
         // - need Activity
-        StreamsChannel(messenger, ImageOpStreamHandler.CHANNEL).setStreamHandlerFactory { args -> ImageOpStreamHandler(this, args) }
         StreamsChannel(messenger, ActivityResultStreamHandler.CHANNEL).setStreamHandlerFactory { args -> ActivityResultStreamHandler(this, args) }
 
         // intent handling
@@ -234,33 +249,97 @@ open class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    @Deprecated("Deprecated in android.app.Activity")
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean) {
+        @Suppress("DEPRECATION")
         super.onMultiWindowModeChanged(isInMultiWindowMode)
-        notifyWindowModeChanged()
+        notifyWindowModeChange()
     }
 
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
-        notifyWindowModeChanged()
+        notifyWindowModeChange()
     }
 
+    @Deprecated("Deprecated in android.app.Activity")
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
+        @Suppress("DEPRECATION")
         super.onPictureInPictureModeChanged(isInPictureInPictureMode)
-        notifyWindowModeChanged()
+        notifyWindowModeChange()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        notifyWindowModeChanged()
+        notifyWindowModeChange()
     }
 
-    private fun notifyWindowModeChanged() = windowChangeStreamHandler.notifyWindowModeChange()
+    private var lastCutoutInsetsDpi = RectF()
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val cutoutInsetsDpi = ActivityWindowHandler.getCutoutInsetsDpi(this)
+        if (lastCutoutInsetsDpi != cutoutInsetsDpi) {
+            lastCutoutInsetsDpi = cutoutInsetsDpi
+            notifyCutoutInsetsChange()
+        }
+    }
+
+    private var lastStatusBarVisible = false
+    private var lastNavBarVisible = false
+
+    private fun onWindowInsetsChanged(windowInsets: WindowInsetsCompat) {
+        val statusBarVisible = windowInsets.isVisible(WindowInsetsCompat.Type.statusBars())
+        val navBarVisible = windowInsets.isVisible(WindowInsetsCompat.Type.navigationBars())
+        if (lastStatusBarVisible != statusBarVisible || lastNavBarVisible != navBarVisible) {
+            lastStatusBarVisible = statusBarVisible
+            lastNavBarVisible = navBarVisible
+            notifySystemBarVisibilityChange(
+                statusBarVisible = statusBarVisible,
+                navBarVisible = navBarVisible,
+            )
+        }
+    }
+
+    // window mode monitoring: PiP, multi-window
+    private fun notifyWindowModeChange() = windowChangeStreamHandler.notifyWindowModeChange()
+
+    private fun notifyCutoutInsetsChange() = windowChangeStreamHandler.notifyCutoutInsetsChange()
+
+    private fun notifySystemBarVisibilityChange(statusBarVisible: Boolean, navBarVisible: Boolean) {
+        windowChangeStreamHandler.notifySystemBarVisibilityChange(statusBarVisible, navBarVisible)
+    }
 
     override fun onNewIntent(intent: Intent) {
         Log.i(LOG_TAG, "onNewIntent intent=$intent")
         logExtras(intent, "onNewIntent")
         super.onNewIntent(intent)
         intentStreamHandler.notifyNewIntent(extractIntentData(intent))
+    }
+
+    override fun startActivity(intent: Intent?, options: Bundle?) {
+        Log.d(LOG_TAG, "startActivity intent=$intent options=$options")
+        super.startActivity(intent, options)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun startActivityForResult(intent: Intent, requestCode: Int) {
+        Log.d(LOG_TAG, "startActivityForResult intent=$intent requestCode=$requestCode")
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun startIntentSenderForResult(intent: IntentSender, requestCode: Int, fillInIntent: Intent?, flagsMask: Int, flagsValues: Int, extraFlags: Int, options: Bundle?) {
+        Log.d(LOG_TAG, "startIntentSenderForResult intent=$intent fillInIntent=$fillInIntent requestCode=$requestCode options=$options")
+        @Suppress("DEPRECATION")
+        super.startIntentSenderForResult(intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags, options)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun startIntentSenderFromChild(child: Activity?, intent: IntentSender?, requestCode: Int, fillInIntent: Intent?, flagsMask: Int, flagsValues: Int, extraFlags: Int, options: Bundle?) {
+        Log.d(LOG_TAG, "startIntentSenderFromChild intent=$intent requestCode=$requestCode options=$options")
+        @Suppress("DEPRECATION")
+        super.startIntentSenderFromChild(child, intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags, options)
     }
 
     @Deprecated("Deprecated in Java")
@@ -270,8 +349,7 @@ open class MainActivity : FlutterFragmentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
             DOCUMENT_TREE_ACCESS_REQUEST -> onDocumentTreeAccessResult(requestCode, resultCode, data)
-            DELETE_SINGLE_PERMISSION_REQUEST,
-            MEDIA_WRITE_BULK_PERMISSION_REQUEST -> onScopedStoragePermissionResult(resultCode)
+            SCOPED_STORAGE_PERMISSION_REQUEST -> onScopedStoragePermissionResult(resultCode)
 
             CREATE_FILE_REQUEST,
             OPEN_FILE_REQUEST -> onStorageAccessResult(requestCode, data?.data)
@@ -301,28 +379,14 @@ open class MainActivity : FlutterFragmentActivity() {
             return
         }
 
-        val canPersist = (intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0
-        @SuppressLint("WrongConstant")
-        if (canPersist) {
-            // save access permissions across reboots
-            val takeFlags = (intent.flags
-                    and (Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
-            try {
-                contentResolver.takePersistableUriPermission(treeUri, takeFlags)
-            } catch (e: SecurityException) {
-                Log.w(LOG_TAG, "failed to take persistable URI permission for uri=$treeUri", e)
-            }
-        }
+        SafPermissions.takePersistableUriPermission(this, intent.flags, treeUri)
 
         // resume pending action
         onStorageAccessResult(requestCode, treeUri)
     }
 
     private fun onScopedStoragePermissionResult(resultCode: Int) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            pendingScopedStoragePermissionCompleter?.complete(resultCode == RESULT_OK)
-        }
+        pendingPermissionCompleter?.complete(resultCode == RESULT_OK)
     }
 
     open fun extractIntentData(intent: Intent?): FieldMap {
@@ -332,6 +396,7 @@ open class MainActivity : FlutterFragmentActivity() {
                     INTENT_DATA_KEY_PAGE to intent.getStringExtra(EXTRA_KEY_PAGE),
                     INTENT_DATA_KEY_FILTERS to extractFiltersFromIntent(intent),
                     INTENT_DATA_KEY_EXPLORER_PATH to intent.getStringExtra(EXTRA_KEY_EXPLORER_PATH),
+                    INTENT_DATA_KEY_DEBUG to intent.getBooleanExtra(EXTRA_KEY_DEBUG, false),
                 )
             }
 
@@ -342,7 +407,7 @@ open class MainActivity : FlutterFragmentActivity() {
             "com.android.camera.action.REVIEW",
             "com.android.camera.action.SPLIT_SCREEN_REVIEW" -> {
                 (intent.data ?: intent.getParcelableExtraCompat<Uri>(Intent.EXTRA_STREAM))?.let { uri ->
-                    if (uri.scheme == "geo") {
+                    if (uri.isGeoScheme) {
                         return hashMapOf(
                             INTENT_DATA_KEY_ACTION to INTENT_ACTION_VIEW_GEO,
                             INTENT_DATA_KEY_URI to uri.toString(),
@@ -358,8 +423,11 @@ open class MainActivity : FlutterFragmentActivity() {
                         INTENT_DATA_KEY_URI to uri.toString(),
                     )
 
-                    val keyguardManager = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
-                    val isLocked = keyguardManager.isKeyguardLocked
+                    val keyguardManager = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
+                    if (keyguardManager == null) {
+                        Log.w(LOG_TAG, "keyguard service unavailable")
+                    }
+                    val isLocked = keyguardManager?.isKeyguardLocked ?: true
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                         setShowWhenLocked(isLocked)
                     }
@@ -371,7 +439,7 @@ open class MainActivity : FlutterFragmentActivity() {
                     if (action == MediaStore.ACTION_REVIEW_SECURE) {
                         val uris = ArrayList<String>()
                         intent.clipData?.let { clipData ->
-                            for (i in 0 until clipData.itemCount) {
+                            for (i in 0..<clipData.itemCount) {
                                 clipData.getItemAt(i).uri?.let { uris.add(it.toString()) }
                             }
                         }
@@ -399,12 +467,34 @@ open class MainActivity : FlutterFragmentActivity() {
                 }
             }
 
-            Intent.ACTION_GET_CONTENT, Intent.ACTION_PICK -> {
+            Intent.ACTION_GET_CONTENT,
+            Intent.ACTION_PICK,
+            MediaStore.ACTION_PICK_IMAGES -> {
+                // common intent extras
+                var allowMultiple = intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+                val mimeTypes = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList()
+                val pickLocalOnly = intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false)
+
+                // MediaStore picker intent extras
+                var pickImagesMax = 0
+                var pickInOrder = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2) {
+                        pickImagesMax = intent.getIntExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 0)
+                    }
+                    if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 12) {
+                        pickInOrder = intent.getBooleanExtra(MediaStore.EXTRA_PICK_IMAGES_IN_ORDER, false)
+                    }
+                }
+                allowMultiple = allowMultiple || pickImagesMax > 0
+
                 return hashMapOf(
                     INTENT_DATA_KEY_ACTION to INTENT_ACTION_PICK_ITEMS,
                     INTENT_DATA_KEY_MIME_TYPE to intent.type,
-                    INTENT_DATA_KEY_MIME_TYPES to intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList(),
-                    INTENT_DATA_KEY_ALLOW_MULTIPLE to intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false),
+                    INTENT_DATA_KEY_MIME_TYPES to mimeTypes,
+                    INTENT_DATA_KEY_ALLOW_MULTIPLE to allowMultiple,
+                    INTENT_DATA_KEY_PICK_IN_ORDER to pickInOrder,
+                    INTENT_DATA_KEY_PICK_LOCAL_ONLY to pickLocalOnly,
                 )
             }
 
@@ -417,6 +507,12 @@ open class MainActivity : FlutterFragmentActivity() {
                 ) else hashMapOf(
                     INTENT_DATA_KEY_ACTION to INTENT_ACTION_SEARCH,
                     INTENT_DATA_KEY_QUERY to intent.getStringExtra(SearchManager.QUERY),
+                )
+            }
+
+            Intent.ACTION_APPLICATION_PREFERENCES -> {
+                return hashMapOf(
+                    INTENT_DATA_KEY_ACTION to INTENT_ACTION_APP_SETTINGS,
                 )
             }
 
@@ -540,7 +636,7 @@ open class MainActivity : FlutterFragmentActivity() {
             .setIcon(IconCompat.createWithResource(this, if (supportAdaptiveIcon) R.mipmap.ic_shortcut_search else R.drawable.ic_shortcut_search))
             .setIntent(
                 Intent(Intent.ACTION_MAIN, null, this, MainActivity::class.java)
-                    .putExtra(EXTRA_KEY_PAGE, SEARCH_PAGE_ROUTE_NAME)
+                    .putExtra(EXTRA_KEY_PAGE, RouteNames.SEARCH_PAGE)
             )
             .build()
 
@@ -549,7 +645,7 @@ open class MainActivity : FlutterFragmentActivity() {
             .setIcon(IconCompat.createWithResource(this, if (supportAdaptiveIcon) R.mipmap.ic_shortcut_map else R.drawable.ic_shortcut_map))
             .setIntent(
                 Intent(Intent.ACTION_MAIN, null, this, MainActivity::class.java)
-                    .putExtra(EXTRA_KEY_PAGE, MAP_PAGE_ROUTE_NAME)
+                    .putExtra(EXTRA_KEY_PAGE, RouteNames.MAP_PAGE)
             )
             .build()
 
@@ -558,12 +654,23 @@ open class MainActivity : FlutterFragmentActivity() {
             .setIcon(IconCompat.createWithResource(this, if (supportAdaptiveIcon) R.mipmap.ic_shortcut_movie else R.drawable.ic_shortcut_movie))
             .setIntent(
                 Intent(Intent.ACTION_MAIN, null, this, MainActivity::class.java)
-                    .putExtra(EXTRA_KEY_PAGE, COLLECTION_PAGE_ROUTE_NAME)
+                    .putExtra(EXTRA_KEY_PAGE, RouteNames.COLLECTION_PAGE)
                     .putExtra("filters", arrayOf("{\"type\":\"mime\",\"mime\":\"video/*\"}"))
             )
             .build()
 
-        val shortcutInfoList = listOf(videos, search, map)
+        val shortcutInfoList = arrayListOf(videos, search, map)
+        if (BuildConfig.DEBUG) {
+            val debug = ShortcutInfoCompat.Builder(this, "debug")
+                .setShortLabel("debug")
+                .setIntent(
+                    Intent(Intent.ACTION_MAIN, null, this, MainActivity::class.java)
+                        .putExtra(EXTRA_KEY_DEBUG, true)
+                )
+                .build()
+            shortcutInfoList.add(debug)
+        }
+
         ShortcutManagerCompat.setDynamicShortcuts(this, shortcutInfoList)
         Log.i(LOG_TAG, "set shortcuts: ${shortcutInfoList.joinToString(", ") { v -> v.id }}")
     }
@@ -576,15 +683,16 @@ open class MainActivity : FlutterFragmentActivity() {
         private val LOG_TAG = LogUtils.createTag<MainActivity>()
         const val INTENT_CHANNEL = "deckers.thibault/aves/intent"
         const val EXTRA_STRING_ARRAY_SEPARATOR = "###"
+
         const val DOCUMENT_TREE_ACCESS_REQUEST = 1
         const val OPEN_FROM_ANALYSIS_SERVICE = 2
         const val CREATE_FILE_REQUEST = 3
         const val OPEN_FILE_REQUEST = 4
-        const val DELETE_SINGLE_PERMISSION_REQUEST = 5
-        const val MEDIA_WRITE_BULK_PERMISSION_REQUEST = 6
-        const val PICK_COLLECTION_FILTERS_REQUEST = 7
-        const val EDIT_REQUEST = 8
+        const val SCOPED_STORAGE_PERMISSION_REQUEST = 5
+        const val PICK_COLLECTION_FILTERS_REQUEST = 6
+        const val EDIT_REQUEST = 7
 
+        const val INTENT_ACTION_APP_SETTINGS = "app_settings"
         const val INTENT_ACTION_EDIT = "edit"
         const val INTENT_ACTION_PICK_ITEMS = "pick_items"
         const val INTENT_ACTION_PICK_COLLECTION_FILTERS = "pick_collection_filters"
@@ -605,28 +713,25 @@ open class MainActivity : FlutterFragmentActivity() {
         const val INTENT_DATA_KEY_MIME_TYPE = "mimeType"
         const val INTENT_DATA_KEY_MIME_TYPES = "mimeTypes"
         const val INTENT_DATA_KEY_PAGE = "page"
+        const val INTENT_DATA_KEY_PICK_IN_ORDER = "pickInOrder"
+        const val INTENT_DATA_KEY_PICK_LOCAL_ONLY = "pickLocalOnly"
         const val INTENT_DATA_KEY_QUERY = "query"
         const val INTENT_DATA_KEY_SECURE_URIS = "secureUris"
         const val INTENT_DATA_KEY_URI = "uri"
         const val INTENT_DATA_KEY_WIDGET_ID = "widgetId"
+        const val INTENT_DATA_KEY_DEBUG = "debug"
 
         const val EXTRA_KEY_PAGE = "page"
         const val EXTRA_KEY_EXPLORER_PATH = "explorerPath"
         const val EXTRA_KEY_FILTERS_ARRAY = "filters"
         const val EXTRA_KEY_FILTERS_STRING = "filtersString"
         const val EXTRA_KEY_WIDGET_ID = "widgetId"
-
-        // dart page routes
-        const val COLLECTION_PAGE_ROUTE_NAME = "/collection"
-        const val ENTRY_VIEWER_PAGE_ROUTE_NAME = "/viewer"
-        const val EXPLORER_PAGE_ROUTE_NAME = "/explorer"
-        const val MAP_PAGE_ROUTE_NAME = "/map"
-        const val SEARCH_PAGE_ROUTE_NAME = "/search"
+        const val EXTRA_KEY_DEBUG = "debug"
 
         // request code to pending runnable
         val pendingStorageAccessResultHandlers = ConcurrentHashMap<Int, PendingStorageAccessResultHandler>()
 
-        var pendingScopedStoragePermissionCompleter: CompletableFuture<Boolean>? = null
+        var pendingPermissionCompleter: CompletableFuture<Boolean>? = null
 
         var pendingCollectionFilterPickHandler: ((filters: List<String>?) -> Unit)? = null
 
@@ -642,11 +747,16 @@ open class MainActivity : FlutterFragmentActivity() {
             }
         }
 
-        private var errorStreamHandler: ErrorStreamHandler? = null
+        private var messageStreamHandler: MessageStreamHandler? = null
 
-        fun notifyError(error: String) {
-            Log.e(LOG_TAG, "notifyError error=$error")
-            errorStreamHandler?.notifyError(error)
+        fun notifyDebug(message: String) {
+            Log.d(LOG_TAG, "notifyDebug message=$message")
+            messageStreamHandler?.notifyDebug(message)
+        }
+
+        fun notifyError(message: String) {
+            Log.e(LOG_TAG, "notifyError message=$message")
+            messageStreamHandler?.notifyError(message)
         }
     }
 }

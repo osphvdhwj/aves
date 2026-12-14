@@ -7,25 +7,18 @@ import 'package:aves/theme/styles.dart';
 import 'package:aves/widgets/common/basic/gestures/gesture_detector.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/grid/sections/list_layout.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class SectionHeader<T> extends StatelessWidget {
-  final SectionKey sectionKey;
-  final Widget? leading, trailing;
-  final String title;
-  final bool selectable;
-
-  const SectionHeader({
-    super.key,
-    required this.sectionKey,
-    this.leading,
-    required this.title,
-    this.trailing,
-    this.selectable = true,
-  });
-
+class const SectionHeader<T>({
+  super.key,
+  required final SectionKey sectionKey,
+  final Widget? leading,
+  required final String title,
+  final Widget? trailing,
+  final bool selectable = true,
+}) extends StatelessWidget {
   static const leadingSize = Size.square(32);
   static const widgetSpanAlignmentMargin = EdgeInsetsDirectional.only(bottom: 4);
   static final leadingMargin = const EdgeInsetsDirectional.only(end: 8) + widgetSpanAlignmentMargin;
@@ -73,11 +66,11 @@ class SectionHeader<T> extends StatelessWidget {
                     sectionKey: sectionKey,
                     browsingBuilder: leading != null
                         ? (context) => Container(
-                              width: leadingSize.width,
-                              height: leadingSize.height,
-                              margin: leadingMargin,
-                              child: leading,
-                            )
+                            width: leadingSize.width,
+                            height: leadingSize.height,
+                            margin: leadingMargin,
+                            child: leading,
+                          )
                         : null,
                     onPressed: onTap,
                   ),
@@ -112,7 +105,7 @@ class SectionHeader<T> extends StatelessWidget {
           : Focus(child: child);
     }
     return Container(
-      alignment: AlignmentDirectional.centerStart,
+      alignment: .centerStart,
       margin: margin,
       child: child,
     );
@@ -131,7 +124,7 @@ class SectionHeader<T> extends StatelessWidget {
     }
   }
 
-  // TODO TLAD [perf] cache header extent computation?
+  // TODO TLAD [perf] cache header extent computation? (depends on subsystems, e.g. covers for album type)
   static double getPreferredHeight({
     required BuildContext context,
     required double maxWidth,
@@ -143,6 +136,7 @@ class SectionHeader<T> extends StatelessWidget {
     final leadingFontSize = leadingSize.height;
     final textScaleFactor = textScaler.scale(leadingFontSize) / leadingFontSize;
     final maxContentWidth = maxWidth - (SectionHeader.padding.horizontal + SectionHeader.margin.horizontal);
+
     final paragraph = RenderParagraph(
       TextSpan(
         children: [
@@ -161,35 +155,29 @@ class SectionHeader<T> extends StatelessWidget {
           ),
         ],
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: .ltr,
       textScaler: textScaler,
     )..layout(BoxConstraints(maxWidth: maxContentWidth), parentUsesSize: true);
     final height = paragraph.getMaxIntrinsicHeight(maxContentWidth);
     paragraph.dispose();
+
     return height;
   }
 
   static TextStyle _headerTextStyle(BuildContext context) {
     // specify `height` for accurate paragraph height measurement
     final defaultTextHeight = DefaultTextStyle.of(context).style.height;
-    return AStyles.unknownTitleText.copyWith(height: defaultTextHeight);
+    return AStyles.sectionTitleStyle(context.knownLocale).copyWith(height: defaultTextHeight);
   }
 }
 
-class _SectionSelectableLeading<T> extends StatelessWidget {
-  final bool selectable;
-  final SectionKey sectionKey;
-  final WidgetBuilder? browsingBuilder;
-  final VoidCallback? onPressed;
-
-  const _SectionSelectableLeading({
-    super.key,
-    this.selectable = true,
-    required this.sectionKey,
-    required this.browsingBuilder,
-    required this.onPressed,
-  });
-
+class const _SectionSelectableLeading<T>({
+  super.key,
+  final bool selectable = true,
+  required final SectionKey sectionKey,
+  required final WidgetBuilder? browsingBuilder,
+  required final VoidCallback? onPressed,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!selectable) return _buildBrowsing(context);
@@ -234,16 +222,11 @@ class _SectionSelectableLeading<T> extends StatelessWidget {
   Widget _buildBrowsing(BuildContext context) => browsingBuilder?.call(context) ?? SizedBox(height: SectionHeader.leadingSize.height + SectionHeader.widgetSpanAlignmentMargin.vertical);
 }
 
-class _SectionSelectingLeading<T> extends StatelessWidget {
-  final SectionKey sectionKey;
-  final VoidCallback? onPressed;
-
-  const _SectionSelectingLeading({
-    super.key,
-    required this.sectionKey,
-    required this.onPressed,
-  });
-
+class const _SectionSelectingLeading<T>({
+  super.key,
+  required final SectionKey sectionKey,
+  required final VoidCallback? onPressed,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duration = context.select<DurationsData, Duration>((v) => v.formTransition);

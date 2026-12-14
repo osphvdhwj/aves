@@ -1,18 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class AvesDot extends StatelessWidget {
-  final double diameter, outerBorderWidth, innerBorderWidth;
-  final Color Function(bool isDark) getOuterBorderColor, getInnerBorderColor;
+typedef ColorBuilder = Color Function(bool isDark);
 
-  const AvesDot({
-    super.key,
-    this.diameter = 16,
-    this.outerBorderWidth = 1.5,
-    this.innerBorderWidth = 2,
-    this.getOuterBorderColor = themedOuterBorderColor,
-    this.getInnerBorderColor = themedInnerBorderColor,
-  });
-
+class const AvesDot({
+  super.key,
+  final double diameter = 16,
+  final double outerBorderWidth = 1.5,
+  final double innerBorderWidth = 2,
+  final ColorBuilder getOuterBorderColor = themedOuterBorderColor,
+  final ColorBuilder getInnerBorderColor = themedInnerBorderColor,
+  final bool filled = true,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -24,18 +22,22 @@ class AvesDot extends StatelessWidget {
     final innerBorderRadius = BorderRadius.all(innerRadius);
 
     final outerDecoration = BoxDecoration(
-      border: Border.fromBorderSide(BorderSide(
-        color: outerBorderColor,
-        width: outerBorderWidth,
-      )),
+      border: Border.fromBorderSide(
+        BorderSide(
+          color: outerBorderColor,
+          width: outerBorderWidth,
+        ),
+      ),
       borderRadius: outerBorderRadius,
     );
 
     final innerDecoration = BoxDecoration(
-      border: Border.fromBorderSide(BorderSide(
-        color: innerBorderColor,
-        width: innerBorderWidth,
-      )),
+      border: Border.fromBorderSide(
+        BorderSide(
+          color: innerBorderColor,
+          width: innerBorderWidth,
+        ),
+      ),
       borderRadius: innerBorderRadius,
     );
 
@@ -49,7 +51,7 @@ class AvesDot extends StatelessWidget {
           child: Container(
             width: diameter,
             height: diameter,
-            color: theme.colorScheme.primary,
+            color: filled ? theme.colorScheme.primary : Colors.transparent,
           ),
         ),
       ),

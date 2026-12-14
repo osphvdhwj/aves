@@ -1,4 +1,5 @@
 import 'package:aves/l10n/l10n.dart';
+import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/model/entry/extensions/location.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/settings/enums/coordinate_format.dart';
@@ -9,39 +10,36 @@ import 'package:aves_model/aves_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
 
-class CoordinateFilter extends CollectionFilter {
+class const CoordinateFilter(
+  final LatLng sw,
+  final LatLng ne, {
+  final bool minuteSecondPadding = false,
+  super.reversed = false,
+}) extends CollectionFilter {
   static const type = 'coordinate';
-
-  final LatLng sw;
-  final LatLng ne;
-  final bool minuteSecondPadding;
-  late final EntryPredicate _test;
 
   @override
   List<Object?> get props => [sw, ne, reversed];
 
-  CoordinateFilter(this.sw, this.ne, {this.minuteSecondPadding = false, super.reversed = false}) {
-    _test = (entry) => GeoUtils.contains(sw, ne, entry.latLng);
-  }
-
-  factory CoordinateFilter.fromMap(Map<String, dynamic> json) {
+  factory fromMap(Map<String, Object?> json) {
     return CoordinateFilter(
-      LatLng.fromJson(json['sw']),
-      LatLng.fromJson(json['ne']),
-      reversed: json['reversed'] ?? false,
+      LatLng.fromJson(json['sw'] as Map<String, Object?>),
+      LatLng.fromJson(json['ne'] as Map<String, Object?>),
+      reversed: json['reversed'] as bool? ?? false,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'sw': sw.toJson(),
-        'ne': ne.toJson(),
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'sw': sw.toJson(),
+    'ne': ne.toJson(),
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
-  EntryPredicate get positiveTest => _test;
+  EntryPredicate get positiveTest =>
+      (entry) => GeoUtils.contains(sw, ne, entry.latLng);
 
   String _formatBounds(String Function(LatLng latLng) s) => '${s(ne)}\n${s(sw)}';
 
@@ -50,12 +48,15 @@ class CoordinateFilter extends CollectionFilter {
 
   @override
   String get universalLabel {
-    return _formatBounds((latLng) => CoordinateFormat.decimal.formatWithoutDirectionality(
-          lookupAppLocalizations(AppLocalizations.supportedLocales.first),
-          latLng,
-          minuteSecondPadding: minuteSecondPadding,
-          dmsSecondDecimals: 0,
-        ));
+    return _formatBounds(
+      (latLng) => CoordinateFormat.decimal.formatWithoutDirectionality(
+        AvesLocale.ascii,
+        lookupAppLocalizations(AppLocalizations.supportedLocales.first),
+        latLng,
+        minuteSecondPadding: minuteSecondPadding,
+        dmsSecondDecimals: 0,
+      ),
+    );
   }
 
   @override

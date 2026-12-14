@@ -9,34 +9,20 @@ import 'package:flutter/widgets.dart';
 /// Internal class to wrap custom scale boundaries (min, max and initial)
 /// Also, stores values regarding the two sizes: the container and the content.
 @immutable
-class ScaleBoundaries extends Equatable {
-  final bool _allowOriginalScaleBeyondRange;
-  final ScaleLevel _minScale;
-  final ScaleLevel _maxScale;
-  final ScaleLevel _initialScale;
-  final Size viewportSize;
-  final Size contentSize;
-  final EdgeInsets Function(double scale)? padding;
-  final Matrix4? externalTransform;
-
+class const ScaleBoundaries({
+  required final bool _allowOriginalScaleBeyondRange,
+  required final ScaleLevel _minScale,
+  required final ScaleLevel _maxScale,
+  required final ScaleLevel _initialScale,
+  required final Size viewportSize,
+  required final Size contentSize,
+  final EdgeInsets Function(double scale)? padding,
+  final Matrix4? externalTransform,
+}) extends Equatable {
   static const Alignment basePosition = Alignment.center;
 
   @override
   List<Object?> get props => [_allowOriginalScaleBeyondRange, _minScale, _maxScale, _initialScale, viewportSize, contentSize, padding, externalTransform];
-
-  const ScaleBoundaries({
-    required bool allowOriginalScaleBeyondRange,
-    required ScaleLevel minScale,
-    required ScaleLevel maxScale,
-    required ScaleLevel initialScale,
-    required this.viewportSize,
-    required this.contentSize,
-    this.padding,
-    this.externalTransform,
-  })  : _allowOriginalScaleBeyondRange = allowOriginalScaleBeyondRange,
-        _minScale = minScale,
-        _maxScale = maxScale,
-        _initialScale = initialScale;
 
   static const ScaleBoundaries zero = ScaleBoundaries(
     allowOriginalScaleBeyondRange: true,
@@ -78,11 +64,11 @@ class ScaleBoundaries extends Equatable {
   double scaleForLevel(ScaleLevel level) {
     final factor = level.factor;
     switch (level.ref) {
-      case ScaleReference.contained:
+      case .contained:
         return factor * ScaleLevel.scaleForContained(viewportSize, contentSize);
-      case ScaleReference.covered:
+      case .covered:
         return factor * ScaleLevel.scaleForCovering(viewportSize, contentSize);
-      case ScaleReference.absolute:
+      case .absolute:
         return factor;
     }
   }

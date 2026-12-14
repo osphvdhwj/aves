@@ -5,26 +5,22 @@ import 'dart:ui' as ui;
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/images.dart';
 import 'package:aves/model/settings/enums/widget_shape.dart';
+import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/colors.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class HomeWidgetPainter {
-  final AvesEntry? entry;
-  final double devicePixelRatio;
-
+class HomeWidgetPainter({
+  required final AvesEntry? entry,
+  required final double devicePixelRatio,
+}) {
   // do not use `AlignmentDirectional` as there is no `TextDirection` in context
   static const backgroundGradient = LinearGradient(
-    begin: Alignment.bottomLeft,
-    end: Alignment.topRight,
+    begin: .bottomLeft,
+    end: .topRight,
     colors: AColors.boraBoraGradient,
   );
-
-  HomeWidgetPainter({
-    required this.entry,
-    required this.devicePixelRatio,
-  });
 
   Future<Uint8List> drawWidget({
     required Size sizeDip,
@@ -33,10 +29,12 @@ class HomeWidgetPainter {
     required WidgetShape shape,
     ui.ImageByteFormat format = ui.ImageByteFormat.rawRgba,
   }) async {
-    final widthPx = sizeDip.width * devicePixelRatio;
-    final heightPx = sizeDip.height * devicePixelRatio;
-    final widgetSizePx = Size(widthPx, heightPx);
-    debugPrint('Draw widget for ${sizeDip.width}x${sizeDip.height} dp (${widgetSizePx.width}x${widgetSizePx.height} px), entry=$entry');
+    videoThumbnailFetcher.devicePixelRatio = devicePixelRatio;
+
+    final widthPx = (sizeDip.width * devicePixelRatio).round();
+    final heightPx = (sizeDip.height * devicePixelRatio).round();
+    final widgetSizePx = Size(widthPx.toDouble(), heightPx.toDouble());
+    debugPrint('Draw widget for ${sizeDip.width.round()} x ${sizeDip.height.round()} dp ($widthPx x $heightPx px), entry=$entry');
     final ui.Image? entryImage;
     if (entry != null) {
       final extent = shape.extentPx(widgetSizePx, entry!) / devicePixelRatio;
@@ -59,22 +57,28 @@ class HomeWidgetPainter {
     if (outline != null) {
       drawOutline(canvas, path, devicePixelRatio, outline);
     }
-    final widgetImage = await recorder.endRecording().toImage(widthPx.round(), heightPx.round());
-    final byteData = await widgetImage.toByteData(format: format);
-    return byteData?.buffer.asUint8List() ?? Uint8List(0);
+
+    final picture = recorder.endRecording();
+    final widgetImage = await picture.toImage(widthPx, heightPx);
+    picture.dispose();
+
+    final imageData = await widgetImage.toByteData(format: format);
+    widgetImage.dispose();
+    return imageData?.buffer.asUint8List() ?? Uint8List(0);
   }
 
   static void drawOutline(ui.Canvas canvas, ui.Path outlinePath, double devicePixelRatio, Color color) {
     canvas.drawPath(
-        outlinePath,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = color
-          ..strokeWidth = AvesFilterChip.outlineWidth * devicePixelRatio * 2
-          ..strokeCap = StrokeCap.round);
+      outlinePath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = color
+        ..strokeWidth = AvesFilterChip.outlineWidth * devicePixelRatio * 2
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
-  FutureOr<ui.Image?> _getEntryImage(AvesEntry? entry, double extent) async {
+  Future<ui.Image?> _getEntryImage(AvesEntry? entry, double extent) async {
     if (entry == null) return null;
 
     final provider = entry.getThumbnail(extent: extent);

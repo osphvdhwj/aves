@@ -1,4 +1,5 @@
 import 'package:aves_model/aves_model.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
 
 mixin SettingsAccess {
@@ -8,11 +9,18 @@ mixin SettingsAccess {
 
   Stream<SettingsChangedEvent> get updateStream;
 
-  void notifyKeyChange(String key, dynamic oldValue, dynamic newValue);
+  void notifyKeyChange(String key, Object? oldValue, Object? newValue);
 
   void notifyListeners();
 
-  void set(String key, dynamic newValue) {
+  bool hasValueChanged(Object? oldValue, Object? newValue) {
+    if (oldValue is Iterable && newValue is Iterable) {
+      return !const DeepCollectionEquality().equals(oldValue, newValue);
+    }
+    return oldValue != newValue;
+  }
+
+  void set(String key, Object? newValue) {
     var oldValue = store.get(key);
     if (newValue == null) {
       store.remove(key);
@@ -32,7 +40,7 @@ mixin SettingsAccess {
       oldValue = getBool(key);
       store.setBool(key, newValue);
     }
-    if (oldValue != newValue) {
+    if (hasValueChanged(oldValue, newValue)) {
       notifyKeyChange(key, oldValue, newValue);
       notifyListeners();
     }
@@ -85,21 +93,16 @@ mixin SettingsAccess {
     }
   }
 
-  T getEnumOrDefault<T>(String key, T defaultValue, Iterable<T> values) {
+  T getEnumOrDefault<T extends Enum>(String key, T defaultValue, Iterable<T> values) {
     try {
-      final valueString = store.getString(key);
-      for (final v in values) {
-        if (v.toString() == valueString) {
-          return v;
-        }
-      }
+      return values.safeByName(store.getString(key)) ?? defaultValue;
     } catch (error) {
       // ignore, could be obsolete value of different type
+      return defaultValue;
     }
-    return defaultValue;
   }
 
-  List<T> getEnumListOrDefault<T extends Object>(String key, List<T> defaultValue, Iterable<T> values) {
-    return store.getStringList(key)?.map((s) => values.firstWhereOrNull((v) => v.toString() == s)).nonNulls.toList() ?? defaultValue;
+  List<T> getEnumListOrDefault<T extends Enum>(String key, List<T> defaultValue, Iterable<T> values) {
+    return store.getStringList(key)?.map((s) => values.safeByName(s)).nonNulls.toList() ?? defaultValue;
   }
 }

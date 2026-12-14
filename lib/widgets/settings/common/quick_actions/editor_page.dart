@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/theme/styles.dart';
+import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/common/basic/font_size_icon_theme.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -13,22 +14,17 @@ import 'package:aves/widgets/settings/common/quick_actions/available_actions.dar
 import 'package:aves/widgets/settings/common/quick_actions/placeholder.dart';
 import 'package:aves/widgets/settings/common/quick_actions/quick_actions.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
-class QuickActionEditorController<T extends Object> with ChangeNotifier {
-  final List<T> Function() load;
-  final void Function(List<T> actions) save;
-
+class QuickActionEditorController<T extends Object>({
+  required final List<T> Function() load,
+  required final void Function(List<T> actions) save,
+}) with ChangeNotifier {
   List<T> _currentItems = [];
   final StreamController<EditorControllerEvent<T>> _eventsController = StreamController.broadcast();
 
   Stream<EditorControllerEvent<T>> get events => _eventsController.stream;
-
-  QuickActionEditorController({
-    required this.load,
-    required this.save,
-  });
 
   void notify() {
     notifyListeners();
@@ -56,42 +52,23 @@ class QuickActionEditorController<T extends Object> with ChangeNotifier {
   }
 }
 
-class EditorControllerEvent<T> {
-  final int index;
-  final T item;
+class EditorControllerEvent<T>(final int index, final T item);
 
-  EditorControllerEvent(this.index, this.item);
-}
+class _ItemAddedEvent<T>(super.index, super.item) extends EditorControllerEvent<T>;
 
-class _ItemAddedEvent<T> extends EditorControllerEvent<T> {
-  _ItemAddedEvent(super.index, super.item);
-}
+class _ItemRemovedEvent<T>(super.index, super.item) extends EditorControllerEvent<T>;
 
-class _ItemRemovedEvent<T> extends EditorControllerEvent<T> {
-  _ItemRemovedEvent(super.index, super.item);
-}
-
-class QuickActionEditorPage<T extends Object> extends StatelessWidget {
-  final String title, bannerText;
-  final List<Widget>? appBarActions;
-  final TextDirection? displayedButtonsDirection;
-  final List<List<T>> allAvailableActions;
-  final Widget Function(BuildContext context, T action) actionIcon;
-  final String Function(BuildContext context, T action) actionText;
-  final QuickActionEditorController<T> controller;
-
-  const QuickActionEditorPage({
-    super.key,
-    required this.title,
-    this.appBarActions,
-    required this.bannerText,
-    this.displayedButtonsDirection,
-    required this.allAvailableActions,
-    required this.actionIcon,
-    required this.actionText,
-    required this.controller,
-  });
-
+class const QuickActionEditorPage<T extends Object>({
+  super.key,
+  required final String title,
+  final List<Widget>? appBarActions,
+  required final String bannerText,
+  final TextDirection? displayedButtonsDirection,
+  required final List<List<T>> allAvailableActions,
+  required final Widget Function(BuildContext context, T action) actionIcon,
+  required final String Function(BuildContext context, T action) actionText,
+  required final QuickActionEditorController<T> controller,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AvesScaffold(
@@ -101,37 +78,30 @@ class QuickActionEditorPage<T extends Object> extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: QuickActionEditorBody(
-          bannerText: bannerText,
-          displayedButtonsDirection: displayedButtonsDirection,
-          allAvailableActions: allAvailableActions,
-          actionIcon: actionIcon,
-          actionText: actionText,
-          controller: controller,
+        child: BackdropGroup(
+          child: QuickActionEditorBody(
+            bannerText: bannerText,
+            displayedButtonsDirection: displayedButtonsDirection,
+            allAvailableActions: allAvailableActions,
+            actionIcon: actionIcon,
+            actionText: actionText,
+            controller: controller,
+          ),
         ),
       ),
     );
   }
 }
 
-class QuickActionEditorBody<T extends Object> extends StatefulWidget {
-  final String bannerText;
-  final TextDirection? displayedButtonsDirection;
-  final List<List<T>> allAvailableActions;
-  final Widget Function(BuildContext context, T action) actionIcon;
-  final String Function(BuildContext context, T action) actionText;
-  final QuickActionEditorController<T> controller;
-
-  const QuickActionEditorBody({
-    super.key,
-    required this.bannerText,
-    this.displayedButtonsDirection,
-    required this.allAvailableActions,
-    required this.actionIcon,
-    required this.actionText,
-    required this.controller,
-  });
-
+class const QuickActionEditorBody<T extends Object>({
+  super.key,
+  required final String bannerText,
+  final TextDirection? displayedButtonsDirection,
+  required final List<List<T>> allAvailableActions,
+  required final Widget Function(BuildContext context, T action) actionIcon,
+  required final String Function(BuildContext context, T action) actionText,
+  required final QuickActionEditorController<T> controller,
+}) extends StatefulWidget {
   @override
   State<QuickActionEditorBody<T>> createState() => _QuickActionEditorBodyState<T>();
 }
@@ -159,21 +129,23 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
   void initState() {
     super.initState();
     controller._currentItems = controller.load().toList();
-    _subscriptions.add(controller.events.listen((e) {
-      switch (e) {
-        case _ItemAddedEvent():
-          _animatedListKey.currentState!.insertItem(
-            e.index,
-            duration: _listAnimation,
-          );
-        case _ItemRemovedEvent():
-          _animatedListKey.currentState!.removeItem(
-            e.index,
-            (context, animation) => DraggedPlaceholder(child: _buildQuickActionButton(e.item, animation)),
-            duration: _listAnimation,
-          );
-      }
-    }));
+    _subscriptions.add(
+      controller.events.listen((e) {
+        switch (e) {
+          case _ItemAddedEvent():
+            _animatedListKey.currentState!.insertItem(
+              e.index,
+              duration: _listAnimation,
+            );
+          case _ItemRemovedEvent():
+            _animatedListKey.currentState!.removeItem(
+              e.index,
+              (context, animation) => DraggedPlaceholder(child: _buildQuickActionButton(e.item, animation)),
+              duration: _listAnimation,
+            );
+        }
+      }),
+    );
   }
 
   @override
@@ -237,12 +209,12 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
               ],
             ),
           ),
-          const Divider(height: 0),
+          const ThinDivider(),
           Padding(
             padding: const EdgeInsets.only(left: 16, top: 16, right: 16),
             child: Text(
               context.l10n.settingsViewerQuickActionEditorDisplayedButtonsSectionTitle,
-              style: AStyles.knownTitleText,
+              style: AStyles.sectionTitleStyle(context.knownLocale),
             ),
           ),
           ValueListenableBuilder<bool>(
@@ -259,20 +231,20 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
                   children: [
                     Positioned.fill(
                       child: FractionallySizedBox(
-                        alignment: AlignmentDirectional.centerStart,
+                        alignment: .centerStart,
                         widthFactor: .5,
                         child: header,
                       ),
                     ),
                     Positioned.fill(
                       child: FractionallySizedBox(
-                        alignment: AlignmentDirectional.centerEnd,
+                        alignment: .centerEnd,
                         widthFactor: .5,
                         child: footer,
                       ),
                     ),
                     Container(
-                      alignment: Alignment.center,
+                      alignment: .center,
                       child: AnimatedList(
                         key: _animatedListKey,
                         initialItemCount: _quickActions.length,
@@ -305,8 +277,8 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
                         },
                       ),
                     ),
-                    AnimatedBuilder(
-                      animation: controller,
+                    ListenableBuilder(
+                      listenable: controller,
                       builder: (context, child) => _quickActions.isEmpty
                           ? Center(
                               child: Text(
@@ -325,7 +297,7 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               context.l10n.settingsViewerQuickActionEditorAvailableButtonsSectionTitle,
-              style: AStyles.knownTitleText,
+              style: AStyles.sectionTitleStyle(context.knownLocale),
             ),
           ),
           ValueListenableBuilder<bool>(
@@ -339,11 +311,13 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
                 final allAvailableActions = widget.allAvailableActions;
                 final maxWidth = constraints.maxWidth;
                 final maxHeight = allAvailableActions
-                    .map((page) => AvailableActionPanel.heightFor(
-                          context,
-                          page.map((v) => widget.actionText(context, v)).toList(),
-                          maxWidth,
-                        ))
+                    .map(
+                      (page) => AvailableActionPanel.heightFor(
+                        context,
+                        page.map((v) => widget.actionText(context, v)).toList(),
+                        maxWidth,
+                      ),
+                    )
                     .max;
                 return Column(
                   children: [
@@ -366,17 +340,19 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
                       child: PageView(
                         controller: _availableActionPageController,
                         children: allAvailableActions
-                            .map((allActions) => AvailableActionPanel<T>(
-                                  allActions: allActions,
-                                  quickActions: _quickActions,
-                                  quickActionsChangeNotifier: controller,
-                                  panelHighlight: _availableActionHighlight,
-                                  draggedQuickAction: _draggedQuickAction,
-                                  draggedAvailableAction: _draggedAvailableAction,
-                                  removeQuickAction: _removeQuickAction,
-                                  actionIcon: widget.actionIcon,
-                                  actionText: widget.actionText,
-                                ))
+                            .map(
+                              (allActions) => AvailableActionPanel<T>(
+                                allActions: allActions,
+                                quickActions: _quickActions,
+                                quickActionsChangeNotifier: controller,
+                                panelHighlight: _availableActionHighlight,
+                                draggedQuickAction: _draggedQuickAction,
+                                draggedAvailableAction: _draggedAvailableAction,
+                                removeQuickAction: _removeQuickAction,
+                                actionIcon: widget.actionIcon,
+                                actionText: widget.actionText,
+                              ),
+                            )
                             .toList(),
                       ),
                     ),
@@ -401,11 +377,11 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
     final contained = currentIndex != -1;
     int? targetIndex;
     switch (placement) {
-      case QuickActionPlacement.header:
+      case .header:
         targetIndex = 0;
-      case QuickActionPlacement.footer:
+      case .footer:
         targetIndex = _quickActions.length - (contained ? 1 : 0);
-      case QuickActionPlacement.action:
+      case .action:
         targetIndex = _quickActions.indexOf(overAction!);
     }
     if (currentIndex == targetIndex) return false;
@@ -413,7 +389,7 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
     _reordering = true;
     _removeQuickAction(action);
     controller.insert(targetIndex, action);
-    Future.delayed(_listAnimation).then((value) => _reordering = false);
+    Future.delayed(_listAnimation, () => _reordering = false);
     return true;
   }
 
@@ -438,8 +414,8 @@ class _QuickActionEditorBodyState<T extends Object> extends State<QuickActionEdi
       ),
     );
 
-    child = AnimatedBuilder(
-      animation: Listenable.merge([_draggedQuickAction, _draggedAvailableAction]),
+    child = ListenableBuilder(
+      listenable: Listenable.merge([_draggedQuickAction, _draggedAvailableAction]),
       builder: (context, child) {
         final dragged = _draggedQuickAction.value == action || _draggedAvailableAction.value == action;
         if (dragged) {

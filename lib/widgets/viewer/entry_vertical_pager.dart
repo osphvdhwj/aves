@@ -9,6 +9,7 @@ import 'package:aves/model/entry/extensions/location.dart';
 import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_lens.dart';
+import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/widgets/aves_app.dart';
 import 'package:aves/widgets/common/behaviour/springy_scroll_physics.dart';
@@ -24,40 +25,30 @@ import 'package:aves/widgets/viewer/multipage/conductor.dart';
 import 'package:aves/widgets/viewer/video/conductor.dart';
 import 'package:aves_magnifier/aves_magnifier.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class ViewerVerticalPageView extends StatefulWidget {
-  final CollectionLens? collection;
-  final ValueNotifier<AvesEntry?> entryNotifier;
-  final ViewerController viewerController;
-  final Animation<double> overlayOpacity;
-  final PageController verticalPager, horizontalPager;
-  final void Function(int page) onVerticalPageChanged, onHorizontalPageChanged;
-  final VoidCallback onImagePageRequested;
-  final void Function(AvesEntry mainEntry, AvesEntry? pageEntry) onViewDisposed;
-
+class const ViewerVerticalPageView({
+  super.key,
+  required final CollectionLens? collection,
+  required final ValueNotifier<AvesEntry?> entryNotifier,
+  required final ViewerController viewerController,
+  required final Animation<double> overlayOpacity,
+  required final PageController verticalPager,
+  required final PageController horizontalPager,
+  required final void Function(int page) onVerticalPageChanged,
+  required final void Function(int page) onHorizontalPageChanged,
+  required final VoidCallback onImagePageRequested,
+  required final void Function(AvesEntry mainEntry, AvesEntry? pageEntry) onViewDisposed,
+}) extends StatefulWidget {
   // critically damped spring (ratio = 1) a bit stiffer than `ScrollPhysics._kDefaultSpring`
   static final spring = SpringDescription.withDampingRatio(
     mass: 0.5,
     stiffness: 140.0,
     ratio: 1.0,
   );
-
-  const ViewerVerticalPageView({
-    super.key,
-    required this.collection,
-    required this.entryNotifier,
-    required this.viewerController,
-    required this.overlayOpacity,
-    required this.verticalPager,
-    required this.horizontalPager,
-    required this.onVerticalPageChanged,
-    required this.onHorizontalPageChanged,
-    required this.onImagePageRequested,
-    required this.onViewDisposed,
-  });
 
   @override
   State<ViewerVerticalPageView> createState() => _ViewerVerticalPageViewState();
@@ -67,6 +58,7 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
   final Set<StreamSubscription> _subscriptions = {};
   final ValueNotifier<double> _backgroundOpacityNotifier = ValueNotifier(1);
   final ValueNotifier<bool> _isVerticallyScrollingNotifier = ValueNotifier(false);
+  final ValueNotifier<double> _infoPageInViewNotifier = ValueNotifier(0);
   final ValueNotifier<bool> _isImageFocusedNotifier = ValueNotifier(true);
   Timer? _verticalScrollMonitoringTimer;
   AvesEntry? _oldEntry;
@@ -107,17 +99,22 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
     _stopScrollMonitoringTimer();
     _backgroundOpacityNotifier.dispose();
     _isVerticallyScrollingNotifier.dispose();
+    _infoPageInViewNotifier.dispose();
     _isImageFocusedNotifier.dispose();
     super.dispose();
   }
 
   void _registerWidget(ViewerVerticalPageView widget) {
-    _subscriptions.add(widget.viewerController.showNextCommands.listen((event) {
-      _goToHorizontalPage(1, animate: true);
-    }));
-    _subscriptions.add(widget.viewerController.overlayCommands.listen((event) {
-      ToggleOverlayNotification(visible: event.visible).dispatch(context);
-    }));
+    _subscriptions.add(
+      widget.viewerController.showNextCommands.listen((event) {
+        _goToHorizontalPage(1, animate: true);
+      }),
+    );
+    _subscriptions.add(
+      widget.viewerController.overlayCommands.listen((event) {
+        ToggleOverlayNotification(visible: event.visible).dispatch(context);
+      }),
+    );
     widget.verticalPager.addListener(_onVerticalPageControllerChanged);
     widget.entryNotifier.addListener(_onEntryChanged);
     if (_oldEntry != entry) _onEntryChanged();
@@ -143,17 +140,17 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
     ];
 
     final appMode = context.read<ValueNotifier<AppMode>>().value;
-    if (!{AppMode.screenSaver, AppMode.slideshow}.contains(appMode)) {
+    if (!<AppMode>{.screenSaver, .slideshow}.contains(appMode)) {
       final infoPage = NotificationListener<ShowImageNotification>(
         onNotification: (notification) {
           widget.onImagePageRequested();
           return true;
         },
-        child: AnimatedBuilder(
-          animation: verticalPager,
-          builder: (context, child) {
+        child: ValueListenableBuilder<double>(
+          valueListenable: _infoPageInViewNotifier,
+          builder: (context, inView, child) {
             return Visibility(
-              visible: verticalPager.page! > 1,
+              visible: inView > 0,
               child: child!,
             );
           },
@@ -162,6 +159,7 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
               collection: collection,
               entryNotifier: widget.entryNotifier,
               isScrollingNotifier: _isVerticallyScrollingNotifier,
+              pageInViewNotifier: _infoPageInViewNotifier,
             ),
           ),
         ),
@@ -247,6 +245,12 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
         );
       }
 
+      // handle mouse wheel to jump to previous/next item
+      child = Listener(
+        onPointerSignal: _onPointerSignal,
+        child: child,
+      );
+
       return FocusableActionDetector(
         autofocus: true,
         shortcuts: shortcuts,
@@ -259,31 +263,43 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
           TvShowMoreInfoIntent: CallbackAction<Intent>(onInvoke: (intent) => TvShowMoreInfoNotification().dispatch(context)),
           PlayPauseIntent: CallbackAction<PlayPauseIntent>(onInvoke: _onPlayPauseIntent),
           EntryActionIntent: CallbackAction<EntryActionIntent>(onInvoke: (intent) => _onEntryActionIntent(intent.action)),
-          ActivateIntent: CallbackAction<Intent>(onInvoke: (intent) {
-            if (useTvLayout) {
-              final _entry = entry;
-              if (_entry != null && _entry.isVideo) {
-                // address `TV-PC` requirement from https://developer.android.com/docs/quality-guidelines/tv-app-quality
-                final controller = context.read<VideoConductor>().getController(_entry);
-                if (controller != null) {
-                  VideoActionNotification(
-                    controller: controller,
-                    entry: _entry,
-                    action: EntryAction.videoTogglePlay,
-                  ).dispatch(context);
+          ActivateIntent: CallbackAction<Intent>(
+            onInvoke: (intent) {
+              if (useTvLayout) {
+                final _entry = entry;
+                if (_entry != null && _entry.isVideo) {
+                  // address `TV-PC` requirement from https://developer.android.com/docs/quality-guidelines/tv-app-quality
+                  final controller = context.read<VideoConductor>().getController(_entry);
+                  if (controller != null) {
+                    VideoActionNotification(
+                      controller: controller,
+                      entry: _entry,
+                      action: EntryAction.videoTogglePlay,
+                    ).dispatch(context);
+                  }
+                } else {
+                  const ToggleOverlayNotification().dispatch(context);
                 }
-              } else {
-                const ToggleOverlayNotification().dispatch(context);
               }
-            }
-            return null;
-          }),
+              return null;
+            },
+          ),
         },
         onFocusChange: (focused) => _isImageFocusedNotifier.value = focused,
         child: child,
       );
     }
     return const SizedBox();
+  }
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    // use the resolver so that the pager scrollable does not handle the pointer
+    GestureBinding.instance.pointerSignalResolver.register(event, (event) {
+      if (event is PointerScrollEvent && event.kind == PointerDeviceKind.mouse) {
+        final verticalDelta = event.scrollDelta.dy;
+        _goToHorizontalPage(verticalDelta.sign.round(), animate: false);
+      }
+    });
   }
 
   void _onEntryActionIntent(EntryAction action) {
@@ -303,6 +319,8 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
   }
 
   void _goToHorizontalPage(int delta, {required bool animate}) {
+    if (!horizontalPager.hasClients) return;
+
     final page = horizontalPager.page?.round();
     final _collection = collection;
     if (page != null && _collection != null) {
@@ -323,8 +341,9 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
   }
 
   void _onVerticalPageControllerChanged() {
-    final page = verticalPager.page!;
+    _updateInfoPageInView();
 
+    final page = verticalPager.page!;
     final opacity = min(1.0, page);
     _backgroundOpacityNotifier.value = opacity * opacity;
 
@@ -342,26 +361,45 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
     });
   }
 
+  void _updateInfoPageInView() {
+    _infoPageInViewNotifier.value = (verticalPager.page! - 1).clamp(0, 1);
+  }
+
   void _stopScrollMonitoringTimer() {
     _verticalScrollMonitoringTimer?.cancel();
   }
 
   // when the entry changed (e.g. by scrolling through the PageView, or if the entry got deleted)
   Future<void> _onEntryChanged() async {
-    _oldEntry?.visualChangeNotifier.removeListener(_onVisualChanged);
+    final oldEntry = _oldEntry;
+    final newEntry = entry;
     _oldEntry = entry;
 
-    final _entry = entry;
-    if (_entry != null) {
-      _entry.visualChangeNotifier.addListener(_onVisualChanged);
+    oldEntry?.visualChangeNotifier.removeListener(_onVisualChanged);
+
+    if (newEntry != null) {
+      final visualChangeNotifier = newEntry.visualChangeNotifier;
+      if (!visualChangeNotifier.isDisposed) {
+        visualChangeNotifier.addListener(_onVisualChanged);
+      } else {
+        await reportService.recordError(
+          'Failed to register visual change listener on new entry because its notifier is already disposed'
+          ', changing from old entry=$oldEntry to new entry=$newEntry',
+        );
+      }
       // make sure to locate the entry,
       // so that we can display the address instead of coordinates
       // even when initial collection locating has not reached this entry yet
-      await _entry.catalog(background: false, force: false, persist: true);
-      await _entry.locate(background: false, force: false, geocoderLocale: settings.appliedLocale);
+      await newEntry.catalog(background: false, force: false, persistSourceFields: false);
+      await newEntry.locate(
+        background: false,
+        force: false,
+        geocoderLocale: settings.avesLocale,
+      );
     } else {
       Navigator.maybeOf(context)?.pop();
     }
+
     if (!mounted) return;
     // needed to refresh when entry changes but the page does not (e.g. on page deletion)
     setState(() {});
@@ -382,11 +420,11 @@ class _ViewerVerticalPageViewState extends State<ViewerVerticalPageView> {
       if (controller != null) {
         bool toggle;
         switch (intent.type) {
-          case TvPlayPauseType.play:
+          case .play:
             toggle = !controller.isPlaying;
-          case TvPlayPauseType.pause:
+          case .pause:
             toggle = controller.isPlaying;
-          case TvPlayPauseType.toggle:
+          case .toggle:
             toggle = true;
         }
         if (toggle) {

@@ -3,11 +3,9 @@ import 'dart:io';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class MediaStoreScanDirDialog extends StatefulWidget {
-  const MediaStoreScanDirDialog({super.key});
-
+class const MediaStoreScanDirDialog({super.key}) extends StatefulWidget {
   @override
   State<MediaStoreScanDirDialog> createState() => _MediaStoreScanDirDialogState();
 }
@@ -44,7 +42,7 @@ class _MediaStoreScanDirDialogState extends State<MediaStoreScanDirDialog> {
                   Navigator.maybeOf(context)?.pop();
                 },
           child: const Text('Scan'),
-        )
+        ),
       ],
     );
   }

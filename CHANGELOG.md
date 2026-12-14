@@ -4,8 +4,429 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
+### Changed
+
+- selection action bar at the bottom
+- menu review
+- progressive notification icon
+- upgraded Flutter to stable v3.50.3
+
+### Fixed
+
+- scan/display of TIFF with broken metadata
+
+## <a id="v1.15.14"></a>[v1.15.14] - 2026-12-05
+
 ### Added
 
+- Viewer/Info: show invisible characters in title and path
+
+### Changed
+
+- upgraded Flutter to stable v3.50.2
+
+### Fixed
+
+- crash when discovering large RAW/TIFF from Media Store
+- deleting vaults with untracked files on storage
+- renaming vaults multiple times
+- conversion metadata copy
+
+## <a id="v1.15.13"></a>[v1.15.13] - 2026-11-28
+
+### Fixed
+
+- crash when scanning large RAW/TIFF
+- crash when scanning items with heavy XMP
+- moving files to SD card
+
+## <a id="v1.15.12"></a>[v1.15.12] - 2026-11-24
+
+### Added
+
+- Metadata: add C2PA manifest (self-signed, remote TSA) when editing items with Content Credentials
+- Collection: format overlay option
+- Countries: show states for Germany (Bundesländer)
+
+### Changed
+
+- upgraded Flutter to stable v3.50.1
+
+### Fixed
+
+- large padding due to incorrect system gesture insets
+- item dimensions and size when source reported incorrect values
+- editing IPTC/XMP for items with existing metadata errors
+- time zone offset lost on custom date editing
+- item shortcut loading
+
+## <a id="v1.15.11"></a>[v1.15.11] - 2026-11-23 [YANKED]
+
+Aves v1.15.11 is not upgradable because of an issue with its version codes. Cf [issue #2418](https://github.com/deckerst/aves/issues/2418) for more details.
+
+## <a id="v1.15.10"></a>[v1.15.10] - 2026-11-10
+
+### Added
+
+- Info: credential section
+
+### Fixed
+
+- crash when moving many items
+
+## <a id="v1.15.9"></a>[v1.15.9] - 2026-11-05
+
+### Added
+
+- Collection: C2PA content credentials validity overlay icons
+- Collection: sort randomly
+- Collection: long press and release on tag quick action to add multiple tags
+- Cataloguing: detect/filter C2PA content credentials validity
+- Info: show C2PA content credentials
+- Info: remove JUMBF (C2PA) metadata from JPEG
+- Countries: show states for Canada (provinces and territories)
+- States: flag icons
+- Export: conversion of mixed aspect ratios with a single target dimension
+
+### Changed
+
+- Info: do not merge `Exif SubIFD` sections
+- upgraded Flutter to stable v3.47.8
+
+### Removed
+
+- Export: conversion to BMP
+
+### Fixed
+
+- rendering of some malformed SVG
+- view state when relaunching the app from launcher
+- Accessibility: truncated headers with large font sizes
+
+## <a id="v1.15.8"></a>[v1.15.8] - 2026-10-21
+
+### Changed
+
+- when rotating motion photo, try to rotate video part too
+
+### Fixed
+
+- sorting by date items with and without metadata dates
+
+## <a id="v1.15.7"></a>[v1.15.7] - 2026-10-19
+
+### Changed
+
+- enable large heap
+
+### Fixed
+
+- concurrent date fetch
+- processing invalid URIs via MediaStore API
+- processing many URIs via MediaStore API
+
+## <a id="v1.15.6"></a>[v1.15.6] - 2026-10-15
+
+### Added
+
+- Collection: support for Realme burst pattern
+- Tags: direct renaming of tags and tag groups
+- Map: action to copy center to clipboard from coordinate filter
+- Urdu translation (thanks Bouzid Zeroug, Feliks-WR)
+
+### Changed
+
+- device time zone change will only trigger a rescan of items without a zoned date
+- upgraded Flutter to stable v3.47.7
+
+### Fixed
+
+- widget rendering failing for some videos
+- variable framerate video playback
+
+## <a id="v1.15.5"></a>[v1.15.5] - 2026-10-02
+
+### Added
+
+- panorama audio playback
+- Hijri calendars (tabular scheme IIa, Umm al-Qura)
+- Collection: added options for video thumbnail strategy
+
+### Changed
+
+- upgraded Flutter to stable v3.47.6
+
+### Fixed
+
+- back navigation delay when animations are disabled
+- back navigation delay when toggling system UI
+- failing to rename or move files on SD card
+
+## <a id="v1.15.4"></a>[v1.15.4] - 2026-09-22
+
+### Added
+
+- Collection: calendar layout
+- Collection: layout bar
+- Countries: show states for Brazil
+- link to app settings from OS settings
+
+### Changed
+
+- extract date from file name instead of title
+- upgraded Flutter to stable v3.47.5
+
+### Fixed
+
+- moving items out of app media directories
+- editing date with alternate calendar
+- opening transient images from camera apps
+- storage access for automatic settings export
+- global search suggestion provider
+
+## <a id="v1.15.3"></a>[v1.15.3] - 2026-09-09
+
+### Changed
+
+- release: specify NDK for `icu4x` hook linker
+
+## <a id="v1.15.2"></a>[v1.15.2] - 2026-09-09
+
+### Fixed
+
+- album app detection false positive
+
+## <a id="v1.15.1"></a>[v1.15.1] - 2026-09-09
+
+### Changed
+
+- release: lock pub package versions for all flavors
+
+## <a id="v1.15.0"></a>[v1.15.0] - 2026-09-08
+
+### Added
+
+- Tags: section options
+- Thai translation (thanks Nattapong K, agguser)
+
+### Changed
+
+- prefer Media Store API over SAF API on Android >=11
+- require Media Management permission to edit items with Media Store API on Android >=11
+- always save date to metadata when handling undated item
+- upgraded Flutter to stable v3.47.2
+
+### Fixed
+
+- HEIC thumbnail rotation
+- file size tracking for chaining edits on multiple entries
+- handling media from apps in Samsung Dual Messenger mode
+- Viewer: edited images not being refreshed
+- Viewer: obsolete description in overlay
+- slideshow transition when system UI was toggled
+- slideshow transition when animations are disabled
+- restoring binned item when its original directory is not accessible
+
+## <a id="v1.14.9"></a>[v1.14.9] - 2026-07-24
+
+### Added
+
+- Persian calendar
+- Collection: copy to clipboard
+- Viewer: settings quick action (long press for search)
+- Settings: search shows last changed settings
+- "show" action in hidden filter chip context menu
+- Albums/Countries/Tags: allow regex (wrapped in `/.../`) in query filter
+
+### Changed
+
+- upgraded Flutter to beta v3.47.0-0.1.pre
+
+### Fixed
+
+- crash when cataloguing GIF with large XMP
+- system nav bar inconsistent transparency
+- dialog transition when animations are disabled
+- deleting forever ghost items in the bin
+- time change when restoring undated item with assigned metadata date on move to bin
+
+## <a id="v1.14.8"></a>[v1.14.8] - 2026-06-25
+
+### Changed
+
+- upgraded Flutter to stable v3.44.4
+
+### Fixed
+
+- broken progress bar layout for hyperlapse videos
+- empty Info page when animations are disabled
+
+## <a id="v1.14.7"></a>[v1.14.7] - 2026-06-21
+
+### Changed
+
+- improved auto settings export failure feedback
+
+### Removed
+
+- Map: OSM Liberty vector layer (because host is down)
+
+## <a id="v1.14.6"></a>[v1.14.6] - 2026-06-18
+
+### Added
+
+- Cataloguing: detect/filter slow motion videos
+- Video: slow motion range control
+- Map: show paths
+- Settings: automatic export option
+- Kurdish (Kurmanji) translation (thanks CYAXXX)
+
+### Changed
+
+- Map : increased max zoom level for HOT/Watercolor layers
+- Map : removed max zoom limit for custom layers
+- Video: hardware acceleration setting now defaults to `forced` (i.e. using `MediaCodec`)
+- upgraded Flutter to stable v3.44.2
+
+### Fixed
+
+- Collection: video thumbnail generation fallback when the Android codecs fail
+- TV: missing button to pick collection for screen saver
+
+## <a id="v1.14.5"></a>[v1.14.5] - 2026-05-30
+
+### Added
+
+- predictive back gesture support (external and intra-app)
+
+### Changed
+
+- Collection: keep selection after running operations
+- upgraded Flutter to stable v3.44.0
+
+### Fixed
+
+- selecting stacks across Collection page and viewer
+- Albums/Tags: cyclic group cleanup
+- Map: inconsistent viewer collection when changing orientation
+- Viewer: video progress bar layout when limited by controls
+- Viewer: animated playback when "Remove animations" is enabled in Android
+- Albums/Tags: navigation requiring double tap when animations are disabled
+- Viewer: shooting details overlay not refreshed on item deletion
+- Viewer: shooting details overlay not refreshed across burst items
+- Collection: video thumbnail loading on Android 17
+
+## <a id="v1.14.4"></a>[v1.14.4] - 2026-05-09
+
+### Added
+
+- Albums/Tags: filter collection with current group from crumb line
+- Cataloguing: improved metadata parsing for AVIF still images (requires rescan)
+- Navigation: allow adding album/tag group to bottom navigation bar
+- Navigation: allow adding recycle bin to bottom navigation bar
+- Navigation: allow adding album group to drawer
+- Explorer: show bottom navigation bar
+- Lao translation (thanks BoneNI)
+
+### Changed
+
+- Viewer: no longer hide overlay on playing video
+- build: package compressed native libraries for `izzy` flavor
+- upgraded Flutter to stable v3.41.9
+
+### Removed
+
+- build: `libre_rom` flavor, now redundant with `libre` flavor
+
+### Fixed
+
+- sorting by name mixed filters/groups without sections
+
+## <a id="v1.14.3"></a>[v1.14.3] - 2026-04-06
+
+### Fixed
+
+- undated item handling for date editing
+
+## <a id="v1.14.2"></a>[v1.14.2] - 2026-03-30
+
+### Added
+
+- Collection: GPX export
+
+### Changed
+
+- upgraded Flutter to stable v3.41.6
+
+### Fixed
+
+- cataloguing items having wrong type from Media Store
+- video player incorrectly looping when configured otherwise
+- recovered items staying in recycle bin forever
+- undated item handling for some file operations
+
+## <a id="v1.14.1"></a>[v1.14.1] - 2026-02-21
+
+### Changed
+
+- upgraded Flutter to stable v3.41.2
+
+### Fixed
+
+- widget rendering failing because of setting sanitization
+- panorama rendering regression by reverting switch from Skia to Impeller
+
+## <a id="v1.14.0"></a>[v1.14.0] - 2026-02-14
+
+### Added
+
+- Collection: allow using width/height when bulk renaming
+- Video: allow forcing hardware acceleration
+- Search: allow regex (wrapped in `/.../`) in query filter
+- Stats: export to CSV/JSON fields of filtered collection
+- predictive back gesture support (external only)
+
+### Changed
+
+- upgraded Flutter to stable v3.41.1
+- splash screen icon animation
+
+### Removed
+
+- support for Android API < 24 (Android 7.0 Nougat)
+
+### Fixed
+
+- inefficient PiP check causing high CPU usage
+
+## <a id="v1.13.12"></a>[v1.13.12] - 2025-12-23
+
+### Added
+
+- Viewer: mouse wheel scroll jumps to previous/next item
+
+### Changed
+
+- Collection: use developed item as representative for RAW stack
+- Viewer: removed thumbnail overlay synchronization delay
+
+### Fixed
+
+- crash when cataloguing some JPEG with invalid offsets
+- crash when editing some MP4 with large boxes
+- crash when decoding large Base64 images embedded in SVG
+- crash when decoding large app icons
+- crash when getting info from some multi-track HEIC
+- crash when fetching some video thumbnails
+- GPX matching implementation
+- missing home screen shortcut icon
+- rendering of stripped TIFF with vertical flip
+
+## <a id="v1.13.11"></a>[v1.13.11] - 2025-11-18
+
+### Added
+
+- Viewer: optionally show zoom level on overlay
 - Stats: export filter lists to CSV
 - build: `libre_rom` flavor as variant of `libre` flavor for integration in custom ROM
 
@@ -17,6 +438,8 @@ All notable changes to this project will be documented in this file.
 
 - decoding images with pixel config unsupported by region decoder and bitmap compressor
 - cataloguing still AVIF images
+
+## <a id="v1.13.10"></a>[v1.13.10] - 2025-11-16 [YANKED]
 
 ## <a id="v1.13.9"></a>[v1.13.9] - 2025-10-11
 
@@ -35,11 +458,11 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- saving metadata date when moving items to bin
+- saving metadata date when moving items to recycle bin
 - rescanning items in vaults
 - grouping when renaming album
 - thumbnail orientation for some RAW formats
-- converting portrait HEIF/RAW to requested size
+- converting portrait HEIC/RAW to requested size
 
 ## <a id="v1.13.8"></a>[v1.13.8] - 2025-09-08
 
@@ -588,7 +1011,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - motion photo detection for xml variant of google container item
-- HEIF size detection for some corrupted files
+- HEIC size detection for some corrupted files
 - viewer transition direction & effects for RTL locales
 
 ## <a id="v1.10.3"></a>[v1.10.3] - 2024-01-29
@@ -773,7 +1196,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - crash when cataloguing PSD with large XMP
-- crash when cataloguing large HEIF
+- crash when cataloguing large HEIC
 
 ## <a id="v1.8.7"></a>[v1.8.7] - 2023-05-26 [YANKED]
 
@@ -1043,7 +1466,7 @@ All notable changes to this project will be documented in this file.
 - mosaic layout
 - reverse filters to filter out/in
 - Collection: selection edit actions available as quick actions
-- Albums: group by content type
+- Albums: section by content type
 - Info: improved display for XMP
 - Stats: top albums
 - Stats: open full top listings
@@ -1101,10 +1524,10 @@ All notable changes to this project will be documented in this file.
 
 - Viewer: optional gesture to show previous/next item
 - Albums / Countries / Tags: live title filter
-- option to hide confirmation message after moving items to the bin
+- option to hide confirmation message after moving items to the recycle bin
 - Collection / Info: edit description via Exif / IPTC / XMP
-- Info: read XMP from HEIF on Android >=11
-- Collection: support HEIF motion photos on Android >=11
+- Info: read XMP from HEIC on Android >=11
+- Collection: support HEIC motion photos on Android >=11
 - Search: `recently added` filter
 - Dutch translation (thanks Martijn Fabrie, Koen Koppens)
 
@@ -1176,7 +1599,7 @@ All notable changes to this project will be documented in this file.
 
 - Bottom navigation bar
 - Collection: thumbnail overlay tag icon
-- Collection: fast-scrolling shows breadcrumbs from groups
+- Collection: fast-scrolling shows breadcrumbs from sections
 - Settings: search
 - Pick: allow selecting multiple items according to request intent
 - `huawei` app flavor (Petal Maps, no Crashlytics)
@@ -1262,7 +1685,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - storage write access for Android <11
-- various bin related fixes
+- various recycle bin related fixes
 - Viewer: apply video settings change without leaving the viewer
 
 ## <a id="v1.6.1"></a>[v1.6.1] - 2022-02-23
@@ -1279,7 +1702,7 @@ All notable changes to this project will be documented in this file.
 - Viewer: `Export` action renamed to `Convert`
 - Viewer: actual size zoom level respects device pixel ratio
 - Viewer: allow zooming out small items to actual size
-- Collection: improved performance for sort/group by name
+- Collection: improved performance for sort/section by name
 - load previous top items on startup
 - locale independent colors for known filters
 - upgraded Flutter to stable v2.10.2
@@ -1516,7 +1939,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - auto album identification and naming
-- opening HEIF images from downloads content URI on Android >=11
+- opening HEIC images from downloads content URI on Android >=11
 
 ## [v1.4.7] - 2021-08-06 [YANKED]
 
@@ -1526,7 +1949,7 @@ All notable changes to this project will be documented in this file.
 
 - Albums / Countries / Tags: multiple selection
 - Albums: action to create empty albums
-- Collection: burst shot grouping (Samsung naming pattern)
+- Collection: burst shot stacking (Samsung naming pattern)
 - Collection: support motion photos defined by XMP Container namespace
 - Settings: hidden paths to exclude folders and their subfolders
 - Settings: option to disable viewer overlay blur effect (for older/slower devices)
@@ -1611,7 +2034,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - Motion photo support
-- Viewer: play videos in multi-track HEIF
+- Viewer: play videos in multi-track HEIC
 - Handle share intent
 
 ### Changed
@@ -1718,8 +2141,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Viewer: support for multi-track HEIF
-- Viewer: export image (including multipage TIFF/HEIF and images embedded in XMP)
+- Viewer: support for multi-track HEIC
+- Viewer: export image (including multipage TIFF/HEIC and images embedded in XMP)
 - Info: show owner app (Android >=10)
 - listen to Media Store changes
 
@@ -1738,10 +2161,10 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Collection: identify multipage TIFF & multitrack HEIF
+- Collection: identify multipage TIFF & multi-track HEIC
 - Viewer: support for multipage TIFF
 - Viewer: support for cropped panoramas
-- Albums: grouping options
+- Albums: section options
 
 ### Changed
 
@@ -1851,7 +2274,7 @@ All notable changes to this project will be documented in this file.
 
 - Viewer: leave when the loaded item is deleted and it is the last one
 - Viewer: refresh the viewer overlay and info page when the loaded image is modified
-- Info: prevent reporting a "Media" section for images other than HEIF
+- Info: prevent reporting a "Media" section for images other than HEIC
 - Fixed opening items shared via a "file" media content URI
 
 ### Removed

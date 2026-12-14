@@ -5,7 +5,7 @@ import 'package:flutter/painting.dart';
 class HighlightInfo extends ChangeNotifier {
   final EventBus eventBus = EventBus();
 
-  HighlightInfo() {
+  new() {
     if (kFlutterMemoryAllocationsEnabled) ChangeNotifier.maybeDispatchObjectCreation(this);
   }
 
@@ -17,13 +17,15 @@ class HighlightInfo extends ChangeNotifier {
     Object? highlightItem,
   }) {
     if (item != null) {
-      eventBus.fire(TrackEvent<T>(
-        item,
-        predicate ?? (_) => true,
-        alignment ?? Alignment.center,
-        animate ?? true,
-        highlightItem,
-      ));
+      eventBus.fire(
+        TrackEvent<T>(
+          item,
+          predicate ?? (_) => true,
+          alignment ?? Alignment.center,
+          animate ?? true,
+          highlightItem,
+        ),
+      );
     }
   }
 
@@ -50,21 +52,13 @@ class HighlightInfo extends ChangeNotifier {
 }
 
 @immutable
-class TrackEvent<T> {
-  final T item;
-  final TrackPredicate predicate;
-  final Alignment alignment;
-  final bool animate;
-  final Object? highlightItem;
-
-  const TrackEvent(
-    this.item,
-    this.predicate,
-    this.alignment,
-    this.animate,
-    this.highlightItem,
-  );
-}
+class const TrackEvent<T>(
+  final T item,
+  final TrackPredicate predicate,
+  final Alignment alignment,
+  final bool animate,
+  final Object? highlightItem,
+);
 
 // `itemVisibility`: percent of the item tracked already visible in viewport
 // returns whether to proceed with tracking

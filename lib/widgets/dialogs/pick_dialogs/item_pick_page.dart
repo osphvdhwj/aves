@@ -11,7 +11,7 @@ import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/providers/query_provider.dart';
 import 'package:aves/widgets/common/providers/selection_provider.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ItemPickPage extends StatefulWidget {
@@ -20,7 +20,7 @@ class ItemPickPage extends StatefulWidget {
   final CollectionLens collection;
   final bool canRemoveFilters;
 
-  const ItemPickPage({
+  const new({
     super.key,
     required this.collection,
     required this.canRemoveFilters,
@@ -31,7 +31,7 @@ class ItemPickPage extends StatefulWidget {
 }
 
 class _ItemPickPageState extends State<ItemPickPage> {
-  final ValueNotifier<AppMode> _appModeNotifier = ValueNotifier(AppMode.initialization);
+  final ValueNotifier<AppMode> _appModeNotifier = ValueNotifier(.initialization);
 
   @override
   void dispose() {
@@ -46,11 +46,12 @@ class _ItemPickPageState extends State<ItemPickPage> {
   Widget build(BuildContext context) {
     final collection = widget.collection;
     final liveFilter = collection.filters.firstWhereOrNull((v) => v is QueryFilter && v.live) as QueryFilter?;
-    _appModeNotifier.value = widget.canRemoveFilters ? AppMode.pickUnfilteredMediaInternal : AppMode.pickFilteredMediaInternal;
+    _appModeNotifier.value = widget.canRemoveFilters ? .pickUnfilteredMediaInternal : .pickFilteredMediaInternal;
     return ListenableProvider<ValueNotifier<AppMode>>.value(
       value: _appModeNotifier,
       child: AvesScaffold(
         body: SelectionProvider<AvesEntry>(
+          toSelectableItems: (entry) => entry.toSelectableItems(),
           child: QueryProvider(
             startEnabled: settings.getShowTitleQuery(context.currentRouteName!),
             initialQuery: liveFilter?.query,

@@ -6,7 +6,7 @@ import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_lens.dart';
 import 'package:aves/model/source/collection_source.dart';
-import 'package:aves/ref/locales.dart';
+import 'package:aves/theme/styles.dart';
 import 'package:aves/widgets/about/about_page.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/common/basic/insets.dart';
@@ -19,7 +19,7 @@ import 'package:aves/widgets/navigation/nav_item.dart';
 import 'package:aves/widgets/settings/settings_page.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class TvRailController {
@@ -27,18 +27,13 @@ class TvRailController {
   double offset = 0;
 }
 
-class TvRail extends StatefulWidget {
+class const TvRail({
+  super.key,
+  required final TvRailController controller,
+  final CollectionLens? collection,
+}) extends StatefulWidget {
   // collection loaded in the `CollectionPage`, if any
-  final CollectionLens? currentCollection;
-  final TvRailController controller;
-
   static const double minExtendedWidth = 256;
-
-  const TvRail({
-    super.key,
-    required this.controller,
-    this.currentCollection,
-  });
 
   @override
   State<TvRail> createState() => _TvRailState();
@@ -51,7 +46,7 @@ class _TvRailState extends State<TvRail> {
 
   TvRailController get controller => widget.controller;
 
-  CollectionLens? get currentCollection => widget.currentCollection;
+  CollectionLens? get collection => widget.collection;
 
   @override
   void initState() {
@@ -81,11 +76,11 @@ class _TvRailState extends State<TvRail> {
   }
 
   void _registerWidget(TvRail widget) {
-    widget.currentCollection?.filterChangeNotifier.addListener(_onCollectionFilterChanged);
+    widget.collection?.filterChangeNotifier.addListener(_onCollectionFilterChanged);
   }
 
   void _unregisterWidget(TvRail widget) {
-    widget.currentCollection?.filterChangeNotifier.removeListener(_onCollectionFilterChanged);
+    widget.collection?.filterChangeNotifier.removeListener(_onCollectionFilterChanged);
   }
 
   @override
@@ -97,19 +92,18 @@ class _TvRailState extends State<TvRail> {
         valueListenable: _extendedNotifier,
         builder: (context, extended, child) {
           const logo = AvesLogo(size: 48);
+          final appName = context.l10n.appName;
           final header = extended
               ? Row(
                   children: [
                     logo,
                     const SizedBox(width: 16),
                     Text(
-                      context.l10n.appName,
-                      style: TextStyle(
+                      appName,
+                      style: AStyles.appNameStyle(context, appName).copyWith(
                         color: Colors.white,
                         fontSize: 32,
-                        fontWeight: FontWeight.w300,
-                        letterSpacing: canHaveLetterSpacing(context.locale) ? 1 : 0,
-                        fontFeatures: const [FontFeature.enable('smcp')],
+                        fontWeight: .w300,
                       ),
                     ),
                   ],
@@ -124,11 +118,13 @@ class _TvRailState extends State<TvRail> {
             child: NavigationRail(
               extended: extended,
               destinations: navEntries
-                  .map((v) => NavigationRailDestination(
-                        icon: v.icon,
-                        label: v.label,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                      ))
+                  .map(
+                    (v) => NavigationRailDestination(
+                      icon: v.icon,
+                      label: v.label,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                    ),
+                  )
                   .toList(),
               selectedIndex: max(0, navEntries.indexWhere(((v) => v.isSelected))),
               onDestinationSelected: (index) {
@@ -142,7 +138,7 @@ class _TvRailState extends State<TvRail> {
           );
 
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: .center,
             children: [
               const SizedBox(height: 8),
               header,
@@ -199,14 +195,14 @@ class _TvRailState extends State<TvRail> {
   List<_NavEntry> _buildTypeLinks() {
     final hiddenFilters = settings.hiddenFilters;
     final typeBookmarks = settings.drawerTypeBookmarks;
-    final currentFilters = currentCollection?.filters;
+    final currentFilters = collection?.filters;
     return typeBookmarks.where((filter) => !hiddenFilters.contains(filter)).map((filter) {
       bool isSelected() {
         if (currentFilters == null || currentFilters.length > 1) return false;
         return currentFilters.firstOrNull == filter;
       }
 
-      final homeRoute = settings.homeNavItem.route;
+      final homeRoute = settings.homeNavItem.routeName;
       return _NavEntry(
         icon: DrawerFilterIcon(filter: filter),
         label: DrawerFilterTitle(filter: filter),
@@ -218,7 +214,7 @@ class _TvRailState extends State<TvRail> {
   }
 
   List<_NavEntry> _buildAlbumLinks(BuildContext context) {
-    final currentFilters = currentCollection?.filters;
+    final currentFilters = collection?.filters;
     final albums = AppDrawer.effectiveAlbumBookmarks(context);
     return albums.map((filter) {
       bool isSelected() {
@@ -248,7 +244,7 @@ class _TvRailState extends State<TvRail> {
   }
 
   _NavEntry _routeNavEntry(String routeName) {
-    final homeRoute = settings.homeNavItem.route;
+    final homeRoute = settings.homeNavItem.routeName;
     return _NavEntry(
       icon: DrawerPageIcon(route: routeName),
       label: DrawerPageTitle(route: routeName),
@@ -259,7 +255,7 @@ class _TvRailState extends State<TvRail> {
   }
 
   void _goTo(String routeName) {
-    final navItem = AvesNavItem(route: routeName);
+    final navItem = AvesNavItem(routeName: routeName);
     Navigator.maybeOf(context)?.pushAndRemoveUntil(
       navItem.routeBuilder(context, topLevel: true),
       (route) => false,
@@ -267,15 +263,10 @@ class _TvRailState extends State<TvRail> {
   }
 
   void _goToCollection(BuildContext context, CollectionFilter? filter) {
-    Navigator.maybeOf(context)?.pushAndRemoveUntil(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: CollectionPage.routeName),
-        builder: (context) => CollectionPage(
-          source: context.read<CollectionSource>(),
-          filters: {filter},
-        ),
-      ),
-      (route) => false,
+    CollectionPage.goToTopLevel(
+      context: context,
+      source: context.read<CollectionSource>(),
+      filters: {filter},
     );
   }
 
@@ -290,7 +281,7 @@ class _NavEntry {
   final bool isHome, isSelected;
   final VoidCallback onSelection;
 
-  const _NavEntry({
+  const new({
     required this.icon,
     required this.label,
     required this.isHome,

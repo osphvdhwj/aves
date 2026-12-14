@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:aves_model/aves_model.dart';
-
 abstract class AvesVideoMetadataFetcher {
   void init();
 
-  Future<Map> getMetadata(AvesEntryBase entry);
+  Future<Map<String, Object?>> getMetadata({required String uri, required String mimeType});
+
+  Future<(int, int?)> computeSlowMotionFactorAndDuration({required String uri, required String mimeType});
 }

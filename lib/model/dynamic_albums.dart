@@ -23,7 +23,7 @@ class DynamicAlbums with ChangeNotifier {
 
   // do not subscribe to events from other modules in constructor
   // so that modules can subscribe to each other
-  DynamicAlbums._private() {
+  new _private() {
     if (kFlutterMemoryAllocationsEnabled) ChangeNotifier.maybeDispatchObjectCreation(this);
   }
 
@@ -97,7 +97,7 @@ class DynamicAlbums with ChangeNotifier {
 
     final grouping = FilterGrouping.forUri(oldGroupUri);
     final newGroupFilter = grouping?.uriToFilter(newGroupUri);
-    CollectionFilter? transformer(v) {
+    CollectionFilter? transformer(CollectionFilter v) {
       if (isOldGroupFilter(v)) return v.reversed ? newGroupFilter?.reverse() : newGroupFilter;
       if (v is ContainerFilter) return v.replaceFilters(transformer);
       return v;
@@ -113,12 +113,12 @@ class DynamicAlbums with ChangeNotifier {
 
   // import/export
 
-  List<String>? export() {
-    final jsonList = all.map((row) => row.toJson()).toList();
+  List<Map<String, Object?>>? export() {
+    final jsonList = all.map((row) => row.toJsonMap()).toList();
     return jsonList.isNotEmpty ? jsonList : null;
   }
 
-  void import(dynamic jsonList) {
+  void import(Object jsonList) {
     if (jsonList is! List) {
       debugPrint('failed to import dynamic albums for jsonMap=$jsonList');
       return;
@@ -144,7 +144,7 @@ class DynamicAlbumRow extends Equatable {
   @override
   List<Object?> get props => [name, filter];
 
-  const DynamicAlbumRow({
+  const new({
     required this.name,
     required this.filter,
   });
@@ -159,15 +159,20 @@ class DynamicAlbumRow extends Equatable {
     );
   }
 
-  Map<String, dynamic> toMap() => {
-        'name': name,
-        'filter': filter.toJson(),
-      };
+  Map<String, Object?> toMap() => {
+    'name': name,
+    'filter': filter.toJsonMap(),
+  };
+
+  Map<String, Object?> toDbMap() => {
+    'name': name,
+    'filter': filter.toJsonString(),
+  };
 }
 
 @immutable
 class DynamicAlbumChangedEvent {
   final Map<DynamicAlbumFilter, DynamicAlbumFilter?> changes;
 
-  const DynamicAlbumChangedEvent(this.changes);
+  const new(this.changes);
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:aves/locale/aves_locale.dart';
+import 'package:aves/locale/calendar/ops/gregorian.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/keys.dart';
 import 'package:aves/model/media/video/channel_layouts.dart';
@@ -9,17 +11,16 @@ import 'package:aves/model/media/video/profiles/h264.dart';
 import 'package:aves/model/media/video/profiles/hevc.dart';
 import 'package:aves/model/media/video/stereo_3d_modes.dart';
 import 'package:aves/model/metadata/catalog.dart';
-import 'package:aves/ref/languages.dart';
-import 'package:aves/ref/locales.dart';
+import 'package:aves/ref/locale/iso639_2.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/ref/mp4.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/format.dart';
 import 'package:aves/utils/file_utils.dart';
-import 'package:aves/utils/math_utils.dart';
 import 'package:aves/utils/string_utils.dart';
 import 'package:aves/utils/time_utils.dart';
 import 'package:aves_model/aves_model.dart';
+import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
@@ -49,7 +50,7 @@ class VideoMetadataFormatter {
 
   // fetch size, rotation and duration
   static Future<Map<String, int>> getLoadingMetadata(AvesEntry entry) async {
-    final mediaInfo = await videoMetadataFetcher.getMetadata(entry);
+    final mediaInfo = await videoMetadataFetcher.getMetadata(uri: entry.uri, mimeType: entry.mimeType);
     final fields = <String, int>{};
 
     final streams = mediaInfo[Keys.streams];
@@ -75,7 +76,7 @@ class VideoMetadataFormatter {
     if (durationMicros is num) {
       fields[EntryFields.durationMillis] = (durationMicros / 1000).round();
     } else {
-      final duration = _parseDuration(mediaInfo[Keys.duration]);
+      final duration = _parseDuration(mediaInfo[Keys.duration] as String?);
       if (duration != null && duration > Duration.zero) {
         fields[EntryFields.durationMillis] = duration.inMilliseconds;
       }
@@ -87,34 +88,42 @@ class VideoMetadataFormatter {
   static Future<CatalogMetadata?> completeCatalogMetadata(AvesEntry entry) async {
     var catalogMetadata = entry.catalogMetadata ?? CatalogMetadata(id: entry.id);
 
-    final mediaInfo = await videoMetadataFetcher.getMetadata(entry);
+    final mediaInfo = await videoMetadataFetcher.getMetadata(uri: entry.uri, mimeType: entry.mimeType);
 
     if (entry.mimeType == MimeTypes.avif) {
-      final duration = _parseDuration(mediaInfo[Keys.duration]);
+      final duration = _parseDuration(mediaInfo[Keys.duration] as String?);
       if (duration == null || duration == Duration.zero) return null;
 
-      catalogMetadata = catalogMetadata.copyWith(isAnimated: true);
+      catalogMetadata = catalogMetadata.copyWith(isAnimated: true, isMultiPage: false);
     }
 
     // only consider values with at least 8 characters (yyyymmdd),
     // ignoring unset values like `0`, as well as year values like `2021`
-    bool isDefined(dynamic value) => value is String && value.length >= 8;
+    bool isDefined(Object? value) => value is String && value.length >= 8;
 
-    var dateString = mediaInfo[Keys.date];
-    if (!isDefined(dateString)) {
-      dateString = mediaInfo[Keys.creationTime];
+    Object? rawDate = mediaInfo[Keys.date];
+    if (!isDefined(rawDate)) {
+      rawDate = mediaInfo[Keys.creationTime];
     }
     int? dateMillis;
-    if (isDefined(dateString)) {
+    if (isDefined(rawDate)) {
+      final dateString = rawDate as String;
       dateMillis = parseVideoDate(dateString);
       if (dateMillis == null && !isAmbiguousDate(dateString)) {
-        await reportService.recordError('getCatalogMetadata failed to parse date=$dateString for mimeType=${entry.mimeType} entry=$entry');
+        debugPrint('getCatalogMetadata failed to parse date=$dateString for mimeType=${entry.mimeType} entry=$entry');
       }
     }
 
     // exclude date if it is suspiciously close to epoch
-    if (dateMillis != null && !DateTime.fromMillisecondsSinceEpoch(dateMillis).isAtSameDayAs(epoch)) {
-      catalogMetadata = catalogMetadata.copyWith(dateMillis: dateMillis);
+    if (dateMillis != null) {
+      final date = DateTime.fromMillisecondsSinceEpoch(dateMillis, isUtc: false);
+      if (!GregorianCalendarOps.instance.isSameYearMonthDay(date, epoch)) {
+        catalogMetadata = catalogMetadata.copyWith(
+          dateMillis: dateMillis,
+          // TODO TLAD [timezone] get time zone matching the date
+          timeZoneOffsetMinutes: catalogMetadata.timeZoneOffsetMinutes,
+        );
+      }
     }
 
     return catalogMetadata;
@@ -166,7 +175,7 @@ class VideoMetadataFormatter {
   // pattern to extract optional language code suffix, e.g. 'location-eng'
   static final keyWithLanguagePattern = RegExp(r'^(.*)-([a-z]{3})$');
 
-  static Map<String, String> formatInfo(Map info) {
+  static Map<String, String> formatInfo(Map<String, Object?> info) {
     final dir = <String, String>{};
     final streamType = info[Keys.streamType];
     final codec = info[Keys.codecName];
@@ -194,7 +203,7 @@ class VideoMetadataFormatter {
               }
             }
           }
-          key = (key ?? (kv.key as String)).toLowerCase();
+          key = (key ?? kv.key).toLowerCase();
 
           void save(String key, dynamic value) {
             if (value != null) {
@@ -226,8 +235,10 @@ class VideoMetadataFormatter {
             case Keys.tbrDen:
               break;
             case Keys.androidCaptureFramerate:
-              final captureFps = double.parse(value);
-              save('Capture Frame Rate', '${roundToPrecision(captureFps, decimals: 3)} FPS');
+              if (value is String) {
+                final captureFps = double.parse(value);
+                save('Capture Frame Rate', '${roundToPrecision(captureFps, decimals: 3)} FPS');
+              }
             case Keys.androidManufacturer:
               save('Android Manufacturer', value);
             case Keys.androidModel:
@@ -240,11 +251,11 @@ class VideoMetadataFormatter {
             case Keys.bps:
               save('Bit Rate', _formatMetric(value, 'b/s'));
             case Keys.byteCount:
-              save('Size', _formatFilesize(value));
+              save('Size', _formatFileSize(value));
             case Keys.channelLayout:
               save('Channel Layout', _formatChannelLayout(value));
             case Keys.codecName:
-              if (value != 'none') {
+              if (value is String && value != 'none') {
                 save('Format', _formatCodecName(value));
               }
             case Keys.codecPixelFormat:
@@ -275,7 +286,7 @@ class VideoMetadataFormatter {
               save('Color Transfer', value.toString().toUpperCase());
             case Keys.codecProfileId:
               {
-                final profile = int.tryParse(value);
+                final profile = value is String ? int.tryParse(value) : null;
                 if (profile != null) {
                   String? profileString;
                   switch (codec) {
@@ -284,7 +295,13 @@ class VideoMetadataFormatter {
                       {
                         final levelValue = info[Keys.codecLevel];
                         if (levelValue != null) {
-                          final level = levelValue is int ? levelValue : int.tryParse(levelValue) ?? 0;
+                          int? level;
+                          if (levelValue is int) {
+                            level = levelValue;
+                          } else if (levelValue is String) {
+                            level = int.tryParse(levelValue);
+                          }
+                          level ??= 0;
                           if (codec == Codecs.h264) {
                             profileString = H264.formatProfile(profile, level);
                           } else {
@@ -301,28 +318,44 @@ class VideoMetadataFormatter {
                 }
               }
             case Keys.compatibleBrands:
-              final formattedBrands = RegExp(r'.{4}').allMatches(value).map((m) {
-                final brand = m.group(0)!;
-                return _formatBrand(brand);
-              }).join(', ');
-              save('Compatible Brands', formattedBrands);
+              if (value is String) {
+                final formattedBrands = RegExp(r'.{4}')
+                    .allMatches(value)
+                    .map((m) {
+                      final brand = m.group(0)!;
+                      return _formatBrand(brand);
+                    })
+                    .join(', ');
+                save('Compatible Brands', formattedBrands);
+              }
             case Keys.creationTime:
-              save('Creation Time', _formatDate(value));
+              if (value is String) {
+                save('Creation Time', _formatDate(value));
+              }
             case Keys.date:
               if (value is String && value != '0') {
                 final charCount = value.length;
                 save(charCount == 4 ? 'Year' : 'Date', value);
               }
             case Keys.duration:
-              save('Duration', _formatDuration(value));
+              if (value is String) {
+                save('Duration', _formatDuration(value));
+              }
             case Keys.durationMicros:
-              if (value != 0) save('Duration', formatPreciseDuration(Duration(microseconds: value)));
+              if (value is int && value != 0) save('Duration', formatPreciseDuration(Duration(microseconds: value)));
             case Keys.extraDataSize:
-              save('Extra Data Size', _formatFilesize(value));
+              save('Extra Data Size', _formatFileSize(value));
             case Keys.fps:
-              save('Frame Rate', '${roundToPrecision(info[Keys.fps], decimals: 3)} FPS');
+              final fps = info[Keys.fps];
+              if (fps is double) {
+                save('Frame Rate', '${roundToPrecision(fps, decimals: 3)} FPS');
+              }
             case Keys.fpsDen:
-              save('Frame Rate', '${roundToPrecision(info[Keys.fpsNum] / info[Keys.fpsDen], decimals: 3)} FPS');
+              final fpsNum = info[Keys.fpsNum];
+              final fpsDen = info[Keys.fpsDen];
+              if (fpsNum is num && fpsDen is num) {
+                save('Frame Rate', '${roundToPrecision(fpsNum / fpsDen, decimals: 3)} FPS');
+              }
             case Keys.frameCount:
               save('Frame Count', value);
             case Keys.gamma:
@@ -332,17 +365,21 @@ class VideoMetadataFormatter {
             case Keys.hearingImpaired:
               save('Hearing impaired', value);
             case Keys.language:
-              if (value != 'und') save('Language', _formatLanguage(value));
+              if (value is String && value != 'und') save('Language', _formatLanguage(value));
             case Keys.location:
-              save('Location', _formatLocation(value));
+              if (value is String) {
+                save('Location', _formatLocation(value));
+              }
             case Keys.majorBrand:
-              save('Major Brand', _formatBrand(value));
+              if (value is String) {
+                save('Major Brand', _formatBrand(value));
+              }
             case Keys.mediaFormat:
               save('Format', value.toString().splitMapJoin(',', onMatch: (s) => ', ', onNonMatch: _formatCodecName));
             case Keys.minorVersion:
               if (value != '0') save('Minor Version', value);
             case Keys.nalLengthSize:
-              save('NAL Length Size', _formatFilesize(value));
+              save('NAL Length Size', _formatFileSize(value));
             case Keys.quicktimeLocationAccuracyHorizontal:
               save('QuickTime Location Horizontal Accuracy', value);
             case Keys.quicktimeCreationDate:
@@ -372,17 +409,23 @@ class VideoMetadataFormatter {
             case Keys.sourceOshash:
               save('Source OSHash', value);
             case Keys.startMicros:
-              if (value != 0) save('Start', formatPreciseDuration(Duration(microseconds: value)));
+              if (value is int && value != 0) save('Start', formatPreciseDuration(Duration(microseconds: value)));
             case Keys.startPts:
               save('Start PTS', value);
             case Keys.startTime:
-              save('Start', _formatDuration(value));
+              if (value is String) {
+                save('Start', _formatDuration(value));
+              }
             case Keys.statisticsWritingApp:
               save('Stats Writing App', value);
             case Keys.statisticsWritingDateUtc:
-              save('Stats Writing Date', _formatDate(value));
+              if (value is String) {
+                save('Stats Writing Date', _formatDate(value));
+              }
             case Keys.stereo3dMode:
-              save('Stereo 3D Mode', _formatStereo3dMode(value));
+              if (value is String) {
+                save('Stereo 3D Mode', _formatStereo3dMode(value));
+              }
             case Keys.timeBase:
               save('Time Base', value);
             case Keys.track:
@@ -410,7 +453,7 @@ class VideoMetadataFormatter {
 
   static String _formatBrand(String value) => Mp4.brands[value] ?? value;
 
-  static String _formatChannelLayout(dynamic value) {
+  static String _formatChannelLayout(Object? value) {
     if (value is int) {
       return ChannelLayouts.names[value] ?? 'unknown ($value)';
     }
@@ -470,14 +513,18 @@ class VideoMetadataFormatter {
     return duration != null ? formatPreciseDuration(duration) : value;
   }
 
-  static String _formatFilesize(dynamic value) {
-    final size = value is int ? value : int.tryParse(value);
-    return size != null ? formatFileSize(asciiLocale, size) : value;
+  static String _formatFileSize(Object? value) {
+    int? size;
+    if (value is int) {
+      size = value;
+    } else if (value is String) {
+      size = int.tryParse(value);
+    }
+    return size != null ? formatFileSize(AvesLocale.ascii, size) : '$value';
   }
 
-  static String _formatLanguage(String value) {
-    final language = Language.living639_2.firstWhereOrNull((language) => language.iso639_2 == value);
-    return language?.native ?? value;
+  static String _formatLanguage(String iso639_2) {
+    return LanguageCodesIso639_2.endonymOf(iso639_2) ?? iso639_2;
   }
 
   // format ISO 6709 input, e.g. '+37.5090+127.0243/' (Samsung), '+51.3328-000.7053+113.474/' (Apple)
@@ -491,16 +538,19 @@ class VideoMetadataFormatter {
     return value;
   }
 
-  static String _formatMetric(dynamic size, String unit, {int round = 2}) {
+  static String _formatMetric(Object? size, String unit, {int round = 2}) {
+    int? sizeNum;
     if (size is String) {
-      final parsed = int.tryParse(size);
-      if (parsed == null) return size;
-      size = parsed;
+      sizeNum = int.tryParse(size);
+    } else if (size is int) {
+      sizeNum = size;
     }
 
+    if (sizeNum == null) return '$sizeNum';
+
     const divider = 1000;
-    if (size < divider) return '$size $unit';
-    if (size < divider * divider) return '${(size / divider).toStringAsFixed(round)} K$unit';
-    return '${(size / divider / divider).toStringAsFixed(round)} M$unit';
+    if (sizeNum < divider) return '$sizeNum $unit';
+    if (sizeNum < divider * divider) return '${(sizeNum / divider).toStringAsFixed(round)} K$unit';
+    return '${(sizeNum / divider / divider).toStringAsFixed(round)} M$unit';
   }
 }

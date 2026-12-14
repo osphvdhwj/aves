@@ -3,15 +3,13 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 class ViewerEntryProvider extends ListenableProvider<ViewerEntryNotifier> {
-  ViewerEntryProvider({
+  new({
     super.key,
     super.child,
   }) : super(
-          create: (context) => ViewerEntryNotifier(null),
-          dispose: (context, value) => value.dispose(),
-        );
+         create: (context) => ViewerEntryNotifier(null),
+         dispose: (context, value) => value.dispose(),
+       );
 }
 
-class ViewerEntryNotifier extends ValueNotifier<AvesEntry?> {
-  ViewerEntryNotifier(super.value);
-}
+class ViewerEntryNotifier(super.value) extends ValueNotifier<AvesEntry?>;

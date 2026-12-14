@@ -2,7 +2,11 @@ package deckers.thibault.aves.channel.calls
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.ContextWrapper
+import android.util.Log
+import androidx.core.app.ComponentActivity
 import androidx.core.content.edit
+import androidx.lifecycle.LifecycleOwner
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -10,7 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import deckers.thibault.aves.AnalysisWorker
 import deckers.thibault.aves.utils.FlutterUtils
-import io.flutter.embedding.android.FlutterFragmentActivity
+import deckers.thibault.aves.utils.LogUtils
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +23,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
-class AnalysisHandler(private val activity: FlutterFragmentActivity, private val onAnalysisCompleted: () -> Unit) : MethodChannel.MethodCallHandler {
+class AnalysisHandler<T>(private val activity: T, private val onAnalysisCompleted: () -> Unit) : MethodChannel.MethodCallHandler
+        where T : ContextWrapper,
+              T : LifecycleOwner {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -51,8 +57,8 @@ class AnalysisHandler(private val activity: FlutterFragmentActivity, private val
             return
         }
 
-        val activityManager: ActivityManager = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val runningAppProcesses = activityManager.runningAppProcesses
+        val activityManager = activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val runningAppProcesses = activityManager?.runningAppProcesses
         if (runningAppProcesses != null) {
             val importance = runningAppProcesses[0].importance
             if (importance < ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
@@ -93,6 +99,7 @@ class AnalysisHandler(private val activity: FlutterFragmentActivity, private val
             attached = true
             WorkManager.getInstance(activity).getWorkInfosForUniqueWorkLiveData(ANALYSIS_WORK_NAME).observe(activity) { list ->
                 if (list.any { it.state == WorkInfo.State.SUCCEEDED }) {
+                    Log.i(LOG_TAG, "Analysis work succeeded for IDs=${list.map { it.id }}")
                     runBlocking {
                         FlutterUtils.runOnUiThread {
                             onAnalysisCompleted()
@@ -104,6 +111,7 @@ class AnalysisHandler(private val activity: FlutterFragmentActivity, private val
     }
 
     companion object {
+        private val LOG_TAG = LogUtils.createTag<AnalysisHandler<ComponentActivity>>()
         const val CHANNEL = "deckers.thibault/aves/analysis"
         private const val ANALYSIS_WORK_NAME = "analysis_work"
     }

@@ -1,13 +1,14 @@
+import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/settings/app_export/items.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppExportItemSelectionDialog extends StatefulWidget {
   final String title;
   final Set<AppExportItem>? selectableItems, initialSelection;
 
-  const AppExportItemSelectionDialog({
+  const new({
     super.key,
     required this.title,
     this.selectableItems,
@@ -45,18 +46,13 @@ class _AppExportItemSelectionDialogState extends State<AppExportItemSelectionDia
                   setState(() {});
                 }
               : null,
-          title: Text(
-            v.getText(context),
-            softWrap: false,
-            overflow: TextOverflow.fade,
-            maxLines: 1,
-          ),
+          title: FadingLine(v.getText(context)),
         );
       }).toList(),
       actions: [
         const CancelButton(),
         TextButton(
-          onPressed: _selectedItems.isEmpty ? null : () => Navigator.maybeOf(context)?.pop(_selectedItems),
+          onPressed: _selectedItems.isEmpty ? null : () => Navigator.maybeOf(context)?.pop<Set<AppExportItem>>(_selectedItems),
           child: Text(context.l10n.applyButtonLabel),
         ),
       ],

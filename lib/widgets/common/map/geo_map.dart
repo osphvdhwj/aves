@@ -11,7 +11,7 @@ import 'package:aves/ref/poi.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/icons.dart';
-import 'package:aves/utils/math_utils.dart';
+import 'package:aves/utils/time_utils.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/buttons/overlay_button.dart';
 import 'package:aves/widgets/common/map/attribution.dart';
@@ -21,59 +21,45 @@ import 'package:aves/widgets/common/map/leaflet/map.dart';
 import 'package:aves/widgets/common/map/map_action_delegate.dart';
 import 'package:aves/widgets/common/thumbnail/image.dart';
 import 'package:aves_map/aves_map.dart';
+import 'package:aves_model/aves_model.dart';
 import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:fluster/fluster.dart';
-import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class GeoMap extends StatefulWidget {
-  final AvesMapController controller;
-  final CollectionLens? collection;
-  final List<AvesEntry>? entries;
-  final Size availableSize;
-  final LatLng? initialCenter;
-  final double? initialZoom;
-  final ValueNotifier<bool> isAnimatingNotifier;
-  final ValueNotifier<LatLng?>? dotLocationNotifier;
-  final ValueNotifier<double>? overlayOpacityNotifier;
-  final MapOverlay? overlayEntry;
-  final Set<List<LatLng>>? tracks;
-  final UserZoomChangeCallback? onUserZoomChange;
-  final MapTapCallback? onMapTap;
+class const GeoMap({
+  super.key,
+  required final AvesMapController controller,
+  final CollectionLens? collection,
+  final List<AvesEntry>? entries,
+  required final Size availableSize,
+  final LatLng? initialCenter,
+  final double? initialZoom,
+  required final ValueNotifier<bool> isAnimatingNotifier,
+  final ValueNotifier<LatLng?>? dotLocationNotifier,
+  final ValueNotifier<double>? overlayOpacityNotifier,
+  final MapOverlay? overlayEntry,
+  final List<GeoTrack>? tracks,
+  final UserZoomChangeCallback? onUserZoomChange,
+  final MapTapCallback? onMapTap,
   final void Function(
     LatLng markerLocation,
     AvesEntry markerEntry,
-  )? onMarkerTap;
+  )?
+  onMarkerTap,
   final void Function(
     LatLng markerLocation,
     AvesEntry markerEntry,
     Set<AvesEntry> clusterEntries,
     Offset tapLocalPosition,
     WidgetBuilder markerBuilder,
-  )? onMarkerLongPress;
-  final void Function(BuildContext context)? openMapPage;
-
-  const GeoMap({
-    super.key,
-    required this.controller,
-    this.collection,
-    this.entries,
-    required this.availableSize,
-    this.initialCenter,
-    this.initialZoom,
-    required this.isAnimatingNotifier,
-    this.dotLocationNotifier,
-    this.overlayOpacityNotifier,
-    this.overlayEntry,
-    this.tracks,
-    this.onUserZoomChange,
-    this.onMapTap,
-    this.onMarkerTap,
-    this.onMarkerLongPress,
-    this.openMapPage,
-  }) : assert(collection != null || entries != null);
+  )?
+  onMarkerLongPress,
+  final void Function(BuildContext context)? openMapPage,
+}) extends StatefulWidget {
+  this : assert(collection != null || entries != null);
 
   @override
   State<GeoMap> createState() => _GeoMapState();
@@ -90,13 +76,18 @@ class _GeoMapState extends State<GeoMap> {
   late final ValueNotifier<ZoomedBounds> _boundsNotifier;
   Fluster<GeoEntry<AvesEntry>>? _defaultMarkerCluster;
   Fluster<GeoEntry<AvesEntry>>? _slowMarkerCluster;
-  final AChangeNotifier _clusterChangeNotifier = AChangeNotifier();
+  final AChangeNotifier _clusterChangeNotifier = .new();
+
+  final ValueNotifier<List<GeoTrack>> _tracksNotifier = ValueNotifier([]);
 
   List<AvesEntry> get entries => widget.collection?.sortedEntries ?? widget.entries ?? [];
 
   // cap initial zoom to avoid a zoom change
   // when toggling overlay on Google map initial state
   static const double minInitialZoom = 3;
+
+  static const maxTrackPointInterval = Duration(days: 2);
+  static const minTrackPointCount = 2;
 
   @override
   void initState() {
@@ -115,6 +106,7 @@ class _GeoMapState extends State<GeoMap> {
 
   @override
   void dispose() {
+    _boundsNotifier.dispose();
     _clusterChangeNotifier.dispose();
     _unregisterWidget(widget);
     super.dispose();
@@ -123,6 +115,8 @@ class _GeoMapState extends State<GeoMap> {
   void _registerWidget(GeoMap widget) {
     widget.collection?.addListener(_onCollectionChanged);
     _subscriptions.add(widget.controller.markerLocationChanges.listen((event) => _onCollectionChanged()));
+    // not specific to widget, but here to be next to other subscriptions
+    _subscriptions.add(settings.updateStream.where((event) => event.key == SettingKeys.mapShowItemTracksKey).listen((_) => _updateItemTracks()));
   }
 
   void _unregisterWidget(GeoMap widget) {
@@ -136,27 +130,27 @@ class _GeoMapState extends State<GeoMap> {
   Widget build(BuildContext context) {
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
     void onMarkerLongPress(GeoEntry<AvesEntry> geoEntry, LatLng tapLocation) => _onMarkerLongPress(
-          geoEntry: geoEntry,
-          tapLocation: tapLocation,
-          devicePixelRatio: devicePixelRatio,
-        );
+      geoEntry: geoEntry,
+      tapLocation: tapLocation,
+      devicePixelRatio: devicePixelRatio,
+    );
 
     return Selector<Settings, EntryMapStyle?>(
       selector: (context, s) => s.mapStyle,
       builder: (context, mapStyle, child) {
         final isHeavy = mapStyle?.isHeavy ?? false;
-        final locale = context.locale;
+        final countFormatter = settings.avesLocale.decimalNumberFormat().format;
         Widget _buildMarkerWidget(MarkerKey<AvesEntry> key) => ImageMarker(
-              key: key,
-              count: key.count,
-              locale: locale,
-              buildThumbnailImage: (extent) => ThumbnailImage(
-                entry: key.entry,
-                extent: extent,
-                devicePixelRatio: devicePixelRatio,
-                progressive: !isHeavy,
-              ),
-            );
+          key: key,
+          count: key.count,
+          countFormatter: countFormatter,
+          buildThumbnailImage: (extent) => ThumbnailImage(
+            entry: key.entry,
+            extent: extent,
+            devicePixelRatio: devicePixelRatio,
+            progressive: !isHeavy,
+          ),
+        );
         bool _isMarkerImageReady(MarkerKey<AvesEntry> key) => key.entry.isThumbnailReady(extent: MapThemeData.markerImageExtent);
 
         Widget child = const SizedBox();
@@ -173,9 +167,9 @@ class _GeoMapState extends State<GeoMap> {
               markerWidgetBuilder: _buildMarkerWidget,
               markerImageReadyChecker: _isMarkerImageReady,
               dotLocationNotifier: widget.dotLocationNotifier,
+              tracksNotifier: _tracksNotifier,
               overlayOpacityNotifier: widget.overlayOpacityNotifier,
               overlayEntry: widget.overlayEntry,
-              tracks: widget.tracks,
               onUserZoomChange: widget.onUserZoomChange,
               onMapTap: widget.onMapTap,
               onMarkerTap: _onMarkerTap,
@@ -186,14 +180,13 @@ class _GeoMapState extends State<GeoMap> {
               controller: widget.controller,
               clusterListenable: _clusterChangeNotifier,
               boundsNotifier: _boundsNotifier,
-              minZoom: 2,
-              maxZoom: 16,
               style: mapStyle,
               decoratorBuilder: _decorateMap,
               buttonPanelBuilder: _buildButtonPanel,
               markerClusterBuilder: _buildMarkerClusters,
               markerWidgetBuilder: _buildMarkerWidget,
               dotLocationNotifier: widget.dotLocationNotifier,
+              tracksNotifier: _tracksNotifier,
               markerSize: Size(
                 MapThemeData.markerImageExtent + MapThemeData.markerOuterBorderWidth * 2,
                 MapThemeData.markerImageExtent + MapThemeData.markerOuterBorderWidth * 2 + MapThemeData.markerArrowSize.height,
@@ -204,7 +197,6 @@ class _GeoMapState extends State<GeoMap> {
               ),
               overlayOpacityNotifier: widget.overlayOpacityNotifier,
               overlayEntry: widget.overlayEntry,
-              tracks: widget.tracks,
               onUserZoomChange: widget.onUserZoomChange,
               onMapTap: widget.onMapTap,
               onMarkerTap: _onMarkerTap,
@@ -216,7 +208,7 @@ class _GeoMapState extends State<GeoMap> {
             child: OverlayTextButton(
               onPressed: () => MapActionDelegate.selectStyle(context),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisSize: .min,
                 children: [
                   const Icon(AIcons.layers),
                   const SizedBox(width: 8),
@@ -230,15 +222,16 @@ class _GeoMapState extends State<GeoMap> {
 
         final mapHeight = context.select<MapThemeData, double?>((v) => v.mapHeight);
         child = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: .start,
           children: [
-            // TODO TLAD [flutter vNext] wrap into `BackdropGroup`
-            mapHeight != null
-                ? SizedBox(
-                    height: mapHeight,
-                    child: child,
-                  )
-                : Expanded(child: child),
+            BackdropGroup(
+              child: mapHeight != null
+                  ? SizedBox(
+                      height: mapHeight,
+                      child: child,
+                    )
+                  : Expanded(child: child),
+            ),
             SafeArea(
               top: false,
               bottom: false,
@@ -251,7 +244,7 @@ class _GeoMapState extends State<GeoMap> {
         );
 
         return AnimatedSize(
-          alignment: Alignment.topCenter,
+          alignment: .topCenter,
           curve: Curves.easeInOutCubic,
           duration: ADurations.mapStyleSwitchAnimation,
           child: ValueListenableBuilder<bool>(
@@ -371,6 +364,42 @@ class _GeoMapState extends State<GeoMap> {
     _defaultMarkerCluster = _buildFluster();
     _slowMarkerCluster = null;
     _clusterChangeNotifier.notify();
+    _updateItemTracks();
+  }
+
+  void _updateItemTracks() {
+    final tracks = [...?widget.tracks];
+    if (settings.mapShowItemTracks) {
+      final entries = widget.collection?.sortedEntries;
+      if (entries != null && entries.isNotEmpty) {
+        final itemTrackPoints = <List<LatLng>>[];
+        var prevDate = epoch;
+        var prevLatLng = const LatLng(0, 0);
+        final currentTrack = <LatLng>[];
+        for (final entry in entries.sorted(AvesEntrySort.compareByDate).reversed) {
+          final thisDate = entry.bestDate;
+          if (thisDate != null) {
+            if (thisDate.difference(prevDate) > maxTrackPointInterval) {
+              itemTrackPoints.add(List.unmodifiable(currentTrack));
+              currentTrack.clear();
+            }
+            final latLng = entry.latLng;
+            if (latLng != null) {
+              if (prevLatLng != latLng) {
+                currentTrack.add(latLng);
+                prevLatLng = latLng;
+              }
+            }
+            prevDate = thisDate;
+          }
+        }
+        itemTrackPoints.add(List.unmodifiable(currentTrack));
+        itemTrackPoints.removeWhere((v) => v.length < minTrackPointCount);
+
+        tracks.addAll(GeoTrack.buildTracks(itemTrackPoints));
+      }
+    }
+    _tracksNotifier.value = tracks;
   }
 
   Fluster<GeoEntry<AvesEntry>> _buildFluster({int nodeSize = 64}) {
@@ -403,22 +432,28 @@ class _GeoMapState extends State<GeoMap> {
       points: markers,
       // use lambda instead of tear-off because of runtime exception when using
       // `T Function(BaseCluster, double, double)` for `T Function(BaseCluster?, double?, double?)`
-      // ignore: unnecessary_lambdas
-      createCluster: (base, lng, lat) => GeoEntry<AvesEntry>.createCluster(base, lng, lat),
+      createCluster: (BaseCluster? base, double? lng, double? lat) {
+        if (base != null && lng != null && lat != null) {
+          return GeoEntry<AvesEntry>.createCluster(base, lng, lat);
+        }
+        throw Exception('Cluster creation arguments should not be null: base=$base lng=$lng, lat=$lat');
+      },
     );
   }
 
   Map<MarkerKey<AvesEntry>, GeoEntry<AvesEntry>> _buildMarkerClusters() {
     final bounds = _boundsNotifier.value;
     final geoEntries = _defaultMarkerCluster?.clusters(bounds.boundingBox, bounds.zoom.round()) ?? [];
-    return Map.fromEntries(geoEntries.map((v) {
-      if (v.isCluster!) {
-        final uri = v.childMarkerId;
-        final entry = entries.firstWhere((v) => v.uri == uri);
-        return MapEntry(MarkerKey(entry, v.pointsSize), v);
-      }
-      return MapEntry(MarkerKey(v.entry!, null), v);
-    }));
+    return Map.fromEntries(
+      geoEntries.map((v) {
+        if (v.isCluster!) {
+          final uri = v.childMarkerId;
+          final entry = entries.firstWhere((v) => v.uri == uri);
+          return MapEntry(MarkerKey(entry, v.pointsSize), v);
+        }
+        return MapEntry(MarkerKey(v.entry!, null), v);
+      }),
+    );
   }
 
   Set<AvesEntry> _getClusterEntries(GeoEntry<AvesEntry> geoEntry) {
@@ -474,18 +509,18 @@ class _GeoMapState extends State<GeoMap> {
     } else {
       markerEntry = geoEntry.entry!;
     }
-    final locale = context.locale;
+    final countFormatter = settings.avesLocale.decimalNumberFormat().format;
     final markerLocation = LatLng(geoEntry.latitude!, geoEntry.longitude!);
     Widget markerBuilder(BuildContext context) => ImageMarker(
-          count: geoEntry.pointsSize,
-          locale: locale,
-          drawArrow: false,
-          buildThumbnailImage: (extent) => ThumbnailImage(
-            entry: markerEntry,
-            extent: extent,
-            devicePixelRatio: devicePixelRatio,
-          ),
-        );
+      count: geoEntry.pointsSize,
+      countFormatter: countFormatter,
+      drawArrow: false,
+      buildThumbnailImage: (extent) => ThumbnailImage(
+        entry: markerEntry,
+        extent: extent,
+        devicePixelRatio: devicePixelRatio,
+      ),
+    );
     onMarkerLongPress(
       markerLocation,
       markerEntry,

@@ -1,3 +1,4 @@
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/ref/brand_colors.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/colors.dart';
@@ -8,12 +9,11 @@ import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/aves_donut.dart';
 import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class AboutDataUsage extends StatefulWidget {
-  const AboutDataUsage({super.key});
-
+class const AboutDataUsage({super.key}) extends StatefulWidget {
   @override
   State<AboutDataUsage> createState() => _AboutDataUsageState();
 }
@@ -45,8 +45,11 @@ class _AboutDataUsageState extends State<AboutDataUsage> with FeedbackMixin {
             constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(l10n.aboutDataUsageSectionTitle, style: AStyles.knownTitleText),
+              alignment: .centerStart,
+              child: Text(
+                l10n.aboutDataUsageSectionTitle,
+                style: AStyles.sectionTitleStyle(context.knownLocale),
+              ),
             ),
           ),
           body: FutureBuilder<Map<String, int>>(
@@ -70,7 +73,7 @@ class _AboutDataUsageState extends State<AboutDataUsage> with FeedbackMixin {
                 DataUsageDonut.external: data['externalCache'] ?? 0,
               };
               return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: .start,
                 children: [
                   DataUsageDonut(
                     title: l10n.aboutDataUsageData,
@@ -88,7 +91,10 @@ class _AboutDataUsageState extends State<AboutDataUsage> with FeedbackMixin {
                       onPressed: () async {
                         await storageService.deleteTempDirectory();
                         await storageService.deleteExternalCache();
+                        // Glide cache by default in `cache/image_manager_disk_cache/`
                         await mediaFetchService.clearImageDiskCache();
+                        // flutter_map cache in `cache/fm_cache/`
+                        await BuiltInMapCachingProvider.getOrCreateInstance().destroy(deleteCache: true);
                         imageCache.clear();
                         _reload();
                         setState(() {});
@@ -112,11 +118,12 @@ class _AboutDataUsageState extends State<AboutDataUsage> with FeedbackMixin {
   }
 }
 
-class DataUsageDonut extends StatelessWidget {
-  final String title;
-  final Map<String, int> byTypes;
-  final Duration animationDuration;
-
+class const DataUsageDonut({
+  super.key,
+  required final String title,
+  required final Map<String, int> byTypes,
+  required final Duration animationDuration,
+}) extends StatelessWidget {
   // data
   static const String bin = 'bin';
   static const String database = 'database';
@@ -128,17 +135,9 @@ class DataUsageDonut extends StatelessWidget {
   static const String internal = 'internal';
   static const String external = 'external';
 
-  const DataUsageDonut({
-    super.key,
-    required this.title,
-    required this.byTypes,
-    required this.animationDuration,
-  });
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final locale = context.locale;
 
     return AvesDonut(
       title: Text(title),
@@ -164,7 +163,7 @@ class DataUsageDonut extends StatelessWidget {
             return d.key;
         }
       },
-      formatValue: (v) => formatFileSize(locale, v, round: 0),
+      formatValue: (v) => formatFileSize(settings.avesLocale, v, round: 0),
       colorize: (context, d) {
         final colors = context.read<AvesColorsData>();
         Color? color;

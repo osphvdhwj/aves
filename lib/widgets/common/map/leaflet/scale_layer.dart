@@ -2,15 +2,15 @@ import 'dart:math';
 
 import 'package:aves/widgets/common/basic/text/outlined.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ScaleLayerOptions {
   final UnitSystem unitSystem;
   final Widget Function(double width, String distance) builder;
 
-  ScaleLayerOptions({
+  new({
     this.unitSystem = UnitSystem.metric,
     this.builder = defaultBuilder,
   });
@@ -28,7 +28,7 @@ class ScaleLayerWidget extends StatelessWidget {
 
   final Distance _distanceCalculator = const Distance();
 
-  const ScaleLayerWidget({
+  const new({
     super.key,
     required this.options,
   });
@@ -68,21 +68,22 @@ class ScaleLayerWidget extends StatelessWidget {
     final map = MapCamera.of(context);
     final center = map.center;
     final latitude = center.latitude.abs();
-    final level = map.zoom.round() +
+    final level =
+        map.zoom.round() +
         (latitude > 80
             ? 4
             : latitude > 60
-                ? 3
-                : 2);
-    final scaleLevel = level.clamp(0, 20);
+            ? 3
+            : 2);
+    final scaleLevel = level.clamp(0, scaleMeters.length - 1);
     late final double distanceMeters;
     late final String displayDistance;
     switch (options.unitSystem) {
-      case UnitSystem.metric:
+      case .metric:
         // meters
         distanceMeters = scaleMeters[scaleLevel];
         displayDistance = distanceMeters >= metersInAKilometer ? '${(distanceMeters / metersInAKilometer).toStringAsFixed(0)} km' : '${distanceMeters.toStringAsFixed(0)} m';
-      case UnitSystem.imperial:
+      case .imperial:
         if (scaleLevel < 15) {
           // miles
           final distanceMiles = scaleMeters[scaleLevel + 1] / 1000;
@@ -114,7 +115,7 @@ class ScaleBar extends StatelessWidget {
   static const double outlineWidth = .5;
   static const double barThickness = 1;
 
-  const ScaleBar({
+  const new({
     super.key,
     required this.distance,
     required this.width,
@@ -125,11 +126,11 @@ class ScaleBar extends StatelessWidget {
     return Container(
       // keep `left` (and not `start`) because zoom buttons are kept right
       // because `Google` logo on Google layers are always in the bottom left
-      alignment: Alignment.bottomLeft,
+      alignment: .bottomLeft,
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: .min,
+        crossAxisAlignment: .start,
         children: [
           OutlinedText(
             textSpans: [
@@ -139,7 +140,7 @@ class ScaleBar extends StatelessWidget {
                   color: fillColor,
                   fontSize: 11,
                 ),
-              )
+              ),
             ],
             outlineWidth: outlineWidth * 2,
             outlineColor: outlineColor,
@@ -149,10 +150,12 @@ class ScaleBar extends StatelessWidget {
             width: width,
             decoration: const BoxDecoration(
               color: fillColor,
-              border: Border.fromBorderSide(BorderSide(
-                color: outlineColor,
-                width: outlineWidth,
-              )),
+              border: Border.fromBorderSide(
+                BorderSide(
+                  color: outlineColor,
+                  width: outlineWidth,
+                ),
+              ),
               borderRadius: BorderRadius.all(Radius.circular(8)),
             ),
           ),

@@ -2,18 +2,18 @@ import 'package:aves/model/device.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/common/identity/aves_expansion_tile.dart';
 import 'package:aves/widgets/common/identity/highlight_title.dart';
+import 'package:aves/widgets/settings/language/locales.dart';
 import 'package:aves/widgets/viewer/info/common.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class DebugCapabilitiesSection extends StatefulWidget {
-  const DebugCapabilitiesSection({super.key});
-
+class const DebugCapabilitiesSection({super.key}) extends StatefulWidget {
   @override
   State<DebugCapabilitiesSection> createState() => _DebugCapabilitiesSectionState();
 }
 
 class _DebugCapabilitiesSectionState extends State<DebugCapabilitiesSection> with AutomaticKeepAliveClientMixin {
-  late final Future<List<dynamic>> _appFuture, _windowFuture;
+  late final Future<List<Object>> _appFuture;
+  late final Future<List<bool>> _windowFuture;
 
   @override
   void initState() {
@@ -36,22 +36,27 @@ class _DebugCapabilitiesSectionState extends State<DebugCapabilitiesSection> wit
     super.build(context);
     return AvesExpansionTile(
       title: 'Capabilities',
+      locale: KnownLocale.english,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: .start,
             children: [
-              const HighlightTitle(title: 'Device'),
+              const HighlightTitle(
+                title: 'Device',
+                locale: KnownLocale.english,
+              ),
               InfoRowGroup(
                 info: {
+                  'availableProcessors': '${device.availableProcessors}',
                   'canAuthenticateUser': '${device.canAuthenticateUser}',
                   'canPinShortcut': '${device.canPinShortcut}',
-                  'canRenderFlagEmojis': '${device.canRenderFlagEmojis}',
                   'canRenderSubdivisionFlagEmojis': '${device.canRenderSubdivisionFlagEmojis}',
-                  'canRequestManageMedia': '${device.canRequestManageMedia}',
-                  'canSetLockScreenWallpaper': '${device.canSetLockScreenWallpaper}',
+                  'canRequestMediaManagementPermission': '${device.canRequestMediaManagementPermission}',
+                  'canRequestNotificationPermission': '${device.canRequestNotificationPermission}',
                   'hasGeocoder': '${device.hasGeocoder}',
+                  'hasStrongBox': '${device.hasStrongBox}',
                   'isDynamicColorAvailable': '${device.isDynamicColorAvailable}',
                   'isTelevision': '${device.isTelevision}',
                   'showPinShortcutFeedback': '${device.showPinShortcutFeedback}',
@@ -62,7 +67,7 @@ class _DebugCapabilitiesSectionState extends State<DebugCapabilitiesSection> wit
             ],
           ),
         ),
-        FutureBuilder<List<dynamic>>(
+        FutureBuilder<List<bool>>(
           future: _windowFuture,
           builder: (context, snapshot) {
             final data = snapshot.data;
@@ -79,9 +84,12 @@ class _DebugCapabilitiesSectionState extends State<DebugCapabilitiesSection> wit
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: .start,
                 children: [
-                  const HighlightTitle(title: 'Window'),
+                  const HighlightTitle(
+                    title: 'Window',
+                    locale: KnownLocale.english,
+                  ),
                   InfoRowGroup(
                     info: {
                       'isCutoutAware': '$isCutoutAware',
@@ -95,25 +103,27 @@ class _DebugCapabilitiesSectionState extends State<DebugCapabilitiesSection> wit
             );
           },
         ),
-        FutureBuilder<List<dynamic>>(
+        FutureBuilder<List<Object>>(
           future: _appFuture,
           builder: (context, snapshot) {
             final data = snapshot.data;
             if (data == null) {
               return const SizedBox();
             }
-            final [
-              bool canInteractAcrossProfiles,
-              bool canRequestInteractAcrossProfiles,
-              List<String> targetUserProfiles,
-            ] = data;
+
+            final canInteractAcrossProfiles = data[0] as bool;
+            final canRequestInteractAcrossProfiles = data[1] as bool;
+            final targetUserProfiles = data[2] as List<String>;
 
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: .start,
                 children: [
-                  const HighlightTitle(title: 'App'),
+                  const HighlightTitle(
+                    title: 'App',
+                    locale: KnownLocale.english,
+                  ),
                   InfoRowGroup(
                     info: {
                       'userAgent': device.userAgent,

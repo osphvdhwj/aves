@@ -11,46 +11,38 @@ import 'package:aves/widgets/common/thumbnail/decorated.dart';
 import 'package:aves/widgets/common/thumbnail/notifications.dart';
 import 'package:aves/widgets/viewer/hero.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class InteractiveTile extends StatelessWidget {
-  final CollectionLens collection;
-  final AvesEntry entry;
-  final double thumbnailExtent;
-  final TileLayout tileLayout;
-  final ValueNotifier<bool>? isScrollingNotifier;
-
-  const InteractiveTile({
-    super.key,
-    required this.collection,
-    required this.entry,
-    required this.thumbnailExtent,
-    required this.tileLayout,
-    this.isScrollingNotifier,
-  });
-
+class const InteractiveTile({
+  super.key,
+  required final CollectionLens collection,
+  required final AvesEntry entry,
+  required final double thumbnailExtent,
+  required final TileLayout tileLayout,
+  final ValueNotifier<bool>? isScrollingNotifier,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () {
         final appMode = context.read<ValueNotifier<AppMode>>().value;
         switch (appMode) {
-          case AppMode.main:
+          case .main:
             final selection = context.read<Selection<AvesEntry>>();
             if (selection.isSelecting) {
               selection.toggleSelection(entry);
             } else {
               OpenViewerNotification(entry).dispatch(context);
             }
-          case AppMode.pickSingleMediaExternal:
+          case .pickSingleMediaExternal:
             IntentService.submitPickedItems([entry.uri]);
-          case AppMode.pickMultipleMediaExternal:
+          case .pickMultipleMediaExternal:
             final selection = context.read<Selection<AvesEntry>>();
             selection.toggleSelection(entry);
-          case AppMode.pickFilteredMediaInternal:
-          case AppMode.pickUnfilteredMediaInternal:
-            Navigator.maybeOf(context)?.pop(entry);
+          case .pickFilteredMediaInternal:
+          case .pickUnfilteredMediaInternal:
+            Navigator.maybeOf(context)?.pop<AvesEntry>(entry);
           default:
             break;
         }
@@ -71,34 +63,26 @@ class InteractiveTile extends StatelessWidget {
   }
 }
 
-class Tile extends StatelessWidget {
-  final AvesEntry entry;
-  final double thumbnailExtent;
-  final TileLayout tileLayout;
-  final bool selectable, highlightable;
-  final ValueNotifier<bool>? isScrollingNotifier;
-  final Object? Function()? heroTagger;
-
-  const Tile({
-    super.key,
-    required this.entry,
-    required this.thumbnailExtent,
-    required this.tileLayout,
-    this.selectable = false,
-    this.highlightable = false,
-    this.isScrollingNotifier,
-    this.heroTagger,
-  });
-
+class const Tile({
+  super.key,
+  required final AvesEntry entry,
+  required final double thumbnailExtent,
+  required final TileLayout tileLayout,
+  final bool selectable = false,
+  final bool highlightable = false,
+  final ValueNotifier<bool>? isScrollingNotifier,
+  final Object? Function()? heroTagger,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     switch (tileLayout) {
-      case TileLayout.mosaic:
-      case TileLayout.grid:
+      case .mosaic:
+      case .grid:
+      case .calendar:
         return _buildThumbnail();
-      case TileLayout.list:
+      case .list:
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: .stretch,
           children: [
             SizedBox.square(
               dimension: context.select<EntryListDetailsThemeData, double>((v) => v.extent),
@@ -115,30 +99,30 @@ class Tile extends StatelessWidget {
   }
 
   Widget _buildThumbnail() => DecoratedThumbnail(
-        entry: entry,
-        tileExtent: thumbnailExtent,
-        isMosaic: tileLayout == TileLayout.mosaic,
-        // when the user is scrolling faster than we can retrieve the thumbnails,
-        // the retrieval task queue can pile up for thumbnails that got disposed
-        // in this case we pause the image retrieval task to get it out of the queue
-        cancellableNotifier: isScrollingNotifier,
-        selectable: selectable,
-        highlightable: highlightable,
-        heroTagger: heroTagger,
-        // do not use a hero placeholder but hide the thumbnail matching the viewer entry,
-        // so that it can hero out on an entry and come back with a hero to a different entry
-        heroPlaceholderBuilder: (context, heroSize, child) => child,
-        imageDecorator: (context, child) {
-          return Selector<ViewerEntryNotifier, bool>(
-            selector: (context, v) => v.value == entry,
-            builder: (context, isViewerEntry, child) {
-              return Visibility.maintain(
-                visible: !isViewerEntry,
-                child: child!,
-              );
-            },
-            child: child,
+    entry: entry,
+    tileExtent: thumbnailExtent,
+    isMosaic: tileLayout == .mosaic,
+    // when the user is scrolling faster than we can retrieve the thumbnails,
+    // the retrieval task queue can pile up for thumbnails that got disposed
+    // in this case we pause the image retrieval task to get it out of the queue
+    cancellableNotifier: isScrollingNotifier,
+    selectable: selectable,
+    highlightable: highlightable,
+    heroTagger: heroTagger,
+    // do not use a hero placeholder but hide the thumbnail matching the viewer entry,
+    // so that it can hero out on an entry and come back with a hero to a different entry
+    heroPlaceholderBuilder: (context, heroSize, child) => child,
+    imageDecorator: (context, child) {
+      return Selector<ViewerEntryNotifier, bool>(
+        selector: (context, v) => v.value == entry,
+        builder: (context, isViewerEntry, child) {
+          return Visibility.maintain(
+            visible: !isViewerEntry,
+            child: child!,
           );
         },
+        child: child,
       );
+    },
+  );
 }

@@ -19,21 +19,23 @@ class EntryPrinter with FeedbackMixin {
 
   static const _fit = pdf.BoxFit.contain;
 
-  EntryPrinter(this.entry);
+  new(this.entry);
 
   Future<void> print(BuildContext context) async {
     final documentName = entry.bestTitle ?? context.l10n.appName;
 
     final imageWidgets = await _buildImageWidgets(context);
     if (imageWidgets.isNotEmpty) {
-      unawaited(Printing.layoutPdf(
-        onLayout: (pageFormat) {
-          final doc = pdf.Document(title: documentName);
-          imageWidgets.map((v) => _buildPdfPage(v, pageFormat)).forEach(doc.addPage);
-          return doc.save();
-        },
-        name: documentName,
-      ));
+      unawaited(
+        Printing.layoutPdf(
+          onLayout: (pageFormat) {
+            final doc = pdf.Document(title: documentName);
+            imageWidgets.map((v) => _buildPdfPage(v, pageFormat)).forEach(doc.addPage);
+            return doc.save();
+          },
+          name: documentName,
+        ),
+      );
     }
   }
 
@@ -41,7 +43,7 @@ class EntryPrinter with FeedbackMixin {
     final displaySize = entry.displaySize;
     final pageTheme = pdf.PageTheme(
       pageFormat: pageFormat,
-      orientation: displaySize.aspectRatio < 1 ? pdf.PageOrientation.portrait : pdf.PageOrientation.landscape,
+      orientation: displaySize.aspectRatio < 1 ? .portrait : .landscape,
       margin: pdf.EdgeInsets.zero,
       theme: null,
       clip: false,
@@ -74,11 +76,13 @@ class EntryPrinter with FeedbackMixin {
         final pageCount = multiPageInfo.pageCount;
         if (pageCount > 1) {
           final streamController = StreamController<AvesEntry>.broadcast();
-          unawaited(showOpReport<AvesEntry>(
-            context: context,
-            opStream: streamController.stream,
-            itemCount: pageCount,
-          ));
+          unawaited(
+            showOpReport<AvesEntry>(
+              context: context,
+              opStream: streamController.stream,
+              itemCount: pageCount,
+            ),
+          );
           for (var page = 0; page < pageCount; page++) {
             final pageEntry = multiPageInfo.getPageEntryByIndex(page);
             final widget = await _buildPageImage(context, pageEntry);
@@ -114,7 +118,7 @@ class EntryPrinter with FeedbackMixin {
         }
       } else {
         return pdf.Image(
-          await flutterImageProvider(entry.fullImage),
+          await flutterImageProvider(entry.getFullImage()),
           fit: _fit,
         );
       }

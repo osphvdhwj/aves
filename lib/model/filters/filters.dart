@@ -11,6 +11,7 @@ import 'package:aves/model/filters/coordinate.dart';
 import 'package:aves/model/filters/covered/location.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/covered/tag.dart';
+import 'package:aves/model/filters/credentials.dart';
 import 'package:aves/model/filters/date.dart';
 import 'package:aves/model/filters/favourite.dart';
 import 'package:aves/model/filters/mime.dart';
@@ -52,15 +53,16 @@ abstract class CollectionFilter extends Equatable implements Comparable<Collecti
     RatingFilter.type,
     TagFilter.type,
     AspectRatioFilter.type,
+    ContentCredentialsFilter.type,
     MissingFilter.type,
     PathFilter.type,
   ];
 
   final bool reversed;
 
-  const CollectionFilter({required this.reversed});
+  const new({required this.reversed});
 
-  static CollectionFilter? _fromMap(Map<String, dynamic> jsonMap) {
+  static CollectionFilter? _fromMap(Map<String, Object?> jsonMap) {
     final type = jsonMap['type'];
     switch (type) {
       case AlbumGroupFilter.type:
@@ -69,6 +71,8 @@ abstract class CollectionFilter extends Equatable implements Comparable<Collecti
         return TagGroupFilter.fromMap(jsonMap);
       case AspectRatioFilter.type:
         return AspectRatioFilter.fromMap(jsonMap);
+      case ContentCredentialsFilter.type:
+        return ContentCredentialsFilter.fromMap(jsonMap);
       case CoordinateFilter.type:
         return CoordinateFilter.fromMap(jsonMap);
       case DateFilter.type:
@@ -112,31 +116,38 @@ abstract class CollectionFilter extends Equatable implements Comparable<Collecti
     return null;
   }
 
-  static CollectionFilter? fromJson(String? jsonString) {
-    if (jsonString == null || jsonString.isEmpty) return null;
+  // either a `String` or a `Map<String, Object?>`
+  static CollectionFilter? fromJson(Object? json) {
+    if (json == null) return null;
 
     try {
-      final jsonMap = jsonDecode(jsonString);
-      if (jsonMap is Map<String, dynamic>) {
-        return _fromMap(jsonMap);
+      Map? jsonMap;
+      if (json is String) {
+        if (json.isEmpty) return null;
+        jsonMap = jsonDecode(json);
+      } else if (json is Map) {
+        jsonMap = json;
       }
-      debugPrint('failed to parse filter from json=$jsonString');
-    } catch (error) {
+      if (jsonMap != null) {
+        return _fromMap(jsonMap.cast<String, Object?>());
+      }
+      debugPrint('failed to parse filter from json=$json');
+    } catch (error, stack) {
       // no need for stack
-      debugPrint('failed to parse filter from json=$jsonString error=$error');
+      debugPrint('failed to parse filter from json=$json error=$error\n$stack');
     }
     return null;
   }
 
-  Map<String, dynamic> toMap();
+  Map<String, Object?> toJsonMap();
 
-  String toJson() => jsonEncode(toMap());
+  String toJsonString() => jsonEncode(toJsonMap());
 
   EntryPredicate get positiveTest;
 
   EntryPredicate get test => reversed ? (v) => !positiveTest(v) : positiveTest;
 
-  CollectionFilter reverse() => _fromMap(toMap()..['reversed'] = !reversed)!;
+  CollectionFilter reverse() => _fromMap(toJsonMap()..['reversed'] = !reversed)!;
 
   bool get exclusiveProp;
 
@@ -179,22 +190,18 @@ abstract class CollectionFilter extends Equatable implements Comparable<Collecti
 }
 
 @immutable
-class FilterGridItem<T extends CollectionFilter> with EquatableMixin {
-  final T filter;
-  final AvesEntry? entry;
-
+class const FilterGridItem<T extends CollectionFilter>(
+  final T filter,
+  final AvesEntry? entry,
+) with Equatable {
   @override
   List<Object?> get props => [filter, entry?.uri];
-
-  const FilterGridItem(this.filter, this.entry);
 }
 
 typedef EntryPredicate = bool Function(AvesEntry entry);
 typedef CollectionFilterPredicate = bool Function(CollectionFilter filter);
 
-abstract class DummyCollectionFilter extends CollectionFilter {
-  const DummyCollectionFilter({required super.reversed});
-
+abstract class const DummyCollectionFilter({required super.reversed}) extends CollectionFilter {
   @override
   String get category => throw UnimplementedError();
 
@@ -211,7 +218,7 @@ abstract class DummyCollectionFilter extends CollectionFilter {
   List<Object?> get props => throw UnimplementedError();
 
   @override
-  Map<String, dynamic> toMap() => throw UnimplementedError();
+  Map<String, Object?> toJsonMap() => throw UnimplementedError();
 
   @override
   String get universalLabel => throw UnimplementedError();

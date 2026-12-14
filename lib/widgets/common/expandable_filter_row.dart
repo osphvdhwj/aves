@@ -3,29 +3,22 @@ import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/theme/styles.dart';
+import 'package:aves/theme/themes.dart';
+import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
-import 'package:flutter/material.dart';
+import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
+import 'package:material_ui/material_ui.dart';
 
-class TitledExpandableFilterRow extends StatelessWidget {
-  final String title;
-  final List<CollectionFilter> filters;
-  final ValueNotifier<String?> expandedNotifier;
-  final bool showGenericIcon;
-  final HeroType Function(CollectionFilter filter)? heroTypeBuilder;
-  final AFilterCallback onTap;
-  final OffsetFilterCallback? onLongPress;
-
-  const TitledExpandableFilterRow({
-    super.key,
-    required this.title,
-    required this.filters,
-    required this.expandedNotifier,
-    this.showGenericIcon = true,
-    this.heroTypeBuilder,
-    required this.onTap,
-    required this.onLongPress,
-  });
-
+class const TitledExpandableFilterRow({
+  super.key,
+  required final String title,
+  required final List<CollectionFilter> filters,
+  required final ValueNotifier<String?> expandedNotifier,
+  final bool showGenericIcon = true,
+  final HeroType Function(CollectionFilter filter)? heroTypeBuilder,
+  required final AFilterCallback onTap,
+  required final OffsetFilterCallback? onLongPress,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (filters.isEmpty) return const SizedBox();
@@ -34,7 +27,7 @@ class TitledExpandableFilterRow extends StatelessWidget {
 
     Widget header = Text(
       title,
-      style: AStyles.knownTitleText,
+      style: AStyles.sectionTitleStyle(context.knownLocale),
     );
     void toggle() => expandedNotifier.value = isExpanded ? null : title;
     if (settings.useTvLayout) {
@@ -46,7 +39,7 @@ class TitledExpandableFilterRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: .min,
               children: [
                 header,
                 const SizedBox(width: 16),
@@ -74,7 +67,7 @@ class TitledExpandableFilterRow extends StatelessWidget {
     }
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: .start,
       children: [
         header,
         ExpandableFilterRow(
@@ -90,30 +83,20 @@ class TitledExpandableFilterRow extends StatelessWidget {
   }
 }
 
-class ExpandableFilterRow extends StatelessWidget {
-  final List<CollectionFilter> filters;
-  final bool isExpanded;
-  final bool showGenericIcon;
-  final Widget? Function(CollectionFilter)? leadingBuilder;
-  final HeroType Function(CollectionFilter filter)? heroTypeBuilder;
-  final AFilterCallback onTap;
-  final AFilterCallback? onRemove;
-  final OffsetFilterCallback? onLongPress;
-
+class const ExpandableFilterRow({
+  super.key,
+  required final List<CollectionFilter> filters,
+  required final bool isExpanded,
+  final bool showGenericIcon = true,
+  final Widget? Function(CollectionFilter)? leadingBuilder,
+  final HeroType Function(CollectionFilter filter)? heroTypeBuilder,
+  required final AFilterCallback onTap,
+  final AFilterCallback? onRemove,
+  required final OffsetFilterCallback? onLongPress,
+}) extends StatelessWidget {
   static const double horizontalPadding = 8;
   static const double verticalPadding = 8;
-
-  const ExpandableFilterRow({
-    super.key,
-    required this.filters,
-    required this.isExpanded,
-    this.showGenericIcon = true,
-    this.leadingBuilder,
-    this.heroTypeBuilder,
-    required this.onTap,
-    this.onRemove,
-    required this.onLongPress,
-  });
+  static const int topFilterCount = 50;
 
   @override
   Widget build(BuildContext context) {
@@ -123,31 +106,20 @@ class ExpandableFilterRow extends StatelessWidget {
       layoutBuilder: (currentChild, previousChildren) => Stack(
         children: [
           ...previousChildren,
-          if (currentChild != null) currentChild,
+          ?currentChild,
         ],
       ),
-      child: isExpanded ? _buildExpanded() : _buildCollapsed(),
-    );
-  }
-
-  Widget _buildExpanded() {
-    return Container(
-      key: const Key('wrap'),
-      padding: const EdgeInsets.symmetric(horizontal: horizontalPadding),
-      // specify transparent as a workaround to prevent
-      // chip border clipping when the floating app bar is fading
-      color: Colors.transparent,
-      child: Wrap(
-        spacing: horizontalPadding,
-        runSpacing: verticalPadding,
-        children: filters.map(_buildChip).toList(),
-      ),
+      child: isExpanded
+          ? _ExpandedFilterRow(
+              filters: filters,
+              chipBuilder: _buildChip,
+            )
+          : _buildCollapsed(),
     );
   }
 
   Widget _buildCollapsed() {
-    final list = Container(
-      key: const Key('list'),
+    return Container(
       // specify transparent as a workaround to prevent
       // chip border clipping when the floating app bar is fading
       color: Colors.transparent,
@@ -162,7 +134,6 @@ class ExpandableFilterRow extends StatelessWidget {
         itemCount: filters.length,
       ),
     );
-    return list;
   }
 
   Widget _buildChip(CollectionFilter filter) {
@@ -176,6 +147,57 @@ class ExpandableFilterRow extends StatelessWidget {
       onTap: onTap,
       onRemove: onRemove,
       onLongPress: onLongPress,
+    );
+  }
+}
+
+class const _ExpandedFilterRow({
+  required final List<CollectionFilter> filters,
+  required final Widget Function(CollectionFilter filter) chipBuilder,
+}) extends StatefulWidget {
+  @override
+  State<_ExpandedFilterRow> createState() => _ExpandedFilterRowState();
+}
+
+class _ExpandedFilterRowState extends State<_ExpandedFilterRow> {
+  late final ValueNotifier<bool> _showAllNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _showAllNotifier = ValueNotifier(widget.filters.length <= ExpandableFilterRow.topFilterCount);
+  }
+
+  @override
+  void dispose() {
+    _showAllNotifier.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: ExpandableFilterRow.horizontalPadding),
+      // specify transparent as a workaround to prevent
+      // chip border clipping when the floating app bar is fading
+      color: Colors.transparent,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _showAllNotifier,
+        builder: (context, showAll, child) {
+          return Wrap(
+            spacing: ExpandableFilterRow.horizontalPadding,
+            runSpacing: ExpandableFilterRow.verticalPadding,
+            children: [
+              ...(showAll ? widget.filters : widget.filters.take(ExpandableFilterRow.topFilterCount)).map(widget.chipBuilder),
+              if (!showAll)
+                AvesOutlinedButton(
+                  label: Themes.asButtonLabel(MaterialLocalizations.of(context).moreButtonTooltip),
+                  onPressed: () => _showAllNotifier.value = true,
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

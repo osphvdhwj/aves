@@ -1,28 +1,28 @@
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/durations.dart';
-import 'package:aves/widgets/common/identity/aves_app_bar.dart';
+import 'package:aves/widgets/common/bars/app_bar/app_bar.dart';
 import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class FilterBar extends StatefulWidget {
-  static const EdgeInsets chipPadding = EdgeInsets.symmetric(horizontal: 4);
-  static const EdgeInsets rowPadding = EdgeInsets.symmetric(horizontal: 4);
-  static const EdgeInsets padding = EdgeInsets.only(top: 4, bottom: 8);
-  static final double preferredHeight = AvesFilterChip.minChipHeight + padding.vertical;
+  static const _padding = EdgeInsets.only(top: 4, bottom: 8);
+  static const chipPadding = EdgeInsets.symmetric(horizontal: 4);
+  static const rowPadding = EdgeInsets.symmetric(horizontal: 4);
+  static final double preferredHeight = AvesFilterChip.minChipHeight + _padding.vertical;
 
   final List<CollectionFilter> filters;
   final bool interactive;
   final AFilterCallback? onTap, onRemove;
 
-  FilterBar({
+  new({
     super.key,
     required Set<CollectionFilter> filters,
-    this.interactive = true,
+    required this.interactive,
     this.onTap,
     this.onRemove,
-  }) : filters = List<CollectionFilter>.from(filters)..sort();
+  }) : filters = List<CollectionFilter>.of(filters)..sort();
 
   @override
   State<FilterBar> createState() => _FilterBarState();
@@ -84,7 +84,7 @@ class _FilterBarState extends State<FilterBar> {
     return Container(
       // specify transparent as a workaround to prevent
       // chip border clipping when the floating app bar is fading
-      padding: FilterBar.padding,
+      padding: FilterBar._padding,
       color: Colors.transparent,
       height: FilterBar.preferredHeight,
       child: AnimatedList(
@@ -123,19 +123,13 @@ class _FilterBarState extends State<FilterBar> {
   }
 }
 
-class _Chip extends StatelessWidget {
-  final CollectionFilter filter;
-  final bool single, interactive;
-  final AFilterCallback? onTap, onRemove;
-
-  const _Chip({
-    required this.filter,
-    required this.single,
-    required this.interactive,
-    required this.onTap,
-    required this.onRemove,
-  });
-
+class const _Chip({
+  required final CollectionFilter filter,
+  required final bool single,
+  required final bool interactive,
+  required final AFilterCallback? onTap,
+  required final AFilterCallback? onRemove,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -149,13 +143,15 @@ class _Chip extends StatelessWidget {
                   context,
                   minChipPerRow: 1,
                   chipPadding: FilterBar.chipPadding.horizontal,
-                  rowPadding: FilterBar.rowPadding.horizontal + AvesFloatingBar.margin.horizontal,
+                  rowPadding: FilterBar.rowPadding.horizontal + AvesAppBar.margin.horizontal,
                 )
               : null,
           heroType: HeroType.always,
           onTap: onTap,
           onRemove: onRemove,
-          onLongPress: interactive ? AvesFilterChip.showDefaultLongPressMenu : null,
+          onLongPress: (context, filter, tapPosition) {
+            AvesFilterChip.showDefaultLongPressMenu(context, filter, tapPosition, canNavigate: interactive);
+          },
         ),
       ),
     );

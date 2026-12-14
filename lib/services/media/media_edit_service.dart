@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:aves/model/entry/entry.dart';
+import 'package:aves/services/common/channel.dart';
 import 'package:aves/services/common/image_op_events.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/services/media/enums.dart';
@@ -8,7 +9,6 @@ import 'package:aves_model/aves_model.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:streams_channel/streams_channel.dart';
 
 abstract class MediaEditService {
   String get newOpId;
@@ -39,10 +39,10 @@ abstract class MediaEditService {
     required Map<AvesEntry, String> entriesToNewName,
   });
 
-  Future<Map<String, dynamic>> captureFrame(
+  Future<Map<String, Object?>> captureFrame(
     AvesEntry entry, {
     required String desiredName,
-    required Map<String, dynamic> exif,
+    required Map<String, Object> exif,
     required Uint8List bytes,
     required String destinationAlbum,
     required NameConflictStrategy nameConflictStrategy,
@@ -50,8 +50,8 @@ abstract class MediaEditService {
 }
 
 class PlatformMediaEditService implements MediaEditService {
-  static const _platform = MethodChannel('deckers.thibault/aves/media_edit');
-  static final _opStream = StreamsChannel('deckers.thibault/aves/media_op_stream');
+  static const _platform = AvesMethodChannel('deckers.thibault/aves/media_edit');
+  static final _opStream = AvesStreamsChannel('deckers.thibault/aves/media_op_stream');
 
   @override
   String get newOpId => DateTime.now().millisecondsSinceEpoch.toString();
@@ -59,7 +59,7 @@ class PlatformMediaEditService implements MediaEditService {
   @override
   Future<void> cancelFileOp(String opId) async {
     try {
-      await _platform.invokeMethod('cancelFileOp', <String, dynamic>{
+      await _platform.invokeMethod('cancelFileOp', <String, Object?>{
         'opId': opId,
       });
     } on PlatformException catch (e, stack) {
@@ -74,7 +74,7 @@ class PlatformMediaEditService implements MediaEditService {
   }) {
     try {
       return _opStream
-          .receiveBroadcastStream(<String, dynamic>{
+          .receiveBroadcastStream(<String, Object?>{
             'op': 'delete',
             'id': opId,
             'entries': entries.map((entry) => entry.toPlatformEntryMap()).toList(),
@@ -96,7 +96,7 @@ class PlatformMediaEditService implements MediaEditService {
   }) {
     try {
       return _opStream
-          .receiveBroadcastStream(<String, dynamic>{
+          .receiveBroadcastStream(<String, Object?>{
             'op': 'move',
             'id': opId,
             'entriesByDestination': entriesByDestination.map((destination, entries) => MapEntry(destination, entries.map((entry) => entry.toPlatformEntryMap()).toList())),
@@ -120,14 +120,15 @@ class PlatformMediaEditService implements MediaEditService {
   }) {
     try {
       return _opStream
-          .receiveBroadcastStream(<String, dynamic>{
+          .receiveBroadcastStream(<String, Object?>{
             'op': 'convert',
             'entries': entries.map((entry) => entry.toPlatformEntryMap()).toList(),
-            'mimeType': options.mimeType,
-            'quality': options.quality,
+            'exportMimeType': options.mimeType,
+            'targetDimension': options.targetDimension.name,
             'lengthUnit': options.lengthUnit.name,
             'width': options.width,
             'height': options.height,
+            'quality': options.quality,
             'writeMetadata': options.writeMetadata,
             'destinationPath': destinationAlbum,
             'nameConflictStrategy': nameConflictStrategy.toPlatform(),
@@ -147,7 +148,7 @@ class PlatformMediaEditService implements MediaEditService {
   }) {
     try {
       return _opStream
-          .receiveBroadcastStream(<String, dynamic>{
+          .receiveBroadcastStream(<String, Object?>{
             'op': 'rename',
             'id': opId,
             'entriesToNewName': entriesToNewName.map((entry, name) => MapEntry(entry.toPlatformEntryMap(), name)),
@@ -161,16 +162,16 @@ class PlatformMediaEditService implements MediaEditService {
   }
 
   @override
-  Future<Map<String, dynamic>> captureFrame(
+  Future<Map<String, Object?>> captureFrame(
     AvesEntry entry, {
     required String desiredName,
-    required Map<String, dynamic> exif,
+    required Map<String, Object?> exif,
     required Uint8List bytes,
     required String destinationAlbum,
     required NameConflictStrategy nameConflictStrategy,
   }) async {
     try {
-      final result = await _platform.invokeMethod('captureFrame', <String, dynamic>{
+      final result = await _platform.invokeMethod('captureFrame', <String, Object?>{
         'uri': entry.uri,
         'desiredName': desiredName,
         'exif': exif,
@@ -178,7 +179,7 @@ class PlatformMediaEditService implements MediaEditService {
         'destinationPath': destinationAlbum,
         'nameConflictStrategy': nameConflictStrategy.toPlatform(),
       });
-      if (result != null) return (result as Map).cast<String, dynamic>();
+      if (result is Map) return result.cast<String, Object?>();
     } on PlatformException catch (e, stack) {
       await reportService.recordError(e, stack);
     }
@@ -187,23 +188,16 @@ class PlatformMediaEditService implements MediaEditService {
 }
 
 @immutable
-class EntryConvertOptions extends Equatable {
-  final EntryConvertAction action;
-  final String mimeType;
-  final bool writeMetadata;
-  final LengthUnit lengthUnit;
-  final int width, height, quality;
-
+class const EntryConvertOptions({
+  required final EntryConvertAction action,
+  required final String mimeType,
+  required final ConvertDimension targetDimension,
+  required final LengthUnit lengthUnit,
+  required final int? width,
+  required final int? height,
+  required final int quality,
+  required final bool writeMetadata,
+}) extends Equatable {
   @override
-  List<Object?> get props => [action, mimeType, writeMetadata, lengthUnit, width, height, quality];
-
-  const EntryConvertOptions({
-    required this.action,
-    required this.mimeType,
-    required this.writeMetadata,
-    required this.lengthUnit,
-    required this.width,
-    required this.height,
-    required this.quality,
-  });
+  List<Object?> get props => [action, mimeType, targetDimension, lengthUnit, width, height, quality, writeMetadata];
 }

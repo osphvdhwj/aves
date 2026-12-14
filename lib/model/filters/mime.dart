@@ -24,7 +24,7 @@ class MimeFilter extends CollectionFilter {
   @override
   List<Object?> get props => [mime, reversed];
 
-  MimeFilter(this.mime, {super.reversed = false}) {
+  new(this.mime, {super.reversed = false}) {
     IconData? icon;
     var lowMime = mime.toLowerCase();
     if (lowMime.endsWith('/*')) {
@@ -43,19 +43,19 @@ class MimeFilter extends CollectionFilter {
     _icon = icon ?? AIcons.vector;
   }
 
-  factory MimeFilter.fromMap(Map<String, dynamic> json) {
+  factory fromMap(Map<String, Object?> json) {
     return MimeFilter(
-      json['mime'],
-      reversed: json['reversed'] ?? false,
+      json['mime'] as String,
+      reversed: json['reversed'] as bool? ?? false,
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'mime': mime,
-        'reversed': reversed,
-      };
+  Map<String, Object?> toJsonMap() => {
+    'type': type,
+    'mime': mime,
+    if (reversed) 'reversed': reversed,
+  };
 
   @override
   EntryPredicate get positiveTest => _test;
