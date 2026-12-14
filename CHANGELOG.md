@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Collection: add quick-access shortcuts for DCIM, Pictures, Movies and Downloads in the custom collection folder picker
 - Collection: cache successfully loaded folder listings while browsing custom collection paths; refresh bypasses the cache and failed reads remain retryable
 - Collection: browse storage folders when configuring a custom collection; cache directory listings between navigation steps and provide refresh/retry controls for inaccessible folders; clear the selected folder directly from the editor
 
