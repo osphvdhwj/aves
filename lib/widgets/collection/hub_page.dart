@@ -73,6 +73,8 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     )).toList();
     final managerCategories = [...pinned, ...sectionCategories, ...customCards];
     final hidden = settings.hiddenCollectionCategories;
+    final visiblePinned = pinned.where((category) => !hidden.contains(category.id) && (category.title.toLowerCase().contains(_query) || category.subtitle.toLowerCase().contains(_query))).toList();
+    final visibleCustom = customCards.where((category) => !hidden.contains(category.id) && (category.title.toLowerCase().contains(_query) || category.subtitle.toLowerCase().contains(_query))).toList();
     bool matches(_CollectionCategory category) =>
         !hidden.contains(category.id) &&
         (category.title.toLowerCase().contains(_query) || category.subtitle.toLowerCase().contains(_query));
@@ -122,7 +124,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
               ),
             ),
           ),
-          if (_query.isEmpty) ...[
+          if (visiblePinned.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: _buildSectionHeading(context, 'Pinned', trailing: TextButton.icon(
                 onPressed: _createCustomCategory,
@@ -136,7 +138,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
-                  children: pinned.map((category) => _buildPinnedCard(context, category)).toList(),
+                  children: visiblePinned.map((category) => _buildPinnedCard(context, category)).toList(),
                 ),
               ),
             ),
@@ -161,7 +163,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
               ),
             );
           }),
-          if (customCards.any(matches)) ...[
+          if (visibleCustom.isNotEmpty) ...[
             SliverToBoxAdapter(child: _buildSectionHeading(context, 'Other collections', trailing: TextButton(
               onPressed: _createCustomCategory,
               child: const Text('Create'),
@@ -177,10 +179,10 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
-                    final category = customCards.where(matches).toList()[index];
+                    final category = visibleCustom[index];
                     return _buildSectionCard(context, category, compact: true);
                   },
-                  childCount: customCards.where(matches).length,
+                  childCount: visibleCustom.length,
                 ),
               ),
             ),
