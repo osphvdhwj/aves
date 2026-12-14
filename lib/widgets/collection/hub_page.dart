@@ -8,6 +8,8 @@ import 'package:aves/widgets/filter_grids/albums_page.dart';
 import 'package:aves/widgets/filter_grids/countries_page.dart';
 import 'package:aves/widgets/filter_grids/places_page.dart';
 import 'package:aves/widgets/filter_grids/tags_page.dart';
+import 'package:aves/widgets/filter_grids/states_page.dart';
+import 'package:aves/widgets/explorer/page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -39,8 +41,9 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
       _CollectionCategory('Favorites', 'Media you have marked as favorite', Icons.favorite, () => _openFiltered({FavouriteFilter.instance})),
       _CollectionCategory('Places', 'Browse media by places and locations', AIcons.place, () => _open(const PlaceListPage())),
       _CollectionCategory('Countries', 'Explore your library by country', AIcons.country, () => _open(const CountryListPage())),
+      _CollectionCategory('States / regions', 'Browse media by state, province or region', AIcons.state, () => _open(StateListPage(countryCodes: context.read<CollectionSource>().sortedCountries.toSet()))),
       _CollectionCategory('Tags', 'Your tags and tag groups', AIcons.tag, () => _open(const TagListPage(initialGroup: null))),
-      _CollectionCategory('Folders', 'Browse files and folders', AIcons.explorer, null, available: false),
+      _CollectionCategory('Folders', 'Browse files and folders', AIcons.explorer, () => _open(const ExplorerPage(path: null))),
       _CollectionCategory('Wardrobe', 'Clothing, outfits and accessories', Icons.checkroom, null, available: false),
       _CollectionCategory('Documents', 'Receipts, notes, IDs, books and more', Icons.description_outlined, null, available: false),
     ];
