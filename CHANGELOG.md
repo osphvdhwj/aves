@@ -4,9 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
-### Fixed
+### Known Issues
 
-- Back navigation: return to the previous screen from Settings, albums, and image/video viewers instead of showing the double-back-to-exit prompt
+- Back navigation: pressing Back from Settings, albums, or image/video viewers can show the double-back-to-exit prompt instead of returning to the previous screen; investigate and fix navigation handling
 
 ### Changed
 
