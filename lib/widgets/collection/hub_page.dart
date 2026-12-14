@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/favourite.dart';
@@ -19,6 +20,7 @@ import 'package:aves/widgets/filter_grids/places_page.dart';
 import 'package:aves/widgets/filter_grids/tags_page.dart';
 import 'package:aves/widgets/filter_grids/states_page.dart';
 import 'package:aves/widgets/explorer/page.dart';
+import 'package:aves/utils/android_file_utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -378,6 +380,16 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
     super.dispose();
   }
 
+  Future<void> _pickFolder() async {
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => _FolderPickerDialog(initialPath: _folderController.text.trim()),
+    );
+    if (selected != null) {
+      setState(() => _folderController.text = selected);
+    }
+  }
+
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -417,7 +429,17 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
           ),
           TextField(
             controller: _folderController,
-            decoration: const InputDecoration(labelText: 'Folder path', hintText: '/storage/emulated/0/Pictures'),
+            readOnly: true,
+            decoration: InputDecoration(
+              labelText: 'Folder',
+              hintText: 'Any folder',
+              suffixIcon: IconButton(
+                tooltip: 'Browse folders',
+                onPressed: _pickFolder,
+                icon: const Icon(Icons.folder_open),
+              ),
+            ),
+            onTap: _pickFolder,
           ),
           const SizedBox(height: 8),
           TextField(
@@ -462,4 +484,121 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
       ),
     ],
   );
+}
+
+
+class _FolderPickerDialog extends StatefulWidget {
+  final String initialPath;
+
+  const _FolderPickerDialog({required this.initialPath});
+
+  @override
+  State<_FolderPickerDialog> createState() => _FolderPickerDialogState();
+}
+
+class _FolderPickerDialogState extends State<_FolderPickerDialog> {
+  late String _path;
+
+  List<Directory> get _roots => androidFileUtils.storageVolumes
+      .map((volume) => Directory(volume.path))
+      .toList();
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialPath;
+    final roots = _roots;
+    _path = initial.isNotEmpty && Directory(initial).existsSync()
+        ? initial
+        : roots.firstOrNull?.path ?? Directory('/storage/emulated/0').path;
+  }
+
+  Future<List<Directory>> _listDirectories() async {
+    final result = <Directory>[];
+    await for (final entity in Directory(_path).list(followLinks: false)) {
+      if (entity is Directory) result.add(entity);
+    }
+    result.sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
+    return result;
+  }
+
+  void _goUp() {
+    final parent = Directory(_path).parent.path;
+    if (parent != _path) setState(() => _path = parent);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final roots = _roots;
+    return AlertDialog(
+      title: const Text('Choose folder'),
+      content: SizedBox(
+        width: 420,
+        height: MediaQuery.of(context).size.height * 0.55,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Parent folder',
+                  onPressed: Directory(_path).parent.path == _path ? null : _goUp,
+                  icon: const Icon(Icons.arrow_upward),
+                ),
+                Expanded(
+                  child: Text(_path, maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
+                if (roots.length > 1)
+                  PopupMenuButton<String>(
+                    tooltip: 'Storage locations',
+                    icon: const Icon(Icons.storage),
+                    onSelected: (path) => setState(() => _path = path),
+                    itemBuilder: (context) => roots
+                        .map((root) => PopupMenuItem<String>(
+                              value: root.path,
+                              child: Text(root.path, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                  ),
+              ],
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: FutureBuilder<List<Directory>>(
+                future: _listDirectories(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return const Center(child: Text('Cannot read this folder. Check storage access.'));
+                  }
+                  final directories = snapshot.data ?? const <Directory>[];
+                  if (directories.isEmpty) {
+                    return const Center(child: Text('No subfolders'));
+                  }
+                  return ListView.builder(
+                    itemCount: directories.length,
+                    itemBuilder: (context, index) {
+                      final directory = directories[index];
+                      final name = directory.path.split(Platform.pathSeparator).where((v) => v.isNotEmpty).lastOrNull ?? directory.path;
+                      return ListTile(
+                        leading: const Icon(Icons.folder_outlined),
+                        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        onTap: () => setState(() => _path = directory.path),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Clear')),
+        FilledButton(onPressed: () => Navigator.pop(context, _path), child: const Text('Select folder')),
+      ],
+    );
+  }
 }
