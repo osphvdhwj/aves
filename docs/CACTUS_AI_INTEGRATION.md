@@ -13,11 +13,13 @@ non-commercial use, qualifying smaller organizations, educational institutions
 and qualifying nonprofits. Other users or organizations must obtain a
 commercial license from Cactus Compute.
 
-Before bundling or distributing the engine, AVES Plus must confirm that its
-actual use and distribution fit the engine license or obtain written commercial
-permission. Do not describe the native engine as unrestricted open source or
-assume that the Python package's license applies to the engine. Preserve the
-engine's license and copyright notices with any redistributed binary/source.
+Project direction: AVES Plus is intended to remain free, with no paid features
+or commercial monetization planned. This aligns more closely with the engine's
+personal/non-commercial grant, but does not by itself prove every redistribution
+condition is met. Before bundling or distributing the engine, preserve its
+license and copyright notices and confirm that the app's actual use and
+redistribution fit the grant. Do not describe the native engine as unrestricted
+open source or assume that the Python package's license applies to the engine.
 
 ## Current integration state
 
