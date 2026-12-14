@@ -25,6 +25,8 @@ class const QuickChooser({
         child: Material(
           borderRadius: borderRadius,
           color: backgroundColor,
+          elevation: 8,
+          shadowColor: Theme.of(context).shadowColor.withValues(alpha: .32),
           child: Ink(
             decoration: BoxDecoration(
               border: AvesBorder.border(context),
