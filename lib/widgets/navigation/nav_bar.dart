@@ -1,9 +1,6 @@
-import 'dart:ui';
-
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_lens.dart';
 import 'package:aves/theme/durations.dart';
-import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/navigation/nav_item.dart';
 import 'package:aves/widgets/navigation/nav_item_state.dart';
 import 'package:material_ui/material_ui.dart';
@@ -184,26 +181,6 @@ class _NavBarContentState extends State<NavBarContent> with TickerProviderStateM
         );
       case NavItemState.full:
         return selectedIconTheme;
-    }
-  }
-
-  double _toPadding(NavItemState itemState) {
-    switch (itemState) {
-      case NavItemState.none:
-        return 0;
-      case NavItemState.partial:
-      case NavItemState.full:
-        return 2;
-    }
-  }
-
-  double _toDotSize(NavItemState itemState) {
-    switch (itemState) {
-      case NavItemState.none:
-        return 0;
-      case NavItemState.partial:
-      case NavItemState.full:
-        return 8;
     }
   }
 
