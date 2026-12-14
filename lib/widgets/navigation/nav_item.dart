@@ -6,6 +6,7 @@ import 'package:aves/model/source/collection_lens.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/widgets/about/about_page.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
+import 'package:aves/widgets/collection/hub_page.dart';
 import 'package:aves/widgets/common/search/page.dart';
 import 'package:aves/widgets/debug/app_debug_page.dart';
 import 'package:aves/widgets/explorer/page.dart';
@@ -35,6 +36,11 @@ class const AvesNavItem({
     switch (routeName) {
       case AboutPage.routeName:
       case AppDebugPage.routeName:
+      case CollectionHubPage.routeName:
+        return MaterialPageRoute(
+          settings: RouteSettings(name: CollectionHubPage.routeName),
+          builder: (_) => const CollectionHubPage(),
+        );
       case SearchPage.routeName:
       case SettingsPage.routeName:
         return false;
