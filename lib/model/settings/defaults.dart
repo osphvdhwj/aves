@@ -5,6 +5,7 @@ import 'package:aves/model/naming_pattern.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/media/enums.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
+import 'package:aves/widgets/collection/hub_page.dart';
 import 'package:aves/widgets/explorer/page.dart';
 import 'package:aves/widgets/filter_grids/albums_page.dart';
 import 'package:aves/widgets/filter_grids/countries_page.dart';
@@ -50,7 +51,7 @@ class SettingsDefaults {
   ];
   static final bottomNavigationActions = [
     const AvesNavItem(routeName: CollectionPage.routeName),
-    const AvesNavItem(routeName: AlbumListPage.routeName),
+    const AvesNavItem(routeName: CollectionHubPage.routeName),
     const AvesNavItem(routeName: SearchPage.routeName),
   ];
 
