@@ -97,10 +97,12 @@ class const AvesNavItem({
       case HomePage.routeName:
         return settings.homeNavItem.routeBuilder(context, topLevel: topLevel);
       case SearchPage.routeName:
-        final currentCollection = context.read<CollectionLens?>();
+        // Bottom-navigation Search is global: do not inherit the currently
+        // open collection's filters. Search still uses the complete library
+        // source and exposes albums, locations, tags and media filters.
         return CollectionSearchPageRoute(
           context: context,
-          parentCollection: topLevel ? currentCollection?.copyWith() : currentCollection,
+          parentCollection: null,
         );
       case CollectionPage.routeName:
         return CollectionPage.buildMaterialPageRoute(
