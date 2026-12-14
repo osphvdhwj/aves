@@ -50,7 +50,10 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
       _CollectionCategory('Videos', 'Your video library', AIcons.video, () => _openFiltered({MimeFilter.video})),
     ];
     final sectionCategories = <_CollectionCategory>[
+      _CollectionCategory('All media', 'Browse every photo, video and animated image', Icons.photo_library_outlined, _openAllMedia),
       _CollectionCategory('Albums', 'Your albums and groups', AIcons.album, () => _open(const AlbumListPage(initialGroup: null))),
+      _CollectionCategory('Pictures', 'Browse still images', Icons.image_outlined, () => _openFiltered({MimeFilter.image})),
+      _CollectionCategory('GIFs', 'Browse animated GIF images', Icons.gif_box_outlined, () => _openFiltered({MimeFilter(MimeTypes.gif)})),
       _CollectionCategory('People & Pets', 'People and pets in your photos', Icons.people_alt_outlined, null, available: false),
       _CollectionCategory('Places', 'Photos grouped by location', AIcons.place, () => _open(const PlaceListPage())),
       _CollectionCategory('Wardrobe', 'Clothing, outfits and accessories', Icons.checkroom, null, available: false),
