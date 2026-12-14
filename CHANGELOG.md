@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
+### Added
+
+- Collection: introduce a category dashboard with working links to existing albums, media, favorites, places, countries and tags; reserve clearly marked entries for future smart categories
+
 ### Changed
 
 - Navigation: use a floating rounded-pill bottom bar with the selected destination label; preserve existing theme colors
