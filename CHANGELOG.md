@@ -4,10 +4,6 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
-### Fixed
-
-- Navigation: disabled double-back-to-exit by default so Back follows normal route navigation and exits immediately only when no previous route exists
-
 ### Changed
 
 - selection action bar at the bottom
@@ -17,6 +13,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Navigation: disabled double-back-to-exit by default so Back follows normal route navigation and exits immediately only when no previous route exists
 - scan/display of TIFF with broken metadata
 
 ## <a id="v1.15.14"></a>[v1.15.14] - 2026-12-05
