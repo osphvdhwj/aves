@@ -71,6 +71,8 @@ class SettingKeys {
   static const drawerAlbumBookmarksKey = 'drawer_album_bookmarks';
   static const drawerPageBookmarksKey = 'drawer_page_bookmarks';
   static const bottomNavigationActionsKey = 'bottom_navigation_actions';
+  static const collectionCategoryOrderKey = 'collection_category_order';
+  static const hiddenCollectionCategoriesKey = 'hidden_collection_categories';
 
   // collection
   static const collectionBurstPatternsKey = 'collection_burst_patterns';
