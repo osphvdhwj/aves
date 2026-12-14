@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
+### Fixed
+
+- Back navigation: return to the previous screen from Settings, albums, and image/video viewers instead of showing the double-back-to-exit prompt
+
 ### Changed
 
 - selection action bar at the bottom
