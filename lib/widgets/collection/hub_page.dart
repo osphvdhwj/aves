@@ -260,10 +260,16 @@ class _CustomCollectionCategory {
     switch (kind) {
       case 'images':
         result.add(MimeFilter.image);
+        break;
       case 'videos':
         result.add(MimeFilter.video);
+        break;
       case 'gifs':
         result.add(MimeFilter(MimeTypes.gif));
+        break;
+      case 'all':
+      case 'favorites':
+        break;
     }
     if (favoritesOnly || kind == 'favorites') result.add(FavouriteFilter.instance);
     if (date != null) result.add(DateFilter(ACalendar.gregorian, DateLevel.ymd, date));
