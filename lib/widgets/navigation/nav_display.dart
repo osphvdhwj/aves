@@ -5,6 +5,7 @@ import 'package:aves/model/filters/type.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/about/about_page.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
+import 'package:aves/widgets/collection/hub_page.dart';
 import 'package:aves/widgets/common/search/page.dart';
 import 'package:aves/widgets/debug/app_debug_page.dart';
 import 'package:aves/widgets/explorer/page.dart';
@@ -38,6 +39,7 @@ class NavigationDisplay {
       case HomePage.routeName:
         return l10n.settingsHomeTile;
       case AlbumListPage.routeName:
+      case CollectionHubPage.routeName:
         return l10n.drawerAlbumPage;
       case CountryListPage.routeName:
         return l10n.drawerCountryPage;
@@ -65,6 +67,7 @@ class NavigationDisplay {
       case HomePage.routeName:
         return AIcons.home;
       case AlbumListPage.routeName:
+      case CollectionHubPage.routeName:
         return AIcons.album;
       case CountryListPage.routeName:
         return AIcons.country;
