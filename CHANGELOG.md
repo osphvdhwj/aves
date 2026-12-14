@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Navigation: fixed the bottom bar to Photos, Albums, and Search; removed user customization
 - selection action bar at the bottom
 - menu review
 - progressive notification icon
