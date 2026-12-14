@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Collection: preserve custom collection IDs when building dashboard tiles
 - Navigation: correctly classify the Collection dashboard as a top-level destination
 - Navigation: disabled double-back-to-exit by default so Back follows normal route navigation and exits immediately only when no previous route exists
 - scan/display of TIFF with broken metadata
