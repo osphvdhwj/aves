@@ -120,6 +120,8 @@ class const AvesNavItem({
 
   WidgetBuilder _materialPageBuilder(String route) {
     switch (route) {
+      case CollectionHubPage.routeName:
+        return (_) => const CollectionHubPage();
       case AlbumListPage.routeName:
         return (_) => const AlbumListPage(initialGroup: null);
       case CountryListPage.routeName:
