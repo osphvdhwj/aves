@@ -14,7 +14,7 @@ class const AvesPageBar({
   required final Widget Function(BuildContext context, Widget? child) builder,
   final Widget? child,
 }) extends StatefulWidget {
-  static const borderRadius = BorderRadius.all(Radius.circular(8));
+  static const borderRadius = BorderRadius.all(Radius.circular(28));
 
   @override
   State<AvesPageBar> createState() => _AvesPageBarState();
