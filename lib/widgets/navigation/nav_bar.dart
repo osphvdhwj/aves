@@ -77,30 +77,48 @@ class _NavBarContentState extends State<NavBarContent> with TickerProviderStateM
                 routingInfo.userTargetItem = navItem;
                 navItem.goTo(context);
               },
-              child: Container(
+              child: SizedBox(
                 height: kMinInteractiveDimension,
-                alignment: .center,
-                child: AnimatedBuilder(
-                  animation: animation,
-                  builder: (context, child) {
-                    final t = animation.value;
-                    return IconTheme.merge(
-                      data: IconThemeData.lerp(_toIconTheme(previousState), _toIconTheme(currentState), t),
-                      child: Column(
-                        mainAxisSize: .min,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.only(bottom: lerpDouble(_toPadding(previousState), _toPadding(currentState), t)!),
-                            child: navItem.getIcon(context),
+                child: Center(
+                  child: AnimatedBuilder(
+                    animation: animation,
+                    builder: (context, child) {
+                      final t = animation.value;
+                      final isSelected = currentState != NavItemState.none;
+                      final iconTheme = IconThemeData.lerp(_toIconTheme(previousState), _toIconTheme(currentState), t);
+                      return IconTheme.merge(
+                        data: iconTheme,
+                        child: AnimatedContainer(
+                          duration: Duration(milliseconds: 180),
+                          curve: Curves.easeInOutCubic,
+                          padding: EdgeInsets.symmetric(horizontal: isSelected ? 16 : 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(28),
                           ),
-                          Icon(
-                            AIcons.unselected,
-                            size: lerpDouble(_toDotSize(previousState), _toDotSize(currentState), t),
+                          child: AnimatedSize(
+                            duration: Duration(milliseconds: 180),
+                            curve: Curves.easeInOutCubic,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                navItem.getIcon(context),
+                                if (isSelected) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    navItem.getText(context),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.fade,
+                                    softWrap: false,
+                                    style: TextStyle(color: iconTheme.color),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
-                    );
-                  },
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
