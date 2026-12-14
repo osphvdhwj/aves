@@ -21,6 +21,30 @@ The runtime contract is not an active engine yet. AI features must not report
 Cactus as ready until the native library and a compatible local model are
 present and initialization succeeds.
 
+## SDK generation and compatibility decision
+
+Cactus publishes more than one integration surface. Do not treat them as
+interchangeable:
+
+- The published `cactus` Flutter package is version 1.3.0 and its source
+  repository is archived. Its API documentation describes an older plugin
+  surface (for example, `CactusLM`, `CactusSTT` and `CactusRAG`).
+- The versioned Cactus 2.2.2 Flutter guide documents direct Dart FFI bindings
+  to `cactus_engine.h`, built with `cactus build --android`.
+- The current main Cactus repository identifies itself as Cactus 4.x and
+  documents a newer Python API. Its current README does not establish that the
+  older Flutter binding or its generated ABI is compatible with Cactus 4.x.
+
+Therefore AVES Plus must pin and integrate one explicitly selected engine
+generation. Do not add `cactus: ^1.3.0`, copy bindings from the archived
+plugin, or combine Cactus 2.2.2 bindings with Cactus 4.x binaries.
+
+**Current decision:** use the maintained engine generation only after Cactus
+documents or supplies a supported Android/Flutter binding for that exact
+release. If the only usable Flutter route remains the 2.2.2 FFI guide, treat it
+as a deliberately pinned legacy-engine integration and validate its support
+status before shipping. No Cactus generation is currently bundled.
+
 ## Native integration requirements
 
 The current Cactus Flutter documentation describes direct Dart FFI integration:
