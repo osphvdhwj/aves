@@ -80,9 +80,11 @@ mixin NavigationSettings on SettingsAccess {
 
   set drawerPageBookmarks(List<String> newValue) => set(SettingKeys.drawerPageBookmarksKey, newValue);
 
-  List<AvesNavItem> get bottomNavigationActions => getStringList(SettingKeys.bottomNavigationActionsKey)?.map(AvesNavItem.fromJson).nonNulls.toList() ?? SettingsDefaults.bottomNavigationActions;
+  // The mobile bottom navigation is fixed: Photos, Albums, Search.
+  // Ignore previously saved custom actions so upgrades consistently use the fixed layout.
+  List<AvesNavItem> get bottomNavigationActions => SettingsDefaults.bottomNavigationActions;
 
-  set bottomNavigationActions(List<AvesNavItem>? newValue) => set(SettingKeys.bottomNavigationActionsKey, newValue?.map((v) => v.toJson()).toList());
+  set bottomNavigationActions(List<AvesNavItem>? newValue) {}
 
   bool get enableBottomNavigationBar => bottomNavigationActions.length >= 2;
 
