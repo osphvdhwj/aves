@@ -70,6 +70,10 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
       () => _openFiltered(custom.filters),
       idOverride: custom.id,
     )).toList();
+    final savedOrder = settings.collectionCategoryOrder;
+    _sortCategoriesBySavedOrder(pinned, savedOrder);
+    _sortCategoriesBySavedOrder(sectionCategories, savedOrder);
+    _sortCategoriesBySavedOrder(customCards, savedOrder);
     final managerCategories = [...pinned, ...sectionCategories, ...customCards];
     final hidden = settings.hiddenCollectionCategories;
     final visiblePinned = pinned.where((category) => !hidden.contains(category.id) && (category.title.toLowerCase().contains(_query) || category.subtitle.toLowerCase().contains(_query))).toList();
@@ -342,6 +346,19 @@ class _CollectionCategory {
       .replaceAll(RegExp(r'^_|_$'), '');
 }
 
+void _sortCategoriesBySavedOrder(List<_CollectionCategory> categories, List<String> savedOrder) {
+  final originalPositions = {
+    for (var i = 0; i < categories.length; i++) categories[i].id: i,
+  };
+  categories.sort((a, b) {
+    final aOrder = savedOrder.indexOf(a.id);
+    final bOrder = savedOrder.indexOf(b.id);
+    final aRank = aOrder < 0 ? savedOrder.length + originalPositions[a.id]! : aOrder;
+    final bRank = bOrder < 0 ? savedOrder.length + originalPositions[b.id]! : bOrder;
+    return aRank.compareTo(bRank);
+  });
+}
+
 class _CollectionCategoryManager extends StatefulWidget {
   final List<_CollectionCategory> categories;
   const _CollectionCategoryManager({required this.categories});
@@ -354,7 +371,12 @@ class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> 
   late List<_CollectionCategory> _items;
   late Set<String> _hidden;
   @override
-  void initState() { super.initState(); _items = List.of(widget.categories); _hidden = settings.hiddenCollectionCategories; }
+  void initState() {
+    super.initState();
+    _items = List.of(widget.categories);
+    _sortCategoriesBySavedOrder(_items, settings.collectionCategoryOrder);
+    _hidden = settings.hiddenCollectionCategories;
+  }
   void _save() { settings.collectionCategoryOrder = _items.map((v) => v.id).toList(); settings.hiddenCollectionCategories = _hidden; }
   @override
   Widget build(BuildContext context) => SafeArea(child: SizedBox(height: MediaQuery.of(context).size.height * .75, child: Column(children: [
