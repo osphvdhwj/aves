@@ -23,44 +23,24 @@ present and initialization succeeds.
 
 ## SDK generation and compatibility decision
 
-Cactus publishes more than one integration surface. Do not treat them as
-interchangeable:
+The archived `cactus-flutter` GitHub plugin is an older wrapper and is not the
+integration target. The current Cactus documentation at
+`https://docs.cactuscompute.com/latest/flutter/` documents a direct Dart FFI
+binding for Android, iOS and macOS. It documents the current engine build
+command (`cactus build --android`), the `libcactus_engine.so` output, the
+Dart `cactus.dart` binding, and the `ffi` dependency.
 
-- The published `cactus` Flutter package is version 1.3.0 and its source
-  repository is archived. Its API documentation describes an older plugin
-  surface (for example, `CactusLM`, `CactusSTT` and `CactusRAG`).
-- The versioned Cactus 2.2.2 Flutter guide documents direct Dart FFI bindings
-  to `cactus_engine.h`, built with `cactus build --android`.
-- The current main Cactus repository identifies itself as Cactus 4.x and
-  documents a newer Python API. Its current README does not establish that the
-  older Flutter binding or its generated ABI is compatible with Cactus 4.x.
+The latest Flutter guide exposes the engine API directly, including
+`cactusInit`, `cactusComplete`, `cactusDestroy`, multimodal messages,
+embeddings/vector index APIs and speech functions. The current docs also list
+Flutter as a supported binding. Therefore, AVES Plus can proceed with the
+documented current Flutter FFI path; it does not need the archived pub plugin.
 
-Therefore AVES Plus must pin and integrate one explicitly selected engine
-generation. Do not add `cactus: ^1.3.0`, copy bindings from the archived
-plugin, or combine Cactus 2.2.2 bindings with Cactus 4.x binaries.
-
-**Current decision:** use the maintained engine generation only after Cactus
-documents or supplies a supported Android/Flutter binding for that exact
-release. If the only usable Flutter route remains the 2.2.2 FFI guide, treat it
-as a deliberately pinned legacy-engine integration and validate its support
-status before shipping. No Cactus generation is currently bundled.
-
-## Native integration requirements
-
-The current Cactus Flutter documentation describes direct Dart FFI integration:
-
-1. Build the engine from the Cactus source at a pinned release using
-   `cactus build --android`.
-2. Place the resulting `libcactus_engine.so` in
-   `android/app/src/main/jniLibs/arm64-v8a/`.
-3. Copy the matching generated `cactus.dart` bindings into the Dart source
-   tree and add the `ffi` package dependency.
-4. Verify the exported ABI and model format against the exact pinned engine
-   release before implementing the adapter.
-
-Do not copy bindings from an older Cactus release or mix them with a newer
-shared library. The archived third-party Flutter plugin is not the integration
-target.
+**Important:** the Cactus Python package's README is not the Flutter binding
+specification. Use the current Flutter guide and its matching engine release
+as the source of truth. Do not mix generated bindings or native libraries from
+different releases. Before committing generated bindings, pin the exact Cactus
+source revision and build the native library from that same revision.
 
 ## Model and privacy policy
 
