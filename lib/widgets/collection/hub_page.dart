@@ -421,7 +421,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
             favoritesOnly: _favoritesOnly,
             date: _date,
             folderPath: _folderController.text.trim().isEmpty ? null : _folderController.text.trim(),
-            tags: _tagsController.text.split(RegExp(r'[,\\n]')).map((v) => v.trim()).where((v) => v.isNotEmpty).toSet().toList(),
+            tags: _tagsController.text.split(RegExp(r'[,]|\n')).map((v) => v.trim()).where((v) => v.isNotEmpty).toSet().toList(),
           ));
         },
         child: const Text('Create'),
