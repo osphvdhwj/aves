@@ -25,8 +25,8 @@ open source or assume that the Python package's license applies to the engine.
 
 - [x] Define a stable app-facing runtime contract in
   `lib/services/ai/cactus_runtime.dart`.
-- [ ] Pin one Cactus engine release and generate its matching Flutter FFI
-  bindings.
+- [x] Pin the Cactus engine source revision and vendor its matching Flutter FFI
+  binding.
 - [ ] Build and package the Android `arm64-v8a` native engine.
 - [ ] Add model catalogue, download/resume, integrity verification and storage
   management.
@@ -47,7 +47,7 @@ binding for Android, iOS and macOS. It documents the current engine build
 command (`cactus build --android`), the `libcactus_engine.so` output, the
 Dart `cactus.dart` binding, and the `ffi` dependency.
 
-The maintained engine source is in the separate `cactus-compute/engine` repository, which contains `bindings/flutter/cactus.dart`, the Android ARM64 build script and `cactus-engine/cactus_engine.h`. The binding source is available from that repository's current main branch. The latest Flutter guide exposes the engine API directly, including
+The maintained engine source is in the separate `cactus-compute/engine` repository. AVES Plus pins commit `11df05f10796132dc700c30fc41d874ea987db5f` (2026-12-03) and vendors the matching `bindings/flutter/cactus.dart` file at `lib/services/ai/cactus_ffi.dart`. The upstream Android ARM64 build script and `cactus-engine/cactus_engine.h` are part of the same pinned revision. Do not update the binding independently of the native library. The latest Flutter guide exposes the engine API directly, including
 `cactusInit`, `cactusComplete`, `cactusDestroy`, multimodal messages,
 embeddings/vector index APIs and speech functions. The current docs also list
 Flutter as a supported binding. Therefore, AVES Plus can proceed with the
@@ -56,8 +56,7 @@ documented current Flutter FFI path; it does not need the archived pub plugin.
 **Important:** the Cactus Python package's README is not the Flutter binding
 specification. Use the current Flutter guide and its matching engine release
 as the source of truth. Do not mix generated bindings or native libraries from
-different releases. Before committing generated bindings, pin the exact Cactus
-source revision and build the native library from that same revision.
+different releases. The Dart FFI binding and `ffi` package dependency are now in the app source. The Android `.so` is intentionally not committed yet: build it from the pinned source revision with its Android build script, then package it under `android/app/src/main/jniLibs/arm64-v8a/libcactus_engine.so`. Do not import or initialize the binding in app startup until that native library is included; the upstream binding opens the shared library when its Dart library is loaded.
 
 ## Model and privacy policy
 
