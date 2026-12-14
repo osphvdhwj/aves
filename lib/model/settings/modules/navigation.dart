@@ -96,6 +96,10 @@ mixin NavigationSettings on SettingsAccess {
 
   set hiddenCollectionCategories(Set<String> value) => set(SettingKeys.hiddenCollectionCategoriesKey, value.toList());
 
+  List<String> get customCollectionCategories => getStringList(SettingKeys.customCollectionCategoriesKey) ?? const [];
+
+  set customCollectionCategories(List<String> value) => set(SettingKeys.customCollectionCategoriesKey, value);
+
   // listening
 
   final _lockForBookmarks = Lock();
