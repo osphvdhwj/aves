@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Collection: edit custom collections in place by long-pressing their dashboard tile; preserve the collection ID and saved ordering
 - Collection: allow custom collections to filter by a folder path and one or more tags
 - Collection: support custom collections combining media type, favorites-only and an exact capture-date filter; retain compatibility with earlier saved collections
 - Collection: add persistent dashboard category ordering and visibility controls, with drag-to-reorder, hide/show and reset
