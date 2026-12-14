@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Collection: support user-created named collections backed by saved media-type/favorites filters
 - Collection: add persistent dashboard category ordering and visibility controls, with drag-to-reorder, hide/show and reset
 - Collection: introduce a category dashboard with working links to albums, all media, images, videos, GIFs, favorites, places, countries, states/regions, tags and the file explorer; reserve clearly marked entries for future smart categories
 
