@@ -367,7 +367,22 @@ class _CollectionCategoryManager extends StatefulWidget {
 }
 
 class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> {
-  static const _defaultOrder = ['albums', 'all_media', 'images', 'videos', 'gifs', 'favorites', 'places', 'countries', 'states_regions', 'tags', 'folders', 'wardrobe', 'documents'];
+  static const _defaultOrder = [
+    'albums',
+    'all_media',
+    'images',
+    'videos',
+    'gifs',
+    'favorites',
+    'people_pets',
+    'places',
+    'countries',
+    'states_regions',
+    'tags',
+    'folders',
+    'wardrobe',
+    'documents',
+  ];
   late List<_CollectionCategory> _items;
   late Set<String> _hidden;
   @override
@@ -380,7 +395,13 @@ class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> 
   void _save() { settings.collectionCategoryOrder = _items.map((v) => v.id).toList(); settings.hiddenCollectionCategories = _hidden; }
   @override
   Widget build(BuildContext context) => SafeArea(child: SizedBox(height: MediaQuery.of(context).size.height * .75, child: Column(children: [
-    Padding(padding: const EdgeInsets.all(16), child: Row(children: [Expanded(child: Text('Customize collections', style: Theme.of(context).textTheme.titleLarge)), TextButton(onPressed: () { setState(() { _items = List.of(widget.categories)..sort((a, b) => _defaultOrder.indexOf(a.id).compareTo(_defaultOrder.indexOf(b.id))); _hidden.clear(); }); _save(); }, child: const Text('Reset')), TextButton(onPressed: () { _save(); Navigator.pop(context); }, child: const Text('Done'))])),
+    Padding(padding: const EdgeInsets.all(16), child: Row(children: [Expanded(child: Text('Customize collections', style: Theme.of(context).textTheme.titleLarge)), TextButton(onPressed: () { setState(() { _items = List.of(widget.categories)..sort((a, b) {
+        final aIndex = _defaultOrder.indexOf(a.id);
+        final bIndex = _defaultOrder.indexOf(b.id);
+        final aRank = aIndex < 0 ? _defaultOrder.length : aIndex;
+        final bRank = bIndex < 0 ? _defaultOrder.length : bIndex;
+        return aRank.compareTo(bRank);
+      }); _hidden.clear(); }); _save(); }, child: const Text('Reset')), TextButton(onPressed: () { _save(); Navigator.pop(context); }, child: const Text('Done'))])),
     const Divider(height: 1),
     Expanded(child: ReorderableListView.builder(itemCount: _items.length, onReorder: (oldIndex, newIndex) { setState(() { if (newIndex > oldIndex) newIndex--; final item = _items.removeAt(oldIndex); _items.insert(newIndex, item); }); _save(); }, itemBuilder: (context, index) { final item = _items[index]; return ListTile(key: ValueKey(item.id), leading: const Icon(Icons.drag_handle), title: Text(item.title), subtitle: item.available ? null : const Text('Planned category'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [if (item.id.startsWith('custom_')) IconButton(tooltip: 'Delete collection', icon: const Icon(Icons.delete_outline), onPressed: () { setState(() { _items.removeAt(index); _hidden.remove(item.id); }); settings.customCollectionCategories = settings.customCollectionCategories.where((raw) => _CustomCollectionCategory.tryParse(raw)?.id != item.id).toList(); settings.collectionCategoryOrder = _items.map((v) => v.id).toList(); settings.hiddenCollectionCategories = _hidden; }), Switch(value: !_hidden.contains(item.id), onChanged: (show) { setState(() { if (show) { _hidden.remove(item.id); } else { _hidden.add(item.id); } }); _save(); })])); })),
   ])));
