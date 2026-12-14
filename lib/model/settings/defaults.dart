@@ -1,7 +1,5 @@
 import 'package:aves/locale/aves_locale.dart';
-import 'package:aves/model/filters/favourite.dart';
 import 'package:aves/model/filters/filters.dart';
-import 'package:aves/model/filters/mime.dart';
 import 'package:aves/model/filters/recent.dart';
 import 'package:aves/model/naming_pattern.dart';
 import 'package:aves/ref/mime_types.dart';
@@ -11,6 +9,7 @@ import 'package:aves/widgets/explorer/page.dart';
 import 'package:aves/widgets/filter_grids/albums_page.dart';
 import 'package:aves/widgets/filter_grids/countries_page.dart';
 import 'package:aves/widgets/filter_grids/tags_page.dart';
+import 'package:aves/widgets/common/search/page.dart';
 import 'package:aves/widgets/navigation/nav_item.dart';
 import 'package:aves_model/aves_model.dart';
 
@@ -51,9 +50,8 @@ class SettingsDefaults {
   ];
   static final bottomNavigationActions = [
     const AvesNavItem(routeName: CollectionPage.routeName),
-    AvesNavItem(routeName: CollectionPage.routeName, filters: {MimeFilter.video}),
-    AvesNavItem(routeName: CollectionPage.routeName, filters: {FavouriteFilter.instance}),
     const AvesNavItem(routeName: AlbumListPage.routeName),
+    const AvesNavItem(routeName: SearchPage.routeName),
   ];
 
   // collection
