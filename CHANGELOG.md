@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- AI: define the Cactus on-device runtime contract and document native engine, model management, privacy and feature-integration requirements; native inference remains pending the matching ARM64 engine and bindings
 - Collection: replace the crowded category grid with pinned Favorites/Videos shortcuts and focused Albums, People & Pets, Places, Wardrobe and Documents sections; keep Tags, Countries, States and Folders in their existing navigation locations
 - Collection: add direct Favorites and Create Collection actions, and keep hidden categories and collection search state respected
 - Navigation: make the bottom Search destination search the complete library instead of inheriting the currently open collection's filters; label the Collection destination explicitly
