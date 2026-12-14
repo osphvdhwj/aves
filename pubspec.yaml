@@ -84,6 +84,7 @@ dependencies:
   dynamic_color:
   equatable:
   event_bus:
+  ffi:
   expansion_tile_card:
     git:
       url: https://github.com/deckerst/expansion_tile_card.git
