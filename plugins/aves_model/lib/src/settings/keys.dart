@@ -73,6 +73,7 @@ class SettingKeys {
   static const bottomNavigationActionsKey = 'bottom_navigation_actions';
   static const collectionCategoryOrderKey = 'collection_category_order';
   static const hiddenCollectionCategoriesKey = 'hidden_collection_categories';
+  static const customCollectionCategoriesKey = 'custom_collection_categories';
 
   // collection
   static const collectionBurstPatternsKey = 'collection_burst_patterns';
