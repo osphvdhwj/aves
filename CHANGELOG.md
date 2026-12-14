@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- CI: stop Quality check and Scorecard workflows from running on every push; retain pull-request and scheduled checks
 - Navigation: use a floating rounded-pill bottom bar with the selected destination label; preserve existing theme colors
 - Navigation: fixed the bottom bar to Photos, Albums, and Search; removed user customization
 - selection action bar at the bottom
