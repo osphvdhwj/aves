@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Collection: browse storage folders when configuring a custom collection; cache directory listings between navigation steps and provide refresh/retry controls for inaccessible folders
+- Collection: browse storage folders when configuring a custom collection; cache directory listings between navigation steps and provide refresh/retry controls for inaccessible folders; clear the selected folder directly from the editor
 
 - Collection: edit custom collections in place by long-pressing their dashboard tile; preserve the collection ID and saved ordering
 - Collection: allow custom collections to filter by a folder path and one or more tags
