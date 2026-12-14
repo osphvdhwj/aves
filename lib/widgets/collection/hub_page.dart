@@ -5,6 +5,8 @@ import 'package:aves/model/filters/favourite.dart';
 import 'package:aves/model/filters/date.dart';
 import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/model/filters/mime.dart';
+import 'package:aves/model/filters/path.dart';
+import 'package:aves/model/filters/covered/tag.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -232,6 +234,8 @@ class _CustomCollectionCategory {
   final String kind;
   final bool favoritesOnly;
   final DateTime? date;
+  final String? folderPath;
+  final List<String> tags;
 
   const _CustomCollectionCategory({
     required this.id,
@@ -239,6 +243,8 @@ class _CustomCollectionCategory {
     required this.kind,
     this.favoritesOnly = false,
     this.date,
+    this.folderPath,
+    this.tags = const [],
   });
 
   String get kindLabel {
@@ -251,6 +257,8 @@ class _CustomCollectionCategory {
       },
       if (favoritesOnly || kind == 'favorites') 'Favorites',
       if (date != null) 'Date: ${date!.year}-${date!.month.toString().padLeft(2, '0')}-${date!.day.toString().padLeft(2, '0')}',
+      if (folderPath != null && folderPath!.trim().isNotEmpty) 'Folder',
+      if (tags.isNotEmpty) '${tags.length} tag${tags.length == 1 ? '' : 's'}',
     ];
     return parts.join(' · ');
   }
@@ -273,6 +281,9 @@ class _CustomCollectionCategory {
     }
     if (favoritesOnly || kind == 'favorites') result.add(FavouriteFilter.instance);
     if (date != null) result.add(DateFilter(ACalendar.gregorian, DateLevel.ymd, date));
+    final path = folderPath?.trim();
+    if (path != null && path.isNotEmpty) result.add(PathFilter(path));
+    result.addAll(tags.map(TagFilter.new));
     return result;
   }
 
@@ -282,6 +293,8 @@ class _CustomCollectionCategory {
     'kind': kind == 'favorites' ? 'all' : kind,
     'favoritesOnly': favoritesOnly || kind == 'favorites',
     if (date != null) 'date': date!.toIso8601String(),
+    if (folderPath != null && folderPath!.trim().isNotEmpty) 'folderPath': folderPath!.trim(),
+    if (tags.isNotEmpty) 'tags': tags,
   });
 
   static _CustomCollectionCategory? tryParse(String value) {
@@ -299,6 +312,8 @@ class _CustomCollectionCategory {
         kind: kind,
         favoritesOnly: map['favoritesOnly'] as bool? ?? kind == 'favorites',
         date: dateString == null ? null : DateTime.tryParse(dateString),
+        folderPath: map['folderPath'] as String?,
+        tags: (map['tags'] as List<dynamic>? ?? const []).whereType<String>().map((v) => v.trim()).where((v) => v.isNotEmpty).toSet().toList(),
       );
     } catch (_) {
       return null;
@@ -318,10 +333,14 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
   String _kind = 'all';
   bool _favoritesOnly = false;
   DateTime? _date;
+  final _folderController = TextEditingController();
+  final _tagsController = TextEditingController();
 
   @override
   void dispose() {
     _nameController.dispose();
+    _folderController.dispose();
+    _tagsController.dispose();
     super.dispose();
   }
 
@@ -362,6 +381,18 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
             value: _favoritesOnly,
             onChanged: (value) => setState(() => _favoritesOnly = value ?? false),
           ),
+          TextField(
+            controller: _folderController,
+            decoration: const InputDecoration(labelText: 'Folder path', hintText: '/storage/emulated/0/Pictures'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _tagsController,
+            minLines: 1,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Tags', hintText: 'Separate tags with commas or new lines'),
+          ),
+          const SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Date taken'),
@@ -389,6 +420,8 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
             kind: _kind,
             favoritesOnly: _favoritesOnly,
             date: _date,
+            folderPath: _folderController.text.trim().isEmpty ? null : _folderController.text.trim(),
+            tags: _tagsController.text.split(RegExp(r'[,\\n]')).map((v) => v.trim()).where((v) => v.isNotEmpty).toSet().toList(),
           ));
         },
         child: const Text('Create'),
