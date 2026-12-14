@@ -58,6 +58,26 @@ specification. Use the current Flutter guide and its matching engine release
 as the source of truth. Do not mix generated bindings or native libraries from
 different releases. The Dart FFI binding and `ffi` package dependency are now in the app source. The Android `.so` is intentionally not committed yet: build it from the pinned source revision with its Android build script, then package it under `android/app/src/main/jniLibs/arm64-v8a/libcactus_engine.so`. Do not import or initialize the binding in app startup until that native library is included; the upstream binding opens the shared library when its Dart library is loaded.
 
+## Building the Android native library
+
+From a Linux or macOS build host with Git, CMake and the Android NDK installed,
+run:
+
+```bash
+bash scripts/build_cactus_android.sh
+```
+
+The script checks out the pinned engine commit in a temporary directory, verifies
+that its license matches `third_party/cactus-engine/LICENSE`, runs that
+revision's upstream `android/build.sh`, and copies the resulting
+`libcactus_engine.so` into
+`android/app/src/main/jniLibs/arm64-v8a/`. The upstream script currently builds
+only `arm64-v8a`; other ABIs are not supported by this integration yet. The
+native library is a build output and is intentionally not checked into Git.
+
+This script has been added but has not yet been executed in the project build
+environment. Native packaging and device inference remain unverified.
+
 ## Model and privacy policy
 
 - Download model weights only after the user chooses to install a model.
