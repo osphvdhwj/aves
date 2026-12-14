@@ -122,6 +122,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: category.onTap,
+                      onLongPress: category.id.startsWith('custom_') ? () => _editCustomCategory(category.id) : null,
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -161,6 +162,24 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     if (created == null) return;
     settings.customCollectionCategories = [...settings.customCollectionCategories, created.toJsonString()];
     settings.collectionCategoryOrder = [...settings.collectionCategoryOrder, created.id];
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _editCustomCategory(String id) async {
+    final current = settings.customCollectionCategories
+        .map(_CustomCollectionCategory.tryParse)
+        .whereType<_CustomCollectionCategory>()
+        .firstWhereOrNull((v) => v.id == id);
+    if (current == null) return;
+    final updated = await showDialog<_CustomCollectionCategory>(
+      context: context,
+      builder: (context) => _CreateCollectionDialog(initial: current),
+    );
+    if (updated == null) return;
+    settings.customCollectionCategories = settings.customCollectionCategories.map((raw) {
+      final item = _CustomCollectionCategory.tryParse(raw);
+      return item?.id == id ? updated.toJsonString() : raw;
+    }).toList();
     if (mounted) setState(() {});
   }
 
@@ -322,7 +341,8 @@ class _CustomCollectionCategory {
 }
 
 class _CreateCollectionDialog extends StatefulWidget {
-  const _CreateCollectionDialog();
+  final _CustomCollectionCategory? initial;
+  const _CreateCollectionDialog({this.initial});
 
   @override
   State<_CreateCollectionDialog> createState() => _CreateCollectionDialogState();
@@ -335,6 +355,20 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
   DateTime? _date;
   final _folderController = TextEditingController();
   final _tagsController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    if (initial != null) {
+      _nameController.text = initial.name;
+      _kind = initial.kind == 'favorites' ? 'all' : initial.kind;
+      _favoritesOnly = initial.favoritesOnly || initial.kind == 'favorites';
+      _date = initial.date;
+      _folderController.text = initial.folderPath ?? '';
+      _tagsController.text = initial.tags.join(', ');
+    }
+  }
 
   @override
   void dispose() {
@@ -357,7 +391,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Create collection'),
+    title: Text(widget.initial == null ? 'Create collection' : 'Edit collection'),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -413,7 +447,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
       FilledButton(
         onPressed: _nameController.text.trim().isEmpty ? null : () {
-          final id = 'custom_${DateTime.now().microsecondsSinceEpoch}';
+          final id = widget.initial?.id ?? 'custom_' + DateTime.now().microsecondsSinceEpoch.toString();
           Navigator.pop(context, _CustomCollectionCategory(
             id: id,
             name: _nameController.text.trim(),
@@ -424,7 +458,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
             tags: _tagsController.text.split(RegExp(r'[,]|\n')).map((v) => v.trim()).where((v) => v.isNotEmpty).toSet().toList(),
           ));
         },
-        child: const Text('Create'),
+        child: Text(widget.initial == null ? 'Create' : 'Save'),
       ),
     ],
   );
