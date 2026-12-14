@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Collection: introduce a category dashboard with working links to existing albums, media, favorites, places, countries and tags; reserve clearly marked entries for future smart categories
+- Collection: introduce a category dashboard with working links to albums, media, favorites, places, countries, states/regions, tags and the file explorer; reserve clearly marked entries for future smart categories
 
 ### Changed
 
@@ -19,6 +19,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Navigation: correctly classify the Collection dashboard as a top-level destination
 - Navigation: disabled double-back-to-exit by default so Back follows normal route navigation and exits immediately only when no previous route exists
 - scan/display of TIFF with broken metadata
 
