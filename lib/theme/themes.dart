@@ -109,9 +109,9 @@ class Themes {
     contentPadding: EdgeInsets.symmetric(horizontal: 16),
   );
 
-  static PopupMenuThemeData _popupMenuTheme(ColorScheme colors, TextTheme textTheme) {
+  static PopupMenuThemeData _popupMenuTheme(ColorScheme colors, TextTheme textTheme, bool blurred) {
     return PopupMenuThemeData(
-      color: _schemeSecondLayer(colors),
+      color: _schemeSecondLayer(colors).withValues(alpha: blurred ? .86 : 1),
       elevation: 8,
       shadowColor: colors.shadow.withValues(alpha: .32),
       shape: RoundedRectangleBorder(
@@ -183,7 +183,7 @@ class Themes {
   static const _lightActionIconColor = Color(0xAA000000);
   static const _lightOnSurface = Colors.black;
 
-  static ThemeData lightTheme(Color accentColor, bool deviceInitialized, KnownLocale locale) {
+  static ThemeData lightTheme(Color accentColor, bool deviceInitialized, KnownLocale locale, bool blurred) {
     final onAccent = ColorUtils.textColorOn(accentColor);
     final colors = ColorScheme.fromSeed(
       seedColor: accentColor,
@@ -215,7 +215,7 @@ class Themes {
       listTileTheme: _listTileTheme.copyWith(
         iconColor: _lightActionIconColor,
       ),
-      popupMenuTheme: _popupMenuTheme(colors, textTheme),
+      popupMenuTheme: _popupMenuTheme(colors, textTheme, blurred),
       snackBarTheme: _snackBarTheme(colors),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
@@ -247,7 +247,7 @@ class Themes {
     return colors;
   }
 
-  static ThemeData _baseDarkTheme(ColorScheme colors, bool deviceInitialized, KnownLocale locale) {
+  static ThemeData _baseDarkTheme(ColorScheme colors, bool deviceInitialized, KnownLocale locale, bool blurred) {
     final textTheme = _darkThemeTypo;
     return _baseTheme(colors, deviceInitialized).copyWith(
       // TYPOGRAPHY & ICONOGRAPHY
@@ -282,14 +282,14 @@ class Themes {
     );
   }
 
-  static ThemeData darkTheme(Color accentColor, bool deviceInitialized, KnownLocale locale) {
+  static ThemeData darkTheme(Color accentColor, bool deviceInitialized, KnownLocale locale, bool blurred) {
     final colors = _darkColorScheme(accentColor);
-    return _baseDarkTheme(colors, deviceInitialized, locale);
+    return _baseDarkTheme(colors, deviceInitialized, locale, blurred);
   }
 
   // black
 
-  static ThemeData blackTheme(Color accentColor, bool deviceInitialized, KnownLocale locale) {
+  static ThemeData blackTheme(Color accentColor, bool deviceInitialized, KnownLocale locale, bool blurred) {
     final colors = _darkColorScheme(accentColor).copyWith(
       surface: Colors.black,
     );
