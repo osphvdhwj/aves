@@ -13,6 +13,7 @@ import 'package:aves/view/view.dart';
 import 'package:aves/widgets/common/bars/app_bar/title.dart';
 import 'package:aves/widgets/common/bars/app_bar/sliver_app_bar_title.dart';
 import 'package:aves/widgets/common/basic/font_size_icon_theme.dart';
+import 'package:aves/widgets/common/basic/popup/glass_menu_icon.dart';
 import 'package:aves/widgets/common/basic/popup/menu_row.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/search/route.dart';
@@ -73,6 +74,7 @@ class const InfoAppBar({
               ),
               if (entry.canEdit)
                 PopupMenuButton<EntryAction>(
+                  icon: GlassMenuIcon(enabled: settings.enableBlurEffect, icon: const Icon(AIcons.more)),
                   itemBuilder: (context) => [
                     ...commonActions.map((action) => _toMenuItem(context, action, enabled: actionDelegate.canApply(entry, action))),
                     if (formatSpecificActions.isNotEmpty) ...[
