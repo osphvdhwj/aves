@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - UI: give Collection and Viewer Info overflow-menu triggers a shared circular glass treatment that respects the existing Blur effect setting
+- UI: add a soft theme-aware shadow to glass overflow buttons to separate them from busy content
 - UI: blur the background behind floating quick-action choosers when the existing Blur effect setting is enabled
 
 - UI: apply the existing Blur effect to in-app Aves dialogs with a translucent surface, preserving the opaque appearance when disabled
