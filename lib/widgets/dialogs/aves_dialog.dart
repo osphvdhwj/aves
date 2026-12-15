@@ -1,6 +1,7 @@
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/themes.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
+import 'package:aves/widgets/common/fx/blurred.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -63,7 +64,13 @@ class _AvesDialogState extends State<AvesDialog> {
   @override
   Widget build(BuildContext context) {
     final title = widget.title;
-    return AlertDialog(
+    final blurred = settings.enableBlurEffect;
+    final dialogBackground = Theme.of(context).dialogTheme.backgroundColor;
+    return BlurredRRect(
+      enabled: blurred,
+      borderRadius: const BorderRadius.all(AvesDialog.cornerRadius),
+      child: AlertDialog(
+      backgroundColor: blurred ? dialogBackground?.withValues(alpha: .86) : null,
       title: title != null
           ? Padding(
               // padding to avoid transparent border overlapping
@@ -90,6 +97,7 @@ class _AvesDialogState extends State<AvesDialog> {
       // clipping to prevent highlighted material to bleed through rounded corners
       clipBehavior: Clip.antiAlias,
       shape: AvesDialog.shape(context),
+      ),
     );
   }
 
