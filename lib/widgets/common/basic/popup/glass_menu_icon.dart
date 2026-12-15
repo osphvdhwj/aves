@@ -23,6 +23,13 @@ class GlassMenuIcon extends StatelessWidget {
           border: Border.all(
             color: theme.dividerColor.withValues(alpha: .35),
           ),
+          boxShadow: [
+            BoxShadow(
+              color: theme.shadowColor.withValues(alpha: .22),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: SizedBox.square(
           dimension: 40,
