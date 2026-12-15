@@ -267,7 +267,7 @@ class Themes {
         titleTextStyle: AStyles.pageTitleTextStyle(locale).copyWith(color: _darkTitleColor),
       ),
       listTileTheme: _listTileTheme,
-      popupMenuTheme: _popupMenuTheme(colors, textTheme),
+      popupMenuTheme: _popupMenuTheme(colors, textTheme, blurred),
       snackBarTheme: _snackBarTheme(colors).copyWith(
         backgroundColor: _schemeSecondLayer(colors),
         contentTextStyle: TextStyle(
@@ -293,6 +293,6 @@ class Themes {
     final colors = _darkColorScheme(accentColor).copyWith(
       surface: Colors.black,
     );
-    return _baseDarkTheme(colors, deviceInitialized, locale);
+    return _baseDarkTheme(colors, deviceInitialized, locale, blurred);
   }
 }
