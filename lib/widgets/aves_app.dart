@@ -262,14 +262,15 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
                   : AvesScaffold(
                       body: snapshot.hasError ? _buildError(snapshot.error!) : const SizedBox(),
                     );
-              return Selector<Settings, (Locale?, AvesThemeBrightness, bool)>(
+              return Selector<Settings, (Locale?, AvesThemeBrightness, bool, bool)>(
                 selector: (context, s) => (
                   s.basicLocale,
                   s.initialized ? s.themeBrightness : SettingsDefaults.themeBrightness,
                   s.initialized ? s.enableDynamicColor : SettingsDefaults.enableDynamicColor,
+                  s.initialized ? s.enableBlurEffect : SettingsDefaults.enableBlurEffect,
                 ),
                 builder: (context, s, child) {
-                  final (settingsLocale, themeBrightness, enableDynamicColor) = s;
+                  final (settingsLocale, themeBrightness, enableDynamicColor, enableBlurEffect) = s;
                   return DynamicColorBuilder(
                     builder: (lightScheme, darkScheme) {
                       const defaultAccent = AvesColorsData.defaultAccent;
@@ -279,8 +280,8 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
                         darkAccent = darkScheme?.primary ?? darkAccent;
                       }
                       final knownLocale = KnownLocale.fromBcp47(settingsLocale?.toLanguageTag()) ?? KnownLocale.english;
-                      final lightTheme = Themes.lightTheme(lightAccent, initialized, knownLocale);
-                      final darkTheme = themeBrightness == AvesThemeBrightness.black ? Themes.blackTheme(darkAccent, initialized, knownLocale) : Themes.darkTheme(darkAccent, initialized, knownLocale);
+                      final lightTheme = Themes.lightTheme(lightAccent, initialized, knownLocale, enableBlurEffect);
+                      final darkTheme = themeBrightness == AvesThemeBrightness.black ? Themes.blackTheme(darkAccent, initialized, knownLocale, enableBlurEffect) : Themes.darkTheme(darkAccent, initialized, knownLocale, enableBlurEffect);
                       return Shortcuts(
                         shortcuts: {
                           // handle Android TV remote `select` button (KEYCODE_DPAD_CENTER)
