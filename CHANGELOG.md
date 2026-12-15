@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- UI: blur the background behind floating quick-action choosers when the existing Blur effect setting is enabled
+
 - UI: apply the existing Blur effect to in-app Aves dialogs with a translucent surface, preserving the opaque appearance when disabled
 
 - UI: make overflow menu surfaces translucent when the existing Blur effect setting is enabled, and restore opaque surfaces when it is disabled
