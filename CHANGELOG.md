@@ -11,6 +11,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- UI: give standard overflow popup menus rounded glass-style edges, a subtle outline and soft elevation while preserving existing menu actions
+
+
 - AI: document the maintained Cactus engine Flutter FFI source/build path, license notices and AVES Plus free/non-commercial distribution intent
 - Collection: replace the crowded category grid with pinned Favorites/Videos shortcuts and focused Albums, People & Pets, Places, Wardrobe and Documents sections; keep Tags, Countries, States and Folders in their existing navigation locations
 - Collection: restore direct All media, Pictures and GIFs categories alongside Albums, Places, Favorites and Videos
