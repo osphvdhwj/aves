@@ -29,6 +29,7 @@ import 'package:aves/widgets/common/action_controls/togglers/title_search.dart';
 import 'package:aves/widgets/common/bars/app_bar/app_bar.dart';
 import 'package:aves/widgets/common/bars/app_bar/subtitle.dart';
 import 'package:aves/widgets/common/bars/app_bar/title.dart';
+import 'package:aves/widgets/common/basic/popup/glass_menu_icon.dart';
 import 'package:aves/widgets/common/basic/popup/menu_row.dart';
 import 'package:aves/widgets/common/basic/text/fading_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -481,6 +482,7 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
     final overflowButton = PopupMenuButton<EntrySetAction>(
       // key is expected by test driver
       key: const Key('appbar-menu-button'),
+      icon: GlassMenuIcon(enabled: settings.enableBlurEffect, icon: const Icon(AIcons.more)),
       itemBuilder: (context) {
         final generalMenuItems = EntrySetActions.appBarGeneral.where(showInMenu).map(toMenuItem);
 
