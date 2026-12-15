@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- UI: make overflow menu surfaces translucent when the existing Blur effect setting is enabled, and restore opaque surfaces when it is disabled
+
 - UI: give standard overflow popup menus rounded glass-style edges, a subtle outline and soft elevation while preserving existing menu actions
 
 
