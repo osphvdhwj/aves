@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/durations.dart';
@@ -136,6 +137,15 @@ abstract class ChooserQuickButtonState<T extends ChooserQuickButton<U>, U> exten
         final chooserPosition = (details.globalPosition.dy > mq.size.height / 2) ? PopupMenuPosition.over : PopupMenuPosition.under;
         return Stack(
           children: [
+            if (widget.blurred)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+                    child: const ColoredBox(color: Colors.transparent),
+                  ),
+                ),
+              ),
             const Positioned.fill(
               child: AbsorbPointer(),
             ),
