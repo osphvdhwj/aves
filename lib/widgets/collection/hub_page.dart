@@ -333,11 +333,14 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
                   style: theme.textTheme.titleMedium,
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  category.available ? category.subtitle : 'Coming later',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                Tooltip(
+                  message: category.available ? category.subtitle : 'Coming later',
+                  child: Text(
+                    category.available ? category.subtitle : 'Coming later',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
                 ),
               ],
             ),
