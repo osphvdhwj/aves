@@ -178,9 +178,9 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
               sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1.7,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 1.22,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
