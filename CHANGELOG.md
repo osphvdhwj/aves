@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Collection: trim custom collection tags and ignore case-only duplicates when saving or loading collection filters
+
+### Fixed
+
 - Collection: prevent custom collection names from duplicating built-in or other custom collection names, ignoring letter case
 
 ### Fixed
