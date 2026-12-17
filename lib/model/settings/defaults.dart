@@ -35,6 +35,7 @@ class SettingsDefaults {
 
   // navigation
   static const mustBackTwiceToExit = false;
+  static const bottomNavigationDoubleTapScrollToTop = true;
   static const keepScreenOn = KeepScreenOn.viewerOnly;
   static const homePage = HomePageSetting.collection;
   static const confirm = true;
