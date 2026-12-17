@@ -1098,7 +1098,12 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Clear')),
-        FilledButton(onPressed: () => Navigator.pop(context, _path), child: const Text('Select folder')),
+        FilledButton(
+          onPressed: Directory(_path).existsSync()
+              ? () => Navigator.pop(context, _path)
+              : null,
+          child: const Text('Select folder'),
+        ),
       ],
     );
   }
