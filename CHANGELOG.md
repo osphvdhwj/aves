@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Collection: enlarge active filter-chip remove touch targets for easier, more reliable removal
+- Photos: use a more distinct theme-aware surface for active filter chips so they stand apart from the media timeline
 
 - Photos: add descriptive tooltips to layout, sort, grouping and shuffle controls so icon-only browsing actions are easier to identify
 
