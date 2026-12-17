@@ -201,7 +201,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
               ),
             ),
           ],
-          if (_query.isNotEmpty && !managerCategories.any(matches))
+          if (visiblePinned.isEmpty && visibleExplore.isEmpty && visibleCustom.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
@@ -211,18 +211,20 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.search_off,
+                        _query.isEmpty ? Icons.visibility_off_outlined : Icons.search_off,
                         size: 40,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'No matching collections',
+                        _query.isEmpty ? 'No collections are visible' : 'No matching collections',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Try a different search or clear the current query.',
+                        _query.isEmpty
+                            ? 'All collections are hidden. Customize collections to show them again.'
+                            : 'Try a different search or clear the current query.',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -230,12 +232,14 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
                       ),
                       const SizedBox(height: 12),
                       TextButton.icon(
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                        icon: const Icon(Icons.clear),
-                        label: const Text('Clear search'),
+                        onPressed: _query.isEmpty
+                            ? () => _showCategoryManager(managerCategories)
+                            : () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
+                        icon: Icon(_query.isEmpty ? Icons.tune : Icons.clear),
+                        label: Text(_query.isEmpty ? 'Customize collections' : 'Clear search'),
                       ),
                     ],
                   ),
