@@ -36,6 +36,7 @@ class NavigationSection extends SettingsSection {
   @override
   Future<List<SettingsTile>> tiles(BuildContext context) => Future.value([
     SettingsTileNavigationHomePage(),
+    if (!settings.useTvLayout) SettingsTileNavigationDoubleTapScrollToTop(),
     if (!settings.useTvLayout) SettingsTileNavigationKeepScreenOn(),
     if (!settings.useTvLayout) SettingsTileNavigationDoubleBackExit(),
     SettingsTileNavigationDrawer(),
@@ -182,6 +183,21 @@ class SettingsTileNavigationDoubleBackExit extends SettingsTile {
   Widget build(BuildContext context) => SettingsSwitchListTile(
     selector: (context, s) => s.mustBackTwiceToExit,
     onChanged: (v) => settings.mustBackTwiceToExit = v,
+    title: title,
+  );
+}
+
+class SettingsTileNavigationDoubleTapScrollToTop extends SettingsTile {
+  @override
+  List<String> get settingKeys => [SettingKeys.bottomNavigationDoubleTapScrollToTopKey];
+
+  @override
+  String title(BuildContext context) => 'Double-tap navigation item to scroll to top';
+
+  @override
+  Widget build(BuildContext context) => SettingsSwitchListTile(
+    selector: (context, s) => s.bottomNavigationDoubleTapScrollToTop,
+    onChanged: (v) => settings.bottomNavigationDoubleTapScrollToTop = v,
     title: title,
   );
 }
