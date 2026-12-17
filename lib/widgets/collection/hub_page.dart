@@ -254,15 +254,27 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer,
-                    borderRadius: const BorderRadius.all(Radius.circular(14)),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(category.icon, size: 24, color: iconColor),
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.secondaryContainer,
+                        borderRadius: const BorderRadius.all(Radius.circular(14)),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(category.icon, size: 24, color: iconColor),
+                    ),
+                    const Spacer(),
+                    if (category.id.startsWith('custom_'))
+                      IconButton(
+                        tooltip: 'Edit collection',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _editCustomCategory(category.id),
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                      ),
+                  ],
                 ),
                 const Spacer(),
                 Text(
