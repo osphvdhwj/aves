@@ -612,6 +612,18 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
     super.dispose();
   }
 
+  String? get _nameError {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) return null;
+    final duplicate = settings.customCollectionCategories
+        .map(_CustomCollectionCategory.tryParse)
+        .whereType<_CustomCollectionCategory>()
+        .any((category) =>
+            category.id != widget.initial?.id &&
+            category.name.toLowerCase() == name.toLowerCase());
+    return duplicate ? 'A collection with this name already exists' : null;
+  }
+
   Future<void> _pickFolder() async {
     final selected = await showDialog<String>(
       context: context,
@@ -640,7 +652,18 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(controller: _nameController, autofocus: true, maxLength: 32, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Collection name', hintText: 'e.g. Travel videos')),
+          TextField(
+            controller: _nameController,
+            autofocus: true,
+            maxLength: 32,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Collection name',
+              hintText: 'e.g. Travel videos',
+              errorText: _nameError,
+            ),
+          ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             value: _kind,
@@ -711,7 +734,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
       FilledButton(
-        onPressed: _nameController.text.trim().isEmpty ? null : () {
+        onPressed: _nameController.text.trim().isEmpty || _nameError != null ? null : () {
           final id = widget.initial?.id ?? 'custom_' + DateTime.now().microsecondsSinceEpoch.toString();
           Navigator.pop(context, _CustomCollectionCategory(
             id: id,
