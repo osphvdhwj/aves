@@ -149,28 +149,28 @@ class _LayoutBarState extends State<LayoutBar> {
               message: '$dialogTitle: ${getName(context, current)}',
               child: OutlinedButton(
                 style: _buttonStyle(context),
-              onPressed: enabled
-                  ? () => showSelectionDialog<T>(
-                      context: context,
-                      builder: (context) => AvesSingleSelectionDialog<T>(
-                        initialValue: current,
-                        options: Map.fromEntries(values.map((v) => MapEntry(v, getName(context, v)))),
-                        optionIconBuilder: getIcon,
-                        title: dialogTitle,
-                      ),
-                      onSelection: onSelection,
-                    )
-                  : null,
-              child: ChangeHighlightText(
-                TextSpan(
-                  children: [
-                    IconSpan(icon: categoryIcon),
-                    const TextSpan(text: AText.separator),
-                    IconSpan(icon: getIcon(current)),
-                  ],
+                onPressed: enabled
+                    ? () => showSelectionDialog<T>(
+                        context: context,
+                        builder: (context) => AvesSingleSelectionDialog<T>(
+                          initialValue: current,
+                          options: Map.fromEntries(values.map((v) => MapEntry(v, getName(context, v)))),
+                          optionIconBuilder: getIcon,
+                          title: dialogTitle,
+                        ),
+                        onSelection: onSelection,
+                      )
+                    : null,
+                child: ChangeHighlightText(
+                  TextSpan(
+                    children: [
+                      IconSpan(icon: categoryIcon),
+                      const TextSpan(text: AText.separator),
+                      IconSpan(icon: getIcon(current)),
+                    ],
+                  ),
+                  duration: context.read<DurationsData>().formTextStyleTransition,
                 ),
-                duration: context.read<DurationsData>().formTextStyleTransition,
-              ),
               ),
             );
           },
