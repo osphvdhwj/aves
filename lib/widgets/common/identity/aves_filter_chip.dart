@@ -259,7 +259,10 @@ class _AvesFilterChipState extends State<AvesFilterChip> {
                 icon: Icon(AIcons.clear, size: iconSize),
                 padding: EdgeInsets.zero,
                 splashRadius: IconTheme.of(context).size,
-                constraints: const BoxConstraints(),
+                constraints: const BoxConstraints(
+                  minWidth: kMinInteractiveDimension,
+                  minHeight: kMinInteractiveDimension,
+                ),
                 onPressed: onRemove,
               ),
             )
