@@ -26,6 +26,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Collection: update the custom collection editor when tags change so Clear filters immediately reflects the current tag input
+
+
 - Collection: trim custom collection tags and ignore case-only duplicates when saving or loading collection filters
 
 ### Fixed
