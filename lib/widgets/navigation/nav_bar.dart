@@ -82,14 +82,19 @@ class _NavBarContentState extends State<NavBarContent> with TickerProviderStateM
                     builder: (context, child) {
                       final t = animation.value;
                       final isSelected = currentState != NavItemState.none;
+                      final colorScheme = Theme.of(context).colorScheme;
                       final iconTheme = IconThemeData.lerp(_toIconTheme(previousState), _toIconTheme(currentState), t);
+                      final effectiveIconTheme = isSelected
+                          ? iconTheme.copyWith(color: colorScheme.onSecondaryContainer)
+                          : iconTheme;
                       return IconTheme.merge(
-                        data: iconTheme,
+                        data: effectiveIconTheme,
                         child: AnimatedContainer(
                           duration: Duration(milliseconds: 180),
                           curve: Curves.easeInOutCubic,
                           padding: EdgeInsets.symmetric(horizontal: isSelected ? 16 : 14, vertical: 10),
                           decoration: BoxDecoration(
+                            color: isSelected ? colorScheme.secondaryContainer : Colors.transparent,
                             borderRadius: BorderRadius.circular(28),
                           ),
                           child: AnimatedSize(
@@ -106,7 +111,7 @@ class _NavBarContentState extends State<NavBarContent> with TickerProviderStateM
                                     maxLines: 1,
                                     overflow: TextOverflow.fade,
                                     softWrap: false,
-                                    style: TextStyle(color: iconTheme.color),
+                                    style: TextStyle(color: effectiveIconTheme.color),
                                   ),
                                 ],
                               ],
