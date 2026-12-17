@@ -26,6 +26,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Collection: prevent Reset from bringing back a custom collection deleted in the category manager
+
+
 - Collection: update the custom collection editor when tags change so Clear filters immediately reflects the current tag input
 
 
