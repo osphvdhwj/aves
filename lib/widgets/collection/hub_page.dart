@@ -994,6 +994,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
   Widget build(BuildContext context) {
     final roots = _roots;
     final parentPath = Directory(_path).parent.path;
+    final downloadsPath = Directory(androidFileUtils.primaryStorage).uri.resolve('Download/').toFilePath();
     return AlertDialog(
       title: const Text('Choose folder'),
       content: SizedBox(
@@ -1034,13 +1035,14 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _quickFolderChip('DCIM', androidFileUtils.dcimPath),
-                    _quickFolderChip('Pictures', androidFileUtils.picturesPath),
-                    _quickFolderChip('Movies', androidFileUtils.moviesPath),
-                    _quickFolderChip(
-                      'Downloads',
-                      Directory(androidFileUtils.primaryStorage).uri.resolve('Download/').toFilePath(),
-                    ),
+                    if (Directory(androidFileUtils.dcimPath).existsSync())
+                      _quickFolderChip('DCIM', androidFileUtils.dcimPath),
+                    if (Directory(androidFileUtils.picturesPath).existsSync())
+                      _quickFolderChip('Pictures', androidFileUtils.picturesPath),
+                    if (Directory(androidFileUtils.moviesPath).existsSync())
+                      _quickFolderChip('Movies', androidFileUtils.moviesPath),
+                    if (Directory(downloadsPath).existsSync())
+                      _quickFolderChip('Downloads', downloadsPath),
                   ],
                 ),
               ),
