@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Main navigation: use Photos for the unfiltered media timeline and Albums for the collection dashboard, including their page titles
+
 - Bottom navigation: label the unfiltered media destination Photos
 - Bottom navigation: give the active destination a theme-aware tonal pill for clearer selection feedback
 
