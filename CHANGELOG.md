@@ -6,11 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Build: initialize the Flutter submodule in CI and pin the arm64-only Libre debug APK workflow to the repository-required Flutter 3.50.2 tag
+- Build: pin the arm64-only Libre debug APK workflow to Flutter 3.50.2 and cache Flutter, Dart and Gradle dependencies to reduce repeat build time
 
 ### Fixed
 
-- Albums: fix collection dashboard Dart syntax and use standard Material icons so the ARM64 debug build can compile
+- Albums: fix collection dashboard Dart syntax and use standard Material icons; correct the collection customization list's closing syntax
 
 ### Improved
 
