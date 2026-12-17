@@ -74,6 +74,12 @@ class _NavBarContentState extends State<NavBarContent> with TickerProviderStateM
                 routingInfo.userTargetItem = navItem;
                 navItem.goTo(context);
               },
+              onDoubleTap: settings.bottomNavigationDoubleTapScrollToTop && currentState != NavItemState.none
+                  ? () {
+                      final controller = PrimaryScrollController.maybeOf(context);
+                      if (controller?.hasClients == true) controller!.jumpTo(0);
+                    }
+                  : null,
               child: SizedBox(
                 height: kMinInteractiveDimension,
                 child: Center(
