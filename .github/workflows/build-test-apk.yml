@@ -40,10 +40,21 @@ jobs:
           git -C .flutter fetch --depth 1 origin 7ba05ddf9b7af365a5d690bd7c42718d74a17a75
           git -C .flutter checkout --detach 7ba05ddf9b7af365a5d690bd7c42718d74a17a75
 
+      - name: Cache Flutter, Dart and Gradle dependencies
+        uses: actions/cache@0c45773b623bea8c8e75f6c82b208c3cf94ea4f9 # v4.2.4
+        with:
+          path: |
+            .flutter/bin/cache
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-aves-arm64-flutter-3.50.2-${{ hashFiles('pubspec.lock', 'pubspec.yaml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-aves-arm64-flutter-3.50.2-
+
       - name: Prepare Libre flavor
         run: |
           export AVES_GOOGLE_API_KEY=NONE
-          ./flutterw doctor -v
           scripts/apply_flavor_libre.sh
 
       - name: Generate app localizations
