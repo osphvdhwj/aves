@@ -893,6 +893,7 @@ class _FolderPickerDialogState extends State<_FolderPickerDialog> {
 
   List<Directory> get _roots => androidFileUtils.storageVolumes
       .map((volume) => Directory(volume.path))
+      .where((directory) => directory.existsSync())
       .toList();
 
   @override
