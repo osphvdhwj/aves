@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Albums: search custom collections by their saved tags and folder path as well as their name and filter summary
+
+### Changed
+
 - Collection: add a one-tap Clear filters action when editing a custom collection
 
 ### Fixed
