@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
+### Changed
+
+- Photos: give date-based timeline section headers a subtle theme-aware surface and outline for clearer separation while scrolling
+
 ### Added
 
 - AI: add a reproducible Android arm64 build script for the pinned Cactus engine; preserve and verify its upstream license notice
