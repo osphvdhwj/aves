@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Collection: prevent creating or renaming custom collections to a name already in use, ignoring letter case
+
+### Fixed
+
 - Collection: require confirmation before deleting a custom collection and clarify that original media files are untouched
 
 ### Changed
