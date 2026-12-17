@@ -507,6 +507,8 @@ class _CustomCollectionCategory {
     this.tags = const [],
   });
 
+  static String normalizeName(String value) => value.trim().replaceAll(RegExp(r'\s+'), ' ');
+
   static List<String> normalizeTags(Iterable<String> values) {
     final seen = <String>{};
     return values
@@ -576,7 +578,7 @@ class _CustomCollectionCategory {
       final dateString = map['date'] as String?;
       return _CustomCollectionCategory(
         id: id,
-        name: name.trim(),
+        name: normalizeName(name),
         kind: kind,
         favoritesOnly: map['favoritesOnly'] as bool? ?? kind == 'favorites',
         date: dateString == null ? null : DateTime.tryParse(dateString),
@@ -630,7 +632,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
   String? get _nameError {
     final name = _nameController.text.trim();
     if (name.isEmpty) return null;
-    final normalizedName = name.toLowerCase();
+    final normalizedName = _CustomCollectionCategory.normalizeName(name).toLowerCase();
     const builtInNames = {
       'favorites',
       'videos',
@@ -649,7 +651,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
         .whereType<_CustomCollectionCategory>()
         .any((category) =>
             category.id != widget.initial?.id &&
-            category.name.toLowerCase() == normalizedName);
+            _CustomCollectionCategory.normalizeName(category.name).toLowerCase() == normalizedName);
     return duplicateBuiltIn || duplicateCustom
         ? 'This collection name is already in use'
         : null;
@@ -785,7 +787,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
           final id = widget.initial?.id ?? 'custom_' + DateTime.now().microsecondsSinceEpoch.toString();
           Navigator.pop(context, _CustomCollectionCategory(
             id: id,
-            name: _nameController.text.trim(),
+            name: _CustomCollectionCategory.normalizeName(_nameController.text),
             kind: _kind,
             favoritesOnly: _favoritesOnly,
             date: _date,
