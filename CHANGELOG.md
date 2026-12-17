@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Build: add a GitHub Actions workflow that produces a downloadable arm64-only Libre-flavor Android debug APK for device testing using the repository-required Flutter 3.50.2 SDK commit directly
+- Build: initialize the Flutter submodule in CI and pin the arm64-only Libre debug APK workflow to the repository-required Flutter 3.50.2 tag
 
 ### Improved
 
