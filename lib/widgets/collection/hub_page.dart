@@ -77,7 +77,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     _sortCategoriesBySavedOrder(customCards, savedOrder);
     final managerCategories = [...pinned, ...sectionCategories, ...customCards];
     final hidden = settings.hiddenCollectionCategories;
-    final queryTerms = _query.split(RegExp(r'\\s+')).where((term) => term.isNotEmpty).toList();
+    final queryTerms = _query.split(RegExp(r'\s+')).where((term) => term.isNotEmpty).toList();
     bool matches(_CollectionCategory category) {
       if (hidden.contains(category.id)) return false;
       final searchTerms = [
