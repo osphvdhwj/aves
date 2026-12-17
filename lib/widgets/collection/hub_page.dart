@@ -816,6 +816,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
             controller: _tagsController,
             minLines: 1,
             maxLines: 3,
+            onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(labelText: 'Tags', hintText: 'Separate tags with commas or new lines'),
           ),
           const SizedBox(height: 8),
