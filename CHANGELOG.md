@@ -11,6 +11,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Bottom navigation: label the unfiltered media destination Photos
+- Bottom navigation: give the active destination a theme-aware tonal pill for clearer selection feedback
+
+- Bottom navigation: label the unfiltered media destination Photos
+- Bottom navigation: give the active destination a theme-aware tonal pill for clearer selection feedback
+
 - Collection: redesign the Albums dashboard as a compact two-column category grid with clearer icon hierarchy; surface Maps & Location while preserving the existing Places category ID and saved ordering
 
 - UI: give Collection and Viewer Info overflow-menu triggers a shared circular glass treatment that respects the existing Blur effect setting
