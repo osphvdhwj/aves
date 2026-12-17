@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Build: add a GitHub Actions workflow that produces a downloadable Libre-flavor Android debug APK for device testing
+- Build: add a GitHub Actions workflow that produces a downloadable arm64-only Libre-flavor Android debug APK for device testing
 
 ### Improved
 
