@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 
 - Collection: hide folder-picker shortcuts when their target folders are unavailable
 
+- Collection: omit unavailable storage volumes from the folder-picker location menu
+
 
 - Collection: prevent Reset from bringing back a custom collection deleted in the category manager
 
