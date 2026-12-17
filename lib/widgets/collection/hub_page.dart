@@ -621,7 +621,8 @@ class _CustomCollectionCategory {
       if (date != null) 'Date: ${date!.year}-${date!.month.toString().padLeft(2, '0')}-${date!.day.toString().padLeft(2, '0')}',
       if (folderPath != null && folderPath!.trim().isNotEmpty)
         'Folder: ${folderPath!.split(Platform.pathSeparator).where((part) => part.isNotEmpty).lastOrNull ?? folderPath}',
-      if (tags.isNotEmpty) 'Tags: ${tags.join(', ')}',
+      if (tags.isNotEmpty)
+        'Tags: ${tags.take(2).join(', ')}${tags.length > 2 ? ' +${tags.length - 2}' : ''}',
     ];
     return parts.join(' · ');
   }
