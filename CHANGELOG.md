@@ -26,6 +26,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Collection: hide folder-picker shortcuts when their target folders are unavailable
+
+
 - Collection: prevent Reset from bringing back a custom collection deleted in the category manager
 
 
