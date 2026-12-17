@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Improved
 
+- Albums: let users reveal the full collection card description when its summary is truncated
+
+
 - Albums: ask for confirmation before resetting collection order and visibility; keep custom collections intact
 
 - Albums: restore the correct built-in category order when resetting collection customization, keeping custom categories in a predictable order
