@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Collection: adapt Explore and custom collection grids to available width while keeping consistent card proportions and spacing
+
+### Changed
+
 - Collection: keep custom collection cards aligned with the Explore grid using matching two-column sizing and spacing
 
 ### Added
