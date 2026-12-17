@@ -22,7 +22,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- Collection: prevent custom collection names from duplicating built-in or other custom collection names, ignoring letter case
+- Collection: normalize custom collection name whitespace and prevent duplicates against built-in or other custom names, ignoring letter case
 
 ### Fixed
 
