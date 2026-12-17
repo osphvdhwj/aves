@@ -752,6 +752,22 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
             ),
             onTap: _pickDate,
           ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: _kind == 'all' && !_favoritesOnly && _folderController.text.isEmpty && _tagsController.text.isEmpty && _date == null
+                  ? null
+                  : () => setState(() {
+                        _kind = 'all';
+                        _favoritesOnly = false;
+                        _folderController.clear();
+                        _tagsController.clear();
+                        _date = null;
+                      }),
+              icon: const Icon(Icons.filter_alt_off),
+              label: const Text('Clear filters'),
+            ),
+          ),
         ],
       ),
     ),
