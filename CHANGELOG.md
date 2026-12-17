@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Collection: enlarge active filter-chip remove touch targets for easier, more reliable removal
+
 - Photos: add descriptive tooltips to layout, sort, grouping and shuffle controls so icon-only browsing actions are easier to identify
 
 - Main navigation: use Photos for the unfiltered media timeline and Albums for the collection dashboard, including their page titles
