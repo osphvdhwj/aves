@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Collection: show category icons and descriptions in the collection customization list, with planned categories clearly identified
+
+### Changed
+
 - Collection: adapt Explore and custom collection grids to available width while keeping consistent card proportions and spacing
 
 ### Changed
