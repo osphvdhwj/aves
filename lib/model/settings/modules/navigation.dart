@@ -86,6 +86,10 @@ mixin NavigationSettings on SettingsAccess {
 
   set bottomNavigationActions(List<AvesNavItem>? newValue) {}
 
+  bool get bottomNavigationDoubleTapScrollToTop => getBool(SettingKeys.bottomNavigationDoubleTapScrollToTopKey) ?? SettingsDefaults.bottomNavigationDoubleTapScrollToTop;
+
+  set bottomNavigationDoubleTapScrollToTop(bool newValue) => set(SettingKeys.bottomNavigationDoubleTapScrollToTopKey, newValue);
+
   bool get enableBottomNavigationBar => bottomNavigationActions.length >= 2;
 
   List<String> get collectionCategoryOrder => getStringList(SettingKeys.collectionCategoryOrderKey) ?? const [];
