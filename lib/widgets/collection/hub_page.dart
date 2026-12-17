@@ -69,6 +69,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
       Icons.folder_special_outlined,
       () => _openFiltered(custom.filters),
       idOverride: custom.id,
+      searchTerms: [...custom.tags, if (custom.folderPath != null) custom.folderPath!],
     )).toList();
     final savedOrder = settings.collectionCategoryOrder;
     _sortCategoriesBySavedOrder(pinned, savedOrder);
@@ -76,11 +77,15 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     _sortCategoriesBySavedOrder(customCards, savedOrder);
     final managerCategories = [...pinned, ...sectionCategories, ...customCards];
     final hidden = settings.hiddenCollectionCategories;
-    final visiblePinned = pinned.where((category) => !hidden.contains(category.id) && (category.title.toLowerCase().contains(_query) || category.subtitle.toLowerCase().contains(_query))).toList();
-    final visibleCustom = customCards.where((category) => !hidden.contains(category.id) && (category.title.toLowerCase().contains(_query) || category.subtitle.toLowerCase().contains(_query))).toList();
     bool matches(_CollectionCategory category) =>
         !hidden.contains(category.id) &&
-        (category.title.toLowerCase().contains(_query) || category.subtitle.toLowerCase().contains(_query));
+        [
+          category.title,
+          category.subtitle,
+          ...category.searchTerms,
+        ].any((term) => term.toLowerCase().contains(_query));
+    final visiblePinned = pinned.where(matches).toList();
+    final visibleCustom = customCards.where(matches).toList();
 
     return AvesScaffold(
       appBar: AppBar(
@@ -353,6 +358,7 @@ class _CollectionCategory {
   final VoidCallback? onTap;
   final bool available;
   final String? idOverride;
+  final List<String> searchTerms;
 
   const _CollectionCategory(
     this.title,
@@ -361,6 +367,7 @@ class _CollectionCategory {
     this.onTap, {
     this.available = true,
     this.idOverride,
+    this.searchTerms = const [],
   });
 
   String get id => idOverride ?? title
