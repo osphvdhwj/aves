@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- Collection: prevent creating or renaming custom collections to a name already in use, ignoring letter case
+- Collection: prevent custom collection names from duplicating built-in or other custom collection names, ignoring letter case
 
 ### Fixed
 
