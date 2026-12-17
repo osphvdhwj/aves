@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
+### Added
+
+- Navigation: double-tap the currently selected bottom navigation destination to scroll its page to the top, with an on/off setting under Settings → Navigation
+
 ### Changed
 
 - Photos: improve draggable date-navigation crumb contrast with compact theme-aware labels; guard scrollbar drag calculations when the thumb has no travel distance
