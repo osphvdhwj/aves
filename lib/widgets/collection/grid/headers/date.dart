@@ -33,6 +33,7 @@ class const DaySectionHeader<T>({
       sectionKey: sectionKey,
       title: _formatDate(context, date),
       selectable: selectable,
+      highlighted: true,
     );
   }
 }
@@ -63,6 +64,7 @@ class const MonthSectionHeader<T>({
       sectionKey: sectionKey,
       title: _formatDate(context, date),
       selectable: selectable,
+      highlighted: true,
     );
   }
 }
