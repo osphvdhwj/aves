@@ -33,7 +33,7 @@ All notable changes to this project will be documented in this file.
 - Collection: prevent selecting a folder that is no longer accessible
 
 - Albums: disable Reset when collection order and visibility are already at their defaults
-- Albums: show the selected folder name and tag names in custom collection summaries
+- Albums: show the selected folder and a compact tag summary on custom collection cards
 
 
 - Collection: prevent Reset from bringing back a custom collection deleted in the category manager
