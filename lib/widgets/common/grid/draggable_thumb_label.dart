@@ -13,9 +13,16 @@ class const DraggableCrumbLabel({
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: _crumbLabelMaxWidth),
-      child: Padding(
-        padding: _padding,
-        child: _buildText(label, isCrumb: true),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          borderRadius: const BorderRadius.all(Radius.circular(8)),
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .5)),
+        ),
+        child: Padding(
+          padding: _padding,
+          child: _buildText(label, isCrumb: true),
+        ),
       ),
     );
   }
@@ -71,5 +78,6 @@ Widget _buildText(String text, {required bool isCrumb}) => FadingLine(
   text,
   style: TextStyle(
     fontSize: isCrumb ? 10 : 14,
+    fontWeight: isCrumb ? FontWeight.w600 : null,
   ),
 );
