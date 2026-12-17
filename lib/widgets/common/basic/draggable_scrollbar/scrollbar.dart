@@ -268,7 +268,7 @@ class _DraggableScrollbarState extends State<DraggableScrollbar> with TickerProv
   void _onVerticalDragStart() {
     const DraggableScrollbarNotification(DraggableScrollbarEvent.dragStart).dispatch(context);
     _boundlessThumbOffset = _thumbOffsetNotifier.value;
-    _offsetIncrement = 1 / thumbMaxScrollExtent * controller.position.maxScrollExtent;
+    _offsetIncrement = thumbMaxScrollExtent > 0 ? controller.position.maxScrollExtent / thumbMaxScrollExtent : 0;
     _labelAnimationController.forward();
     _fadeoutTimer?.cancel();
     _showThumb();
