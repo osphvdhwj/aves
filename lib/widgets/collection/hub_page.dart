@@ -579,7 +579,7 @@ class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> 
           },
         ),
       ]),
-    ); }),
+    ); })),
   ])));
 }
 
