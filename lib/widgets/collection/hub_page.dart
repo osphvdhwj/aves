@@ -463,22 +463,46 @@ class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> 
     _hidden = settings.hiddenCollectionCategories;
   }
   void _save() { settings.collectionCategoryOrder = _items.map((v) => v.id).toList(); settings.hiddenCollectionCategories = _hidden; }
+
+  Future<void> _reset() async {
+    final shouldReset = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset collections?'),
+        content: const Text('This restores the default category order and makes every collection visible again. Your custom collections will be kept.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (shouldReset != true || !mounted) return;
+    setState(() {
+      final originalItems = List<_CollectionCategory>.of(widget.categories);
+      final originalPositions = {for (var i = 0; i < originalItems.length; i++) originalItems[i].id: i};
+      _items = originalItems..sort((a, b) {
+        final aIndex = _defaultOrder.indexOf(a.id);
+        final bIndex = _defaultOrder.indexOf(b.id);
+        final aRank = aIndex < 0 ? _defaultOrder.length : aIndex;
+        final bRank = bIndex < 0 ? _defaultOrder.length : bIndex;
+        final rankComparison = aRank.compareTo(bRank);
+        if (rankComparison != 0) return rankComparison;
+        return originalPositions[a.id]!.compareTo(originalPositions[b.id]!);
+      });
+      _hidden.clear();
+    });
+    _save();
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(child: SizedBox(height: MediaQuery.of(context).size.height * .75, child: Column(children: [
-    Padding(padding: const EdgeInsets.all(16), child: Row(children: [Expanded(child: Text('Customize collections', style: Theme.of(context).textTheme.titleLarge)), TextButton(onPressed: () { setState(() { 
-        final originalItems = List<_CollectionCategory>.of(widget.categories);
-        final originalPositions = {for (var i = 0; i < originalItems.length; i++) originalItems[i].id: i};
-        _items = originalItems..sort((a, b) {
-          final aIndex = _defaultOrder.indexOf(a.id);
-          final bIndex = _defaultOrder.indexOf(b.id);
-          final aRank = aIndex < 0 ? _defaultOrder.length : aIndex;
-          final bRank = bIndex < 0 ? _defaultOrder.length : bIndex;
-          final rankComparison = aRank.compareTo(bRank);
-          if (rankComparison != 0) return rankComparison;
-          return originalPositions[a.id]!.compareTo(originalPositions[b.id]!);
-        });
-        _hidden.clear();
-      }); _save(); }, child: const Text('Reset')), TextButton(onPressed: () { _save(); Navigator.pop(context); }, child: const Text('Done'))])),
+    Padding(padding: const EdgeInsets.all(16), child: Row(children: [Expanded(child: Text('Customize collections', style: Theme.of(context).textTheme.titleLarge)), TextButton(onPressed: _reset, child: const Text('Reset')), TextButton(onPressed: () { _save(); Navigator.pop(context); }, child: const Text('Done'))])),
     const Divider(height: 1),
     Expanded(child: ReorderableListView.builder(itemCount: _items.length, onReorder: (oldIndex, newIndex) { setState(() { if (newIndex > oldIndex) newIndex--; final item = _items.removeAt(oldIndex); _items.insert(newIndex, item); }); _save(); }, itemBuilder: (context, index) { final item = _items[index]; return ListTile(
       key: ValueKey(item.id),
