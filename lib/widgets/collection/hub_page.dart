@@ -484,7 +484,10 @@ class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> 
     );
     if (shouldReset != true || !mounted) return;
     setState(() {
-      final originalItems = List<_CollectionCategory>.of(widget.categories);
+      // Use the current list so collections deleted in this manager are not
+      // accidentally reintroduced by Reset. Custom collections remain after
+      // built-ins, preserving their current relative order.
+      final originalItems = List<_CollectionCategory>.of(_items);
       final originalPositions = {for (var i = 0; i < originalItems.length; i++) originalItems[i].id: i};
       _items = originalItems..sort((a, b) {
         final aIndex = _defaultOrder.indexOf(a.id);
