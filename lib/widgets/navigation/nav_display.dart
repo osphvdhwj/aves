@@ -20,7 +20,7 @@ import 'package:material_ui/material_ui.dart';
 class NavigationDisplay {
   static String getFilterTitle(BuildContext context, CollectionFilter? filter) {
     final l10n = context.l10n;
-    if (filter == null) return l10n.drawerCollectionAll;
+    if (filter == null) return 'Photos';
     if (filter == FavouriteFilter.instance) return l10n.drawerCollectionFavourites;
     if (filter == MimeFilter.image) return l10n.drawerCollectionImages;
     if (filter == MimeFilter.video) return l10n.drawerCollectionVideos;
