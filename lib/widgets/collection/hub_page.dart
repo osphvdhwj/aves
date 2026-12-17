@@ -85,6 +85,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
           ...category.searchTerms,
         ].any((term) => term.toLowerCase().contains(_query));
     final visiblePinned = pinned.where(matches).toList();
+    final visibleExplore = sectionCategories.where(matches).toList();
     final visibleCustom = customCards.where(matches).toList();
 
     return AvesScaffold(
@@ -152,7 +153,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 12)),
           ],
-          if (sectionCategories.any(matches)) ...[
+          if (visibleExplore.isNotEmpty) ...[
             SliverToBoxAdapter(child: _buildSectionHeading(context, 'Explore')),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -165,10 +166,9 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
-                    final categories = sectionCategories.where(matches).toList();
-                    return _buildSectionCard(context, categories[index], compact: true);
+                    return _buildSectionCard(context, visibleExplore[index], compact: true);
                   },
-                  childCount: sectionCategories.where(matches).length,
+                  childCount: visibleExplore.length,
                 ),
               ),
             ),
