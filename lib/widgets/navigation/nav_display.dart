@@ -41,7 +41,7 @@ class NavigationDisplay {
       case AlbumListPage.routeName:
         return l10n.drawerAlbumPage;
       case CollectionHubPage.routeName:
-        return 'Collection';
+        return 'Albums';
       case CountryListPage.routeName:
         return l10n.drawerCountryPage;
       case PlaceListPage.routeName:
