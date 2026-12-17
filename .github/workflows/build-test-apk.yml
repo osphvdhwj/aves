@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android test APK (Libre, debug)
+    name: Build Android arm64 test APK (Libre, debug)
     runs-on: ubuntu-latest
     steps:
       - name: Set up JDK for Android Gradle plugin
@@ -42,8 +42,8 @@ jobs:
       - name: Generate app localizations
         run: ./flutterw gen-l10n
 
-      - name: Build debug APK
-        run: ./flutterw build apk --debug -t lib/main_libre.dart --flavor libre
+      - name: Build arm64 debug APK
+        run: ./flutterw build apk --debug --target-platform android-arm64 -t lib/main_libre.dart --flavor libre
 
       - name: Upload test APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
