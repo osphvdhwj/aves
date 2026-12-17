@@ -35,7 +35,7 @@ jobs:
 
       - name: Pin Flutter SDK to project-required version
         run: |
-          git -C .flutter fetch --depth 1 origin tag 3.50.2
+          git -C .flutter fetch --depth 1 origin 7ba05ddf9b7af365a5d690bd7c42718d74a17a75
           git -C .flutter checkout --detach 7ba05ddf9b7af365a5d690bd7c42718d74a17a75
 
       - name: Prepare Libre flavor
