@@ -30,6 +30,8 @@ All notable changes to this project will be documented in this file.
 
 - Collection: omit unavailable storage volumes from the folder-picker location menu
 
+- Collection: prevent selecting a folder that is no longer accessible
+
 
 - Collection: prevent Reset from bringing back a custom collection deleted in the category manager
 
