@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Collection: redesign the Albums dashboard as a compact two-column category grid with clearer icon hierarchy; surface Maps & Location while preserving the existing Places category ID and saved ordering
+
 - UI: give Collection and Viewer Info overflow-menu triggers a shared circular glass treatment that respects the existing Blur effect setting
 - UI: add a soft theme-aware shadow to glass overflow buttons to separate them from busy content
 - UI: blur the background behind floating quick-action choosers when the existing Blur effect setting is enabled
