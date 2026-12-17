@@ -619,8 +619,9 @@ class _CustomCollectionCategory {
       },
       if (favoritesOnly || kind == 'favorites') 'Favorites',
       if (date != null) 'Date: ${date!.year}-${date!.month.toString().padLeft(2, '0')}-${date!.day.toString().padLeft(2, '0')}',
-      if (folderPath != null && folderPath!.trim().isNotEmpty) 'Folder',
-      if (tags.isNotEmpty) '${tags.length} tag${tags.length == 1 ? '' : 's'}',
+      if (folderPath != null && folderPath!.trim().isNotEmpty)
+        'Folder: ${folderPath!.split(Platform.pathSeparator).where((part) => part.isNotEmpty).lastOrNull ?? folderPath}',
+      if (tags.isNotEmpty) 'Tags: ${tags.join(', ')}',
     ];
     return parts.join(' · ');
   }
