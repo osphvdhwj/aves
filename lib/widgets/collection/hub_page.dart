@@ -615,13 +615,29 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
   String? get _nameError {
     final name = _nameController.text.trim();
     if (name.isEmpty) return null;
-    final duplicate = settings.customCollectionCategories
+    final normalizedName = name.toLowerCase();
+    const builtInNames = {
+      'favorites',
+      'videos',
+      'all media',
+      'albums',
+      'pictures',
+      'gifs',
+      'people & pets',
+      'maps & location',
+      'wardrobe',
+      'documents',
+    };
+    final duplicateBuiltIn = builtInNames.contains(normalizedName);
+    final duplicateCustom = settings.customCollectionCategories
         .map(_CustomCollectionCategory.tryParse)
         .whereType<_CustomCollectionCategory>()
         .any((category) =>
             category.id != widget.initial?.id &&
-            category.name.toLowerCase() == name.toLowerCase());
-    return duplicate ? 'A collection with this name already exists' : null;
+            category.name.toLowerCase() == normalizedName);
+    return duplicateBuiltIn || duplicateCustom
+        ? 'This collection name is already in use'
+        : null;
   }
 
   Future<void> _pickFolder() async {
