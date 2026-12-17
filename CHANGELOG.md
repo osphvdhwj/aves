@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Albums: search custom collections by their saved tags and folder path as well as their name and filter summary
+- Albums: support multi-word collection searches across category names, descriptions, saved tags and folder paths
 
 ### Changed
 
