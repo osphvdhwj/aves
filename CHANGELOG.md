@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
+### Fixed
+
+- Collection: require confirmation before deleting a custom collection and clarify that original media files are untouched
+
 ### Changed
 
 - Collection: add a visible edit action to custom collection cards while retaining long-press editing
