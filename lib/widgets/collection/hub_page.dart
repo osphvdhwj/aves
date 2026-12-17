@@ -55,7 +55,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
       _CollectionCategory('Pictures', 'Browse still images', Icons.image_outlined, () => _openFiltered({MimeFilter.image})),
       _CollectionCategory('GIFs', 'Browse animated GIF images', Icons.gif_box_outlined, () => _openFiltered({MimeFilter(MimeTypes.gif)})),
       _CollectionCategory('People & Pets', 'People and pets in your photos', Icons.people_alt_outlined, null, available: false),
-      _CollectionCategory('Places', 'Photos grouped by location', AIcons.place, () => _open(const PlaceListPage())),
+      _CollectionCategory('Maps & Location', 'Explore photos by place and map location', AIcons.place, () => _open(const PlaceListPage()), idOverride: 'places'),
       _CollectionCategory('Wardrobe', 'Clothing, outfits and accessories', Icons.checkroom, null, available: false),
       _CollectionCategory('Documents', 'Receipts, notes and other documents', Icons.description_outlined, null, available: false),
     ];
@@ -147,25 +147,27 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 12)),
           ],
-          ...sectionCategories.map((category) {
-            if (!matches(category)) return const SliverToBoxAdapter(child: SizedBox.shrink());
-            return SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildSectionHeading(context, category.title),
-                  SizedBox(
-                    height: 116,
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      scrollDirection: Axis.horizontal,
-                      children: [_buildSectionCard(context, category)],
-                    ),
-                  ),
-                ],
+          if (sectionCategories.any(matches)) ...[
+            SliverToBoxAdapter(child: _buildSectionHeading(context, 'Explore')),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 1.22,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final categories = sectionCategories.where(matches).toList();
+                    return _buildSectionCard(context, categories[index], compact: true);
+                  },
+                  childCount: sectionCategories.where(matches).length,
+                ),
               ),
-            );
-          }),
+            ),
+          ],
           if (visibleCustom.isNotEmpty) ...[
             SliverToBoxAdapter(child: _buildSectionHeading(context, 'Other collections', trailing: TextButton(
               onPressed: _createCustomCategory,
@@ -238,6 +240,8 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
   }
 
   Widget _buildSectionCard(BuildContext context, _CollectionCategory category, {bool compact = false}) {
+    final theme = Theme.of(context);
+    final iconColor = category.available ? theme.colorScheme.primary : theme.disabledColor;
     return SizedBox(
       width: compact ? null : 190,
       child: Card(
@@ -247,25 +251,32 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
           onLongPress: category.id.startsWith('custom_') ? () => _editCustomCategory(category.id) : null,
           child: Padding(
             padding: const EdgeInsets.all(14),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(category.icon, size: 28, color: category.available ? null : Theme.of(context).disabledColor),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(category.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 4),
-                      Text(
-                        category.available ? category.subtitle : 'Coming later',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                      ),
-                    ],
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondaryContainer,
+                    borderRadius: const BorderRadius.all(Radius.circular(14)),
                   ),
+                  alignment: Alignment.center,
+                  child: Icon(category.icon, size: 24, color: iconColor),
+                ),
+                const Spacer(),
+                Text(
+                  category.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  category.available ? category.subtitle : 'Coming later',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
