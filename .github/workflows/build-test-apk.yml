@@ -1,0 +1,54 @@
+name: Build test APK
+
+on:
+  push:
+    branches: [ develop ]
+    paths:
+      - '.github/workflows/build-test-apk.yml'
+      - 'android/**'
+      - 'assets/**'
+      - 'flavors/**'
+      - 'lib/**'
+      - 'plugins/**'
+      - 'scripts/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'flutterw'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Android test APK (Libre, debug)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up JDK for Android Gradle plugin
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare Libre flavor
+        run: |
+          export AVES_GOOGLE_API_KEY=NONE
+          ./flutterw doctor -v
+          scripts/apply_flavor_libre.sh
+
+      - name: Generate app localizations
+        run: ./flutterw gen-l10n
+
+      - name: Build debug APK
+        run: ./flutterw build apk --debug -t lib/main_libre.dart --flavor libre
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aves-plus-test-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+          retention-days: 14
