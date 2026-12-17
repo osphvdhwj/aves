@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Improved
 
+- Albums: show a recovery action when every collection category has been hidden
+
 - Albums: make empty collection searches clearer and provide a one-tap way to clear the query
 
 - Albums: reuse the filtered Explore category list during grid builds to avoid repeated search filtering and list allocation
