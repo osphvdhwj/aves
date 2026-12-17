@@ -18,6 +18,7 @@ class const SectionHeader<T>({
   required final String title,
   final Widget? trailing,
   final bool selectable = true,
+  final bool highlighted = false,
 }) extends StatelessWidget {
   static const leadingSize = Size.square(32);
   static const widgetSpanAlignmentMargin = EdgeInsetsDirectional.only(bottom: 4);
@@ -34,6 +35,13 @@ class const SectionHeader<T>({
     final theme = Theme.of(context);
 
     Widget child = Container(
+      decoration: highlighted
+          ? BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
+              borderRadius: const BorderRadius.all(Radius.circular(12)),
+              border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: .35)),
+            )
+          : null,
       padding: padding,
       constraints: BoxConstraints(minHeight: leadingSize.height),
       child: AGestureDetector(
