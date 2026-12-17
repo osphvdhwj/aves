@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Build: pin the arm64-only Libre debug APK workflow to Flutter 3.50.2 and cache Flutter, Dart and Gradle dependencies to reduce repeat build time
+- Build: pin the arm64-only Libre debug APK workflow to Flutter 3.50.2 and cache Flutter, Dart and Gradle dependencies with the supported cache v4 action to reduce repeat build time
 
 ### Fixed
 
