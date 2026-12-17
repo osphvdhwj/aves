@@ -84,7 +84,7 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
 
     return AvesScaffold(
       appBar: AppBar(
-        title: const Text('Collection'),
+        title: const Text('Albums'),
         actions: [
           IconButton(
             tooltip: 'Favorites',
