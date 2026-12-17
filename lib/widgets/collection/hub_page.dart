@@ -47,15 +47,15 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     // in their existing navigation locations instead of duplicating them here.
     final pinned = <_CollectionCategory>[
       _CollectionCategory('Favorites', 'Your favorite media', Icons.favorite, () => _openFiltered({FavouriteFilter.instance})),
-      _CollectionCategory('Videos', 'Your video library', AIcons.video, () => _openFiltered({MimeFilter.video})),
+      _CollectionCategory('Videos', 'Your video library', Icons.video_library_outlined, () => _openFiltered({MimeFilter.video})),
     ];
     final sectionCategories = <_CollectionCategory>[
       _CollectionCategory('All media', 'Browse every photo, video and animated image', Icons.photo_library_outlined, _openAllMedia),
-      _CollectionCategory('Albums', 'Your albums and groups', AIcons.album, () => _open(const AlbumListPage(initialGroup: null))),
+      _CollectionCategory('Albums', 'Your albums and groups', Icons.album_outlined, () => _open(const AlbumListPage(initialGroup: null))),
       _CollectionCategory('Pictures', 'Browse still images', Icons.image_outlined, () => _openFiltered({MimeFilter.image})),
       _CollectionCategory('GIFs', 'Browse animated GIF images', Icons.gif_box_outlined, () => _openFiltered({MimeFilter(MimeTypes.gif)})),
       _CollectionCategory('People & Pets', 'People and pets in your photos', Icons.people_alt_outlined, null, available: false),
-      _CollectionCategory('Maps & Location', 'Explore photos by place and map location', AIcons.place, () => _open(const PlaceListPage()), idOverride: 'places'),
+      _CollectionCategory('Maps & Location', 'Explore photos by place and map location', Icons.place_outlined, () => _open(const PlaceListPage()), idOverride: 'places'),
       _CollectionCategory('Wardrobe', 'Clothing, outfits and accessories', Icons.checkroom, null, available: false),
       _CollectionCategory('Documents', 'Receipts, notes and other documents', Icons.description_outlined, null, available: false),
     ];
@@ -579,7 +579,7 @@ class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> 
           },
         ),
       ]),
-    )); })),
+    ); }),
   ])));
 }
 
