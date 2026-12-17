@@ -32,6 +32,8 @@ All notable changes to this project will be documented in this file.
 
 - Collection: prevent selecting a folder that is no longer accessible
 
+- Albums: disable Reset when collection order and visibility are already at their defaults
+
 
 - Collection: prevent Reset from bringing back a custom collection deleted in the category manager
 
