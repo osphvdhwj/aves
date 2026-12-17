@@ -444,7 +444,25 @@ class _CollectionCategoryManagerState extends State<_CollectionCategoryManager> 
           IconButton(
             tooltip: 'Delete collection',
             icon: const Icon(Icons.delete_outline),
-            onPressed: () {
+            onPressed: () async {
+              final shouldDelete = await showDialog<bool>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Delete collection?'),
+                  content: Text('“${item.title}” will be removed. Your original media files will not be affected.'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Delete'),
+                    ),
+                  ],
+                ),
+              );
+              if (shouldDelete != true || !mounted) return;
               setState(() { _items.removeAt(index); _hidden.remove(item.id); });
               settings.customCollectionCategories = settings.customCollectionCategories.where((raw) => _CustomCollectionCategory.tryParse(raw)?.id != item.id).toList();
               settings.collectionCategoryOrder = _items.map((v) => v.id).toList();
