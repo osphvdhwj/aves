@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
+### Added
+
+- Build: add a GitHub Actions workflow that produces a downloadable Libre-flavor Android debug APK for device testing
+
 ### Improved
 
 - Albums: let users reveal the full collection card description when its summary is truncated
