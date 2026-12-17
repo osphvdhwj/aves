@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Improved
 
+- Albums: restore the correct built-in category order when resetting collection customization, keeping custom categories in a predictable order
+
 - Albums: show a recovery action when every collection category has been hidden
 
 - Albums: make empty collection searches clearer and provide a one-tap way to clear the query
