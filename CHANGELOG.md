@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
+### Changed
+
+- Collection: add a one-tap Clear filters action when editing a custom collection
+
 ### Fixed
 
 - Collection: trim custom collection tags and ignore case-only duplicates when saving or loading collection filters
