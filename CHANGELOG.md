@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Photos: improve draggable date-navigation crumb contrast with compact theme-aware labels; guard scrollbar drag calculations when the thumb has no travel distance
+
+### Changed
+
 - Photos: give date-based timeline section headers a subtle theme-aware surface and outline for clearer separation while scrolling
 
 ### Added
