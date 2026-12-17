@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Collection: add a visible edit action to custom collection cards while retaining long-press editing
+
+### Changed
+
 - Collection: show category icons and descriptions in the collection customization list, with planned categories clearly identified
 
 ### Changed
