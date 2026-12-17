@@ -500,6 +500,14 @@ class _CustomCollectionCategory {
     this.tags = const [],
   });
 
+  static List<String> normalizeTags(Iterable<String> values) {
+    final seen = <String>{};
+    return values
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty && seen.add(value.toLowerCase()))
+        .toList();
+  }
+
   String get kindLabel {
     final parts = <String>[
       switch (kind) {
@@ -566,7 +574,7 @@ class _CustomCollectionCategory {
         favoritesOnly: map['favoritesOnly'] as bool? ?? kind == 'favorites',
         date: dateString == null ? null : DateTime.tryParse(dateString),
         folderPath: map['folderPath'] as String?,
-        tags: (map['tags'] as List<dynamic>? ?? const []).whereType<String>().map((v) => v.trim()).where((v) => v.isNotEmpty).toSet().toList(),
+        tags: normalizeTags((map['tags'] as List<dynamic>? ?? const []).whereType<String>()),
       );
     } catch (_) {
       return null;
@@ -759,7 +767,7 @@ class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
             favoritesOnly: _favoritesOnly,
             date: _date,
             folderPath: _folderController.text.trim().isEmpty ? null : _folderController.text.trim(),
-            tags: _tagsController.text.split(RegExp(r'[,]|\n')).map((v) => v.trim()).where((v) => v.isNotEmpty).toSet().toList(),
+            tags: _CustomCollectionCategory.normalizeTags(_tagsController.text.split(RegExp(r'[,]|\n'))),
           ));
         },
         child: Text(widget.initial == null ? 'Create' : 'Save'),
