@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## <a id="unreleased"></a>[Unreleased]
 
+### Changed
+
+- Collection: keep custom collection cards aligned with the Explore grid using matching two-column sizing and spacing
+
 ### Added
 
 - Navigation: double-tap the currently selected bottom navigation destination to scroll its page to the top, with an on/off setting under Settings → Navigation
