@@ -77,13 +77,17 @@ class _CollectionHubPageState extends State<CollectionHubPage> {
     _sortCategoriesBySavedOrder(customCards, savedOrder);
     final managerCategories = [...pinned, ...sectionCategories, ...customCards];
     final hidden = settings.hiddenCollectionCategories;
-    bool matches(_CollectionCategory category) =>
-        !hidden.contains(category.id) &&
-        [
-          category.title,
-          category.subtitle,
-          ...category.searchTerms,
-        ].any((term) => term.toLowerCase().contains(_query));
+    final queryTerms = _query.split(RegExp(r'\\s+')).where((term) => term.isNotEmpty).toList();
+    bool matches(_CollectionCategory category) {
+      if (hidden.contains(category.id)) return false;
+      final searchTerms = [
+        category.title,
+        category.subtitle,
+        ...category.searchTerms,
+      ].map((term) => term.toLowerCase()).toList();
+      return queryTerms.every((queryTerm) =>
+          searchTerms.any((term) => term.contains(queryTerm)));
+    }
     final visiblePinned = pinned.where(matches).toList();
     final visibleExplore = sectionCategories.where(matches).toList();
     final visibleCustom = customCards.where(matches).toList();
