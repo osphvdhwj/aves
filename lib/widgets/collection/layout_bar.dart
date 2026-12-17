@@ -70,12 +70,14 @@ class _LayoutBarState extends State<LayoutBar> {
               if (sortFactor == .random) {
                 return _buildToggleButton(
                   icon: AIcons.shuffle,
+                  tooltip: sortFactor.getName(context),
                   animationTrigger: animate ? _shuffleNotifier : null,
                   onPressed: settings.changeRandomSortSeed,
                 );
               } else {
                 return _buildToggleButton(
                   icon: AIcons.sortOrder,
+                  tooltip: l10n.viewDialogSortSectionTitle,
                   animationTrigger: animate ? _sortReversedNotifier : null,
                   onPressed: () => settings.setStoredCollectionSortReverse(filters, !settings.getStoredCollectionSortReverse(filters)),
                 );
@@ -143,8 +145,10 @@ class _LayoutBarState extends State<LayoutBar> {
         child: Selector<Settings, T>(
           selector: selector,
           builder: (context, current, child) {
-            return OutlinedButton(
-              style: _buttonStyle(context),
+            return Tooltip(
+              message: '$dialogTitle: ${getName(context, current)}',
+              child: OutlinedButton(
+                style: _buttonStyle(context),
               onPressed: enabled
                   ? () => showSelectionDialog<T>(
                       context: context,
@@ -167,6 +171,7 @@ class _LayoutBarState extends State<LayoutBar> {
                 ),
                 duration: context.read<DurationsData>().formTextStyleTransition,
               ),
+              ),
             );
           },
         ),
@@ -176,6 +181,7 @@ class _LayoutBarState extends State<LayoutBar> {
 
   Widget _buildToggleButton({
     required IconData icon,
+    required String tooltip,
     required Listenable? animationTrigger,
     required VoidCallback onPressed,
   }) {
@@ -189,10 +195,13 @@ class _LayoutBarState extends State<LayoutBar> {
     return Padding(
       padding: LayoutBar._chipPadding,
       child: Center(
-        child: OutlinedButton(
-          style: _buttonStyle(context),
-          onPressed: onPressed,
-          child: child,
+        child: Tooltip(
+          message: tooltip,
+          child: OutlinedButton(
+            style: _buttonStyle(context),
+            onPressed: onPressed,
+            child: child,
+          ),
         ),
       ),
     );
