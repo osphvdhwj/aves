@@ -360,7 +360,7 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
       } else if (isTrash) {
         titleText = l10n.binPageTitle;
       } else {
-        titleText = l10n.collectionPageTitle;
+        titleText = 'Photos';
       }
       Widget title = FadingLine(titleText);
       if (appMode == .main) {
